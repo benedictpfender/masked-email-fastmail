@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { siteHost, tileLetter } from './site';
+import { siteHost, siteKey, tileLetter } from './site';
 
 describe('siteHost', () => {
   it.each([
@@ -16,10 +16,35 @@ describe('siteHost', () => {
   });
 });
 
+describe('siteKey', () => {
+  it.each([
+    ['https://login.github.com', 'github.com'],
+    ['github.com', 'github.com'],
+    ['https://www.example.co.uk', 'example.co.uk'],
+    ['https://news.bbc.co.uk', 'bbc.co.uk'],
+    ['https://a.github.io', 'github.io'],
+    ['https://b.github.io', 'github.io'],
+    ['http://127.0.0.1:8080', '127.0.0.1'],
+    ['http://[::1]:3000', '[::1]'],
+    ['http://localhost:3000', 'localhost'],
+    ['co.uk', 'co.uk'],
+    ['HTTPS://GitHub.COM', 'github.com'],
+    ['', null],
+    ['   ', null],
+    ['not a url %%%', null],
+  ])('%s → %s', (input, expected) => {
+    expect(siteKey(input)).toBe(expected);
+  });
+});
+
 describe('tileLetter', () => {
   it('uses the first letter of the host', () => {
     expect(tileLetter('https://www.github.com')).toBe('G');
     expect(tileLetter('https://9gag.com')).toBe('9');
+  });
+
+  it('uses the registrable domain, not a subdomain (R40)', () => {
+    expect(tileLetter('https://login.github.com')).toBe('G');
   });
 
   it('shows @ when there is no site', () => {

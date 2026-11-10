@@ -1,13 +1,13 @@
+import { parse } from 'tldts';
+
 /**
  * Site helpers for `forDomain`, which Fastmail stores as an origin ("https://www.example.com").
- *
- * TEMPORARY: siteHost strips only a leading "www.". Grouping by registrable domain
- * (login.github.com with github.com, example.co.uk) needs the Public Suffix List
- * via tldts, which arrives with the list milestone (handoff §20).
+ * siteHost is the display host (only a leading "www." is stripped); siteKey is the grouping key
+ * (the registrable domain, via the Public Suffix List).
  */
 
-/** Hostname for display, or null for "no site". Accepts an origin, a URL or a bare host. */
-export function siteHost(forDomain: string): string | null {
+/** Parses an origin, a URL or a bare host to its lower-cased hostname, or null. */
+function parseHostname(forDomain: string): string | null {
   const trimmed = forDomain.trim();
   if (trimmed === '') return null;
   const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
@@ -17,13 +17,33 @@ export function siteHost(forDomain: string): string | null {
   } catch {
     return null;
   }
-  if (host === '') return null;
-  return host.replace(/^www\./, '');
+  return host === '' ? null : host.toLowerCase();
 }
 
-/** The tile letter: first letter or digit of the host, upper case; "@" for no site. */
+/** Hostname for display, or null for "no site". Accepts an origin, a URL or a bare host. */
+export function siteHost(forDomain: string): string | null {
+  const host = parseHostname(forDomain);
+  return host === null ? null : host.replace(/^www\./, '');
+}
+
+/**
+ * Grouping key (O17): the registrable domain, so login.github.com and github.com share a key.
+ * Private Public Suffix List entries are ignored (tldts default), so a.github.io and b.github.io
+ * both give "github.io". IP addresses and "localhost" key on the full host. When tldts finds no
+ * registrable domain (for example a bare public suffix such as "co.uk"), the lower-cased host is
+ * the key (R40). Null for no site.
+ */
+export function siteKey(forDomain: string): string | null {
+  const host = parseHostname(forDomain);
+  if (host === null) return null;
+  const parsed = parse(host);
+  if (parsed.isIp || host === 'localhost') return host;
+  return parsed.domain ?? host;
+}
+
+/** The tile letter: first letter or digit of the site key (R40), upper case; "@" for no site. */
 export function tileLetter(forDomain: string): string {
-  const host = siteHost(forDomain);
-  const match = host?.match(/[a-z0-9]/i);
+  const key = siteKey(forDomain);
+  const match = key?.match(/[a-z0-9]/i);
   return match ? match[0].toUpperCase() : '@';
 }
