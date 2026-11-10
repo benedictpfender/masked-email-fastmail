@@ -1,0 +1,3 @@
+#!/bin/sh
+# Gate every commit (yours and Claude's) on the full check. Enabled by `pnpm install` (the "prepare" script).
+exec pnpm check

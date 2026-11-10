@@ -27,7 +27,7 @@ pnpm install          # install (runs `wxt prepare`)
 pnpm dev              # WXT dev server; launches Firefox with hot reload
 pnpm build            # production build to .output/firefox-mv3
 pnpm start            # web-ext run on the built extension
-pnpm check            # typecheck + lint + format check + tests: run before every commit
+pnpm check            # typecheck + lint + format check + tests; the git pre-commit hook (`.githooks/`, set up by `pnpm install`) runs it on every commit
 pnpm lint             # oxlint, type-aware, warnings fail
 pnpm format           # oxfmt (Prettier-compatible) writes in place
 pnpm test             # Vitest (core unit tests)
@@ -36,5 +36,7 @@ pnpm zip              # extension zip plus sources zip for AMO review
 ```
 
 Inline `oxlint-disable` comments need a reason after `--`.
+
+A Claude Code Stop hook (`.claude/settings.json`) runs oxfmt and oxlint on the whole repo whenever Claude finishes a turn. Don't bypass the git pre-commit hook with `--no-verify`.
 
 Add unit tests for every core module. Work in small commits.
