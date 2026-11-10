@@ -17,3 +17,13 @@
   margin: 0;
   padding: 0;
 }
+
+.popup__empty {
+  margin: 24px 0 0;
+  color: var(--muted);
+  text-align: center;
+}
+
+.settings-placeholder {
+  padding: 12px var(--gutter);
+}

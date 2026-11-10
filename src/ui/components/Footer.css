@@ -10,7 +10,13 @@
   font-size: var(--text-small);
 }
 
+.footer__group {
+  display: inline-flex;
+  align-items: center;
+}
+
 .footer__sync,
+.footer__link,
 .footer__settings {
   display: inline-flex;
   gap: 6px;
@@ -20,7 +26,70 @@
   border-radius: var(--radius-quiet);
 }
 
-.footer__sync:hover,
+.footer__sync:hover:not(:disabled),
+.footer__link:hover,
 .footer__settings:hover {
   background: var(--surface-grey);
+}
+
+.footer__sync:disabled {
+  cursor: default;
+}
+
+.footer__sync--just-synced {
+  color: var(--success-text);
+}
+
+.footer__sync--just-synced span {
+  color: var(--muted);
+}
+
+.footer__sync--sync-error svg {
+  color: var(--warning-icon);
+}
+
+.footer__sync--sync-error span {
+  color: var(--warning-text);
+  font-weight: 500;
+}
+
+/* Token error: pale red row, red icon button and red text button. */
+.footer--token-error {
+  border-top-color: var(--danger-border);
+  background: var(--danger-surface);
+}
+
+.footer--token-error .footer__sync,
+.footer--token-error .footer__link {
+  color: var(--danger);
+}
+
+.footer--token-error .footer__sync:hover:not(:disabled),
+.footer--token-error .footer__link:hover {
+  background: var(--danger-hover);
+}
+
+.footer__sync--icon {
+  padding: 0 6px;
+}
+
+.footer__link {
+  padding: 0 6px;
+  font-weight: 500;
+}
+
+.footer__spin {
+  animation: footer-spin 0.9s linear infinite;
+}
+
+@keyframes footer-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .footer__spin {
+    animation: none;
+  }
 }
