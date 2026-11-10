@@ -5,11 +5,11 @@ import type { MaskedEmail } from '../../core/types';
 
 /**
  * In-memory platform for looking at the popup in a plain browser page (screenshots, design review).
- * main.tsx chooses it only when the WebExtension APIs are missing, so it can never be the real path
- * inside the installed extension. It holds sample data only; commands do nothing.
+ * main.tsx loads it with a dynamic import only when the WebExtension APIs are missing, so it can never
+ * be the real path inside the installed extension and sits in a chunk the extension never fetches. It holds sample data only; commands do nothing.
  */
 
-export type PreviewState = 'not-set-up' | 'connected' | 'sync-error' | 'invalid-token';
+export type PreviewState = 'not-set-up' | 'connected' | 'sync-error' | 'invalid-token' | 'checking';
 export type PreviewView = 'list' | 'settings';
 
 export interface PreviewOptions {
@@ -17,7 +17,7 @@ export interface PreviewOptions {
   view: PreviewView | null;
 }
 
-const STATES: readonly PreviewState[] = ['not-set-up', 'connected', 'sync-error', 'invalid-token'];
+const STATES: readonly PreviewState[] = ['not-set-up', 'connected', 'sync-error', 'invalid-token', 'checking'];
 
 export function parsePreviewOptions(search: string): PreviewOptions {
   const params = new URLSearchParams(search);
@@ -27,12 +27,6 @@ export function parsePreviewOptions(search: string): PreviewOptions {
     state: STATES.find((s) => s === state) ?? 'connected',
     view: view === 'list' || view === 'settings' ? view : null,
   };
-}
-
-/** True when running as an installed extension (the WebExtension runtime exists). */
-export function inExtension(): boolean {
-  const host = globalThis as { browser?: { runtime?: { id?: unknown } } };
-  return typeof host.browser?.runtime?.id === 'string';
 }
 
 function sampleAliases(now: number): MaskedEmail[] {
@@ -66,6 +60,9 @@ function sampleAliases(now: number): MaskedEmail[] {
 function seed(state: PreviewState, now: number): Record<string, unknown> {
   if (state === 'not-set-up') {
     return { [KEYS.connection]: INITIAL_CONNECTION, [KEYS.aliases]: [] };
+  }
+  if (state === 'checking') {
+    return { [KEYS.connection]: { ...INITIAL_CONNECTION, status: 'checking' }, [KEYS.aliases]: [] };
   }
   const base: ConnectionState = {
     status: 'connected',

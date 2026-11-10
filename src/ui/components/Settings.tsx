@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type MouseEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type ClipboardEvent, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react';
 import { normaliseAddressDomain, settingsFooterText, settingsStatus, tokenFieldOpen } from '../../core/connection/presentation';
 import { DEFAULT_ADDRESS_DOMAIN, KEYS, type ConnectionState } from '../../core/connection/state';
 import { useStored } from '../hooks/useStored';
@@ -111,10 +111,13 @@ function TokenRow({ connection }: { connection: ConnectionState }) {
   const [revealed, setRevealed] = useState(false);
   const [focused, setFocused] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const fieldRef = useRef<HTMLDivElement>(null);
   const focusWhenOpen = useRef(false);
 
+  const checking = connection.status === 'checking';
   const typing = draft !== '' || focused;
-  const showDots = !tokenFieldOpen(connection) && !typing;
+  // While checking, the token may still be rejected, so the open (disabled) field shows, not dots.
+  const showDots = !tokenFieldOpen(connection) && !checking && !typing;
   const tokenProblem = connection.status === 'invalid-token' || connection.status === 'no-permission';
 
   // After the user clears a saved token, move focus into the field that replaces the dots.
@@ -125,6 +128,11 @@ function TokenRow({ connection }: { connection: ConnectionState }) {
     }
   }, [showDots]);
 
+  // Browsers do not reliably fire blur on a focused input that becomes disabled.
+  useEffect(() => {
+    if (checking) setFocused(false);
+  }, [checking]);
+
   // The draft is cleared in the same handler that sends the token, so the popup keeps no copy.
   const submit = useCallback(
     (value: string) => {
@@ -132,6 +140,8 @@ function TokenRow({ connection }: { connection: ConnectionState }) {
       if (token === '') return;
       setDraft('');
       setRevealed(false);
+      setFocused(false);
+      inputRef.current?.blur();
       void commands.saveToken(token);
     },
     [commands],
@@ -153,7 +163,9 @@ function TokenRow({ connection }: { connection: ConnectionState }) {
     }
   };
 
-  const onBlur = () => {
+  const onBlur = (event: FocusEvent<HTMLInputElement>) => {
+    // Moving to the show/hide or clear buttons inside the field is not leaving the field.
+    if (event.relatedTarget instanceof Node && fieldRef.current?.contains(event.relatedTarget)) return;
     setFocused(false);
     if (draft.trim().length >= MIN_BLUR_SUBMIT_LENGTH) submit(draft);
   };
@@ -186,7 +198,7 @@ function TokenRow({ connection }: { connection: ConnectionState }) {
             </button>
           </>
         ) : (
-          <div className="settings__field">
+          <div ref={fieldRef} className="settings__field">
             <input
               ref={inputRef}
               className={`settings__input settings__input--token${status.tone === 'red' ? ' settings__input--error' : ''}`}
@@ -196,7 +208,7 @@ function TokenRow({ connection }: { connection: ConnectionState }) {
               aria-label="API token"
               aria-invalid={status.tone === 'red' ? true : undefined}
               placeholder={tokenProblem ? 'Paste a new token' : 'Paste API token'}
-              disabled={connection.status === 'checking'}
+              disabled={checking}
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               onPaste={onPaste}

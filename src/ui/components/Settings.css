@@ -11,7 +11,7 @@
   align-items: center;
   gap: 4px;
   height: var(--settings-header-height);
-  padding: 0 calc(var(--gutter) - 6px);
+  padding: 0 var(--settings-header-inset);
 }
 
 .settings__title {
@@ -59,7 +59,7 @@
   grid-template-columns: var(--settings-label-width) minmax(0, 1fr);
   align-items: center;
   min-height: var(--settings-row-height);
-  padding: 6px 12px;
+  padding: var(--settings-row-padding-y) var(--settings-row-padding-x);
   column-gap: 8px;
 }
 
@@ -94,7 +94,7 @@
 .settings__dots {
   flex: 1;
   color: var(--ink-2);
-  letter-spacing: 2px;
+  letter-spacing: var(--dots-spacing);
 }
 
 .settings__field {
@@ -124,11 +124,12 @@
 }
 
 .settings__input--token {
-  padding-right: 56px;
+  padding-right: var(--field-actions-width);
 }
 
 .settings__input--error {
-  border: 1.5px solid var(--danger);
+  border-color: var(--danger);
+  box-shadow: inset 0 0 0 var(--field-error-extra) var(--danger);
 }
 
 .settings__input--domain {
@@ -138,7 +139,7 @@
 .settings__field-actions {
   position: absolute;
   top: 0;
-  right: 4px;
+  right: var(--field-actions-inset);
   bottom: 0;
   display: flex;
   align-items: center;
@@ -205,7 +206,7 @@
 }
 
 .settings__howto-title {
-  margin: 16px 0 6px;
+  margin: var(--section-gap) 0 var(--heading-gap);
   color: var(--ink-2);
   font-size: var(--text-small);
   font-weight: 600;
@@ -213,7 +214,7 @@
 
 .settings__howto {
   margin: 0;
-  padding-left: 18px;
+  padding-left: var(--list-indent);
   color: var(--ink-2);
   font-size: var(--text-small);
   line-height: 1.5;
