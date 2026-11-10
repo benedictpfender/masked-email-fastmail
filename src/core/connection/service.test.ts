@@ -154,6 +154,16 @@ describe('saveToken', () => {
   });
 });
 
+describe('saveToken replacing a token', () => {
+  it('drops the old token’s session when the new token cannot be verified', async () => {
+    const { store, client, service } = setup({ [KEYS.token]: 'old-token', [KEYS.session]: SESSION });
+    client.getSession.mockRejectedValue(new JmapError('network'));
+    await service.saveToken(TOKEN);
+    expect(await store.get(KEYS.token)).toBe(TOKEN);
+    expect(await store.get(KEYS.session)).toBeUndefined();
+  });
+});
+
 describe('clearToken', () => {
   it('removes token, session and aliases, keeps addressDomain and resets the connection', async () => {
     const { store, service } = setup({
@@ -288,6 +298,71 @@ describe('sync', () => {
       syncingSince: null,
       errorDetail: 'Couldn’t reach Fastmail',
     });
+  });
+});
+
+describe('sync racing with clearToken or saveToken', () => {
+  function deferred<T>() {
+    let resolve!: (value: T) => void;
+    let reject!: (reason: unknown) => void;
+    const promise = new Promise<T>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  }
+  const seed = { [KEYS.token]: TOKEN, [KEYS.session]: SESSION, [KEYS.connection]: connected() };
+
+  it('discards a successful result when the token was cleared mid-sync', async () => {
+    const { store, client, service } = setup(seed);
+    const pending = deferred<MaskedEmail[]>();
+    client.getMaskedEmails.mockReturnValue(pending.promise);
+    const running = service.sync();
+    await vi.waitFor(() => expect(client.getMaskedEmails).toHaveBeenCalled());
+    await service.clearToken();
+    pending.resolve(NEW_ALIASES);
+    await running;
+    expect(await store.get(KEYS.aliases)).toBeUndefined();
+    expect(await store.get(KEYS.connection)).toEqual(INITIAL_CONNECTION);
+  });
+
+  it('discards a failure when the token was cleared mid-sync', async () => {
+    const { store, client, service } = setup(seed);
+    const pending = deferred<MaskedEmail[]>();
+    client.getMaskedEmails.mockReturnValue(pending.promise);
+    const running = service.sync();
+    await vi.waitFor(() => expect(client.getMaskedEmails).toHaveBeenCalled());
+    await service.clearToken();
+    pending.reject(new JmapError('network'));
+    await running;
+    expect(await store.get(KEYS.connection)).toEqual(INITIAL_CONNECTION);
+  });
+
+  it('discards a result when the token was replaced mid-sync', async () => {
+    const { store, client, service } = setup({ ...seed, [KEYS.aliases]: OLD_ALIASES });
+    const pending = deferred<MaskedEmail[]>();
+    client.getMaskedEmails.mockReturnValueOnce(pending.promise);
+    const running = service.sync();
+    await vi.waitFor(() => expect(client.getMaskedEmails).toHaveBeenCalled());
+    await store.set({ [KEYS.token]: 'other-token' });
+    pending.resolve(NEW_ALIASES);
+    await running;
+    expect(await store.get(KEYS.aliases)).toEqual(OLD_ALIASES);
+  });
+
+  it('does not store a refetched session after the token was cleared', async () => {
+    const { store, client, service } = setup(seed);
+    const pending = deferred<JmapSession>();
+    client.getMaskedEmails.mockRejectedValueOnce(new JmapError('unauthorized', 401));
+    client.getSession.mockReturnValue(pending.promise);
+    const running = service.sync();
+    await vi.waitFor(() => expect(client.getSession).toHaveBeenCalled());
+    await service.clearToken();
+    await store.remove([KEYS.session]);
+    pending.resolve(FRESH_SESSION);
+    await running;
+    expect(await store.get(KEYS.session)).toBeUndefined();
+    expect(await store.get(KEYS.connection)).toEqual(INITIAL_CONNECTION);
   });
 });
 

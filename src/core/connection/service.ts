@@ -106,7 +106,9 @@ export function createConnectionService(deps: {
           } satisfies ConnectionState,
         });
       } else {
-        // The token could not be verified. Keep it so a retry can use it.
+        // The token could not be verified. Keep it so a retry can use it, but drop the
+        // session: it may belong to the previous token's account.
+        await store.remove([KEYS.session]);
         await store.set({
           [KEYS.token]: token,
           [KEYS.connection]: {
@@ -136,12 +138,24 @@ export function createConnectionService(deps: {
     if (isSyncing(previous, now())) return;
 
     await store.set({ [KEYS.connection]: { ...previous, syncingSince: now() } satisfies ConnectionState });
+
+    // The token can be cleared or replaced while requests are in flight. Results that
+    // arrive after that belong to the old token and must not be written.
+    const isCurrent = async (): Promise<boolean> => (await store.get<string>(KEYS.token)) === token;
+    const fetchSession = async (): Promise<JmapSession | null> => {
+      const fresh = await client.getSession(token);
+      if (!(await isCurrent())) return null;
+      await store.set({ [KEYS.session]: fresh });
+      return fresh;
+    };
+
     try {
       let session = await store.get<JmapSession>(KEYS.session);
       let aliases: MaskedEmail[];
       if (session === undefined) {
-        session = await client.getSession(token);
-        await store.set({ [KEYS.session]: session });
+        const fresh = await fetchSession();
+        if (fresh === null) return;
+        session = fresh;
         aliases = await client.getMaskedEmails(session, token);
       } else {
         try {
@@ -149,11 +163,13 @@ export function createConnectionService(deps: {
         } catch (error) {
           // A stored session can be stale; a 401 gets one fresh session and one retry.
           if (!(error instanceof JmapError) || error.kind !== 'unauthorized') throw error;
-          session = await client.getSession(token);
-          await store.set({ [KEYS.session]: session });
+          const fresh = await fetchSession();
+          if (fresh === null) return;
+          session = fresh;
           aliases = await client.getMaskedEmails(session, token);
         }
       }
+      if (!(await isCurrent())) return;
       await store.set({
         [KEYS.aliases]: aliases,
         [KEYS.connection]: {
@@ -165,6 +181,7 @@ export function createConnectionService(deps: {
         } satisfies ConnectionState,
       });
     } catch (error) {
+      if (!(await isCurrent())) return;
       await failWith(previous, error);
     }
   }
