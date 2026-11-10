@@ -19,8 +19,10 @@ const JUST_SYNCED_MS = 2_500;
 export function App() {
   const platform = usePlatform();
   const now = useNow();
-  const { value: connection, loaded } = useStored<ConnectionState>(KEYS.connection, INITIAL_CONNECTION);
-  const { value: aliases } = useStored<MaskedEmail[]>(KEYS.aliases, NO_ALIASES);
+  const { value: connection, loaded: connectionLoaded } = useStored<ConnectionState>(KEYS.connection, INITIAL_CONNECTION);
+  const { value: aliases, loaded: aliasesLoaded } = useStored<MaskedEmail[]>(KEYS.aliases, NO_ALIASES);
+  // Wait for both, so the list never flashes "No aliases yet" over a populated cache.
+  const loaded = connectionLoaded && aliasesLoaded;
   const [view, setView] = useState<View | null>(null);
   const [justSynced, setJustSynced] = useState(false);
 
@@ -81,9 +83,10 @@ export function App() {
   );
 
   const syncFromFooter = useCallback(() => {
+    if (isSyncing(connection, Date.now())) return;
     pendingSync.current = { from: connection.lastSyncedAt ?? -1, sawSyncing: false };
     void platform.commands.sync();
-  }, [connection.lastSyncedAt, platform]);
+  }, [connection, platform]);
 
   const shown = useMemo(() => visibleAliases(aliases), [aliases]);
 

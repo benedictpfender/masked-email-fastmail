@@ -26,13 +26,13 @@
   border-radius: var(--radius-quiet);
 }
 
-.footer__sync:hover:not(:disabled),
+.footer__sync:not([aria-disabled='true']):hover,
 .footer__link:hover,
 .footer__settings:hover {
   background: var(--surface-grey);
 }
 
-.footer__sync:disabled {
+.footer__sync[aria-disabled='true'] {
   cursor: default;
 }
 
@@ -64,7 +64,7 @@
   color: var(--danger);
 }
 
-.footer--token-error .footer__sync:hover:not(:disabled),
+.footer--token-error .footer__sync:hover,
 .footer--token-error .footer__link:hover {
   background: var(--danger-hover);
 }
