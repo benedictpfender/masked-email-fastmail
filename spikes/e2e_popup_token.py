@@ -45,7 +45,7 @@ try:
     m.cmd("WebDriver:SetWindowRect", {"width": 380, "height": 700})
     m.cmd("WebDriver:Navigate", {"url": f"moz-extension://{host}/popup.html"})
     time.sleep(2); shot(m, "1-first-open")
-    print("status before:", text(m, '.settings [role="status"]'))
+    print("status before:", text(m, '.settings__status output'))
     def js(script):
         return m.cmd("WebDriver:ExecuteScript", {"script": script, "args": []})["value"]
     def active():
@@ -55,7 +55,7 @@ try:
     def wait_result():
         for i in range(20):
             time.sleep(0.5)
-            st = text(m, '.settings [role="status"]')
+            st = text(m, '.settings__status output')
             if st not in ("Checking token…", "Not set up"): return st
         return st
     def type_token(keys):
@@ -64,11 +64,11 @@ try:
     # 1. typing alone sends nothing
     type_token("fmu1-not-a-real-token-e2e-000000000000")
     time.sleep(1.5)
-    print("1 typed:", text(m, '.settings [role="status"]'), token_row())
+    print("1 typed:", text(m, '.settings__status output'), token_row())
     # 2. clicking out accepts it: dots at once, locked through the check and the rejection
     js("document.querySelector('.settings__title').setAttribute('tabindex','-1'); document.querySelector('.settings__title').focus();")
     time.sleep(0.15)
-    print("2a just after click-out:", text(m, '.settings [role="status"]'), token_row())
+    print("2a just after click-out:", text(m, '.settings__status output'), token_row())
     print("2b result:", wait_result(), token_row(), "focus=", active())
     shot(m, "2-rejected-locked")
     # 3. reopen: still locked as rejected dots
@@ -76,10 +76,10 @@ try:
     m.cmd("WebDriver:Navigate", {"url": f"moz-extension://{host}/popup.html"}); time.sleep(3)
     print("3 reopen view:", js("return document.querySelector('.settings') ? 'settings' : 'list';"))
     js("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Token error').click();"); time.sleep(1)
-    print("3 settings after reopen:", text(m, '.settings [role="status"]'), token_row())
+    print("3 settings after reopen:", text(m, '.settings__status output'), token_row())
     # 4. clearing reopens the empty field and clears the error
     js("document.querySelector('button[aria-label=\\'Clear token\\']').click();"); time.sleep(1.5)
-    print("4 after Clear token:", text(m, '.settings [role="status"]'), token_row(), "focus=", active())
+    print("4 after Clear token:", text(m, '.settings__status output'), token_row(), "focus=", active())
     # 5. Enter also accepts
     type_token("fmu1-another-fake-token-e2e-0000000000\ue007"); time.sleep(0.15)
     print("5a just after Enter:", token_row())
