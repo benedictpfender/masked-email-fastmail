@@ -3,7 +3,13 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // Architecture rule (CLAUDE.md): src/core must stay free of extension APIs so a PWA can reuse it.
-const FORBIDDEN = [/\bbrowser\./, /\bchrome\./, /from ['"]wxt/, /from ['"]#imports['"]/, /from ['"]react/];
+const FORBIDDEN = [
+  /\bbrowser\./,
+  /\bchrome\./,
+  /from ['"]wxt/,
+  /from ['"]#imports['"]/,
+  /from ['"]react/,
+];
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

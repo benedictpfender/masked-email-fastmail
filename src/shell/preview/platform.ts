@@ -17,7 +17,13 @@ export interface PreviewOptions {
   view: PreviewView | null;
 }
 
-const STATES: readonly PreviewState[] = ['not-set-up', 'connected', 'sync-error', 'invalid-token', 'checking'];
+const STATES: readonly PreviewState[] = [
+  'not-set-up',
+  'connected',
+  'sync-error',
+  'invalid-token',
+  'checking',
+];
 
 export function parsePreviewOptions(search: string): PreviewOptions {
   const params = new URLSearchParams(search);
@@ -51,9 +57,33 @@ function sampleAliases(now: number): MaskedEmail[] {
     url: null,
   });
   return [
-    make('m1', 'quick.otter.4821@fastmail.com', 'enabled', 'https://github.com', 'GitHub', 2 * day, 3_600_000),
-    make('m2', 'calm.maple.1093@fastmail.com', 'enabled', 'https://www.example.com', 'Example shop', 9 * day, 3 * day),
-    make('m3', 'dusty.fern.7750@fastmail.com', 'disabled', 'https://news.example.org', 'Newsletter', 30 * day, null),
+    make(
+      'm1',
+      'quick.otter.4821@fastmail.com',
+      'enabled',
+      'https://github.com',
+      'GitHub',
+      2 * day,
+      3_600_000,
+    ),
+    make(
+      'm2',
+      'calm.maple.1093@fastmail.com',
+      'enabled',
+      'https://www.example.com',
+      'Example shop',
+      9 * day,
+      3 * day,
+    ),
+    make(
+      'm3',
+      'dusty.fern.7750@fastmail.com',
+      'disabled',
+      'https://news.example.org',
+      'Newsletter',
+      30 * day,
+      null,
+    ),
   ];
 }
 
@@ -75,7 +105,12 @@ function seed(state: PreviewState, now: number): Record<string, unknown> {
     state === 'connected'
       ? base
       : state === 'sync-error'
-        ? { ...base, status: 'sync-error', lastSyncedAt: now - 2 * 3_600_000, errorDetail: 'Fastmail didn’t respond (HTTP 503)' }
+        ? {
+            ...base,
+            status: 'sync-error',
+            lastSyncedAt: now - 2 * 3_600_000,
+            errorDetail: 'Fastmail didn’t respond (HTTP 503)',
+          }
         : { ...base, status: 'invalid-token', errorDetail: 'Fastmail returned HTTP 401' };
   return { [KEYS.connection]: connection, [KEYS.aliases]: sampleAliases(now) };
 }

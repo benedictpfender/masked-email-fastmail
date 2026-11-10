@@ -12,7 +12,9 @@ export function statusForError(error: unknown): { status: ConnectionStatus; erro
         return {
           status: 'invalid-token',
           errorDetail:
-            error.httpStatus === null ? 'Fastmail rejected the token' : `Fastmail returned HTTP ${error.httpStatus}`,
+            error.httpStatus === null
+              ? 'Fastmail rejected the token'
+              : `Fastmail returned HTTP ${error.httpStatus}`,
         };
       case 'no-permission':
         return { status: 'no-permission', errorDetail: 'This token can’t manage Masked Email' };
@@ -24,7 +26,9 @@ export function statusForError(error: unknown): { status: ConnectionStatus; erro
         return {
           status: 'sync-error',
           errorDetail:
-            error.httpStatus === null ? 'Fastmail didn’t respond' : `Fastmail didn’t respond (HTTP ${error.httpStatus})`,
+            error.httpStatus === null
+              ? 'Fastmail didn’t respond'
+              : `Fastmail didn’t respond (HTTP ${error.httpStatus})`,
         };
       case 'bad-response':
         return { status: 'sync-error', errorDetail: 'Fastmail sent an unexpected response' };

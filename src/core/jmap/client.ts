@@ -14,7 +14,12 @@ export interface FetchResponse {
 
 export type FetchLike = (
   url: string,
-  init: { method: 'GET' | 'POST'; headers: Record<string, string>; body?: string; signal: AbortSignal },
+  init: {
+    method: 'GET' | 'POST';
+    headers: Record<string, string>;
+    body?: string;
+    signal: AbortSignal;
+  },
 ) => Promise<FetchResponse>;
 
 export interface JmapSession {
@@ -29,7 +34,12 @@ export interface JmapClient {
 }
 
 // Record keyed by the union, so adding a state to MaskedEmailState fails typecheck until it is listed here.
-const STATE_KEYS: Record<MaskedEmailState, true> = { pending: true, enabled: true, disabled: true, deleted: true };
+const STATE_KEYS: Record<MaskedEmailState, true> = {
+  pending: true,
+  enabled: true,
+  disabled: true,
+  deleted: true,
+};
 const STATES: ReadonlySet<string> = new Set(Object.keys(STATE_KEYS));
 
 function isMaskedEmailState(value: unknown): value is MaskedEmailState {
@@ -88,14 +98,22 @@ export function createJmapClient(deps: { fetch: FetchLike; timeoutMs?: number })
   const timeoutMs = deps.timeoutMs ?? REQUEST_TIMEOUT_MS;
 
   /** One request with its own timeout. Returns the parsed JSON body or throws a JmapError. */
-  async function request(url: string, token: string, method: 'GET' | 'POST', body?: string): Promise<unknown> {
+  async function request(
+    url: string,
+    token: string,
+    method: 'GET' | 'POST',
+    body?: string,
+  ): Promise<unknown> {
     const controller = new AbortController();
     let timedOut = false;
     const timer = setTimeout(() => {
       timedOut = true;
       controller.abort();
     }, timeoutMs);
-    const headers: Record<string, string> = { Authorization: `Bearer ${token}`, Accept: 'application/json' };
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/json',
+    };
     if (method === 'POST') headers['Content-Type'] = 'application/json';
     const init: Parameters<FetchLike>[1] = { method, headers, signal: controller.signal };
     if (body !== undefined) init.body = body;
@@ -107,7 +125,8 @@ export function createJmapClient(deps: { fetch: FetchLike; timeoutMs?: number })
       } catch {
         throw new JmapError(timedOut ? 'timeout' : 'network');
       }
-      if (response.status === 401 || response.status === 403) throw new JmapError('unauthorized', response.status);
+      if (response.status === 401 || response.status === 403)
+        throw new JmapError('unauthorized', response.status);
       if (!response.ok) throw new JmapError('server', response.status);
       try {
         return await response.json();
@@ -129,7 +148,11 @@ export function createJmapClient(deps: { fetch: FetchLike; timeoutMs?: number })
         throw new JmapError('bad-response');
       }
       const accountId = primaryAccounts[MASKED_EMAIL_CAPABILITY];
-      if (!(MASKED_EMAIL_CAPABILITY in capabilities) || typeof accountId !== 'string' || accountId === '') {
+      if (
+        !(MASKED_EMAIL_CAPABILITY in capabilities) ||
+        typeof accountId !== 'string' ||
+        accountId === ''
+      ) {
         throw new JmapError('no-permission');
       }
       if (!isFastmailApiHost(apiUrl)) throw new JmapError('untrusted-host');
@@ -143,14 +166,17 @@ export function createJmapClient(deps: { fetch: FetchLike; timeoutMs?: number })
         methodCalls: [['MaskedEmail/get', { accountId: session.accountId, ids: null }, '0']],
       });
       const body = await request(session.apiUrl, token, 'POST', payload);
-      if (!isRecord(body) || !Array.isArray(body.methodResponses)) throw new JmapError('bad-response');
+      if (!isRecord(body) || !Array.isArray(body.methodResponses))
+        throw new JmapError('bad-response');
       const first: unknown = body.methodResponses[0];
       if (!Array.isArray(first)) throw new JmapError('bad-response');
       const [name, args] = first as unknown[];
       if (name === 'error') {
         const type = isRecord(args) ? args.type : undefined;
         throw new JmapError(
-          typeof type === 'string' && NO_PERMISSION_METHOD_ERRORS.has(type) ? 'no-permission' : 'bad-response',
+          typeof type === 'string' && NO_PERMISSION_METHOD_ERRORS.has(type)
+            ? 'no-permission'
+            : 'bad-response',
         );
       }
       if (name === 'MaskedEmail/get' && isRecord(args) && Array.isArray(args.list)) {

@@ -9,7 +9,10 @@ export function useStored<T>(key: string, fallback: T): { value: T; loaded: bool
   const { storage } = usePlatform();
   // Reads the latest `fallback` from inside the effect without making it a dependency.
   const currentFallback = useEffectEvent(() => fallback);
-  const [state, setState] = useState<{ value: T; loaded: boolean }>({ value: fallback, loaded: false });
+  const [state, setState] = useState<{ value: T; loaded: boolean }>({
+    value: fallback,
+    loaded: false,
+  });
 
   useEffect(() => {
     let active = true;

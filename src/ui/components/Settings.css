@@ -132,7 +132,6 @@
   padding-right: var(--field-actions-width);
 }
 
-
 .settings__input--domain {
   font-size: var(--text-address);
 }

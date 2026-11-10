@@ -1,14 +1,9 @@
 {
   "name": "masked-mail-extension",
-  "description": "Create and manage Fastmail Masked Email aliases from the Firefox toolbar.",
   "version": "0.1.0",
   "private": true,
+  "description": "Create and manage Fastmail Masked Email aliases from the Firefox toolbar.",
   "type": "module",
-  "packageManager": "pnpm@12.16.0",
-  "engines": {
-    "node": ">=22",
-    "pnpm": ">=12.16.0"
-  },
   "scripts": {
     "dev": "wxt -b firefox",
     "build": "wxt build -b firefox",
@@ -40,5 +35,10 @@
     "vitest": "5.0.5",
     "web-ext": "10.8.0",
     "wxt": "0.21.5"
-  }
+  },
+  "engines": {
+    "node": ">=22",
+    "pnpm": ">=12.16.0"
+  },
+  "packageManager": "pnpm@12.16.0"
 }

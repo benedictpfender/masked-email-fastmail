@@ -31,7 +31,13 @@ const ANNOUNCEMENTS: Record<FooterKind, string> = {
  * buttons, because button children are presentational for screen readers. The regions carry a
  * static message per kind, so they change only when the kind does; failures use role="alert".
  */
-export function Footer({ status, onSync, onOpenSettings, justSynced, settingsButtonRef }: FooterProps) {
+export function Footer({
+  status,
+  onSync,
+  onOpenSettings,
+  justSynced,
+  settingsButtonRef,
+}: FooterProps) {
   const { kind, tooltip } = status;
   const tokenError = kind === 'token-error';
   const syncing = kind === 'syncing';
@@ -67,7 +73,14 @@ export function Footer({ status, onSync, onOpenSettings, justSynced, settingsBut
           </button>
         ) : null}
       </div>
-      <button ref={settingsButtonRef} type="button" className="footer__settings" aria-label="Settings" title="Settings" onClick={onOpenSettings}>
+      <button
+        ref={settingsButtonRef}
+        type="button"
+        className="footer__settings"
+        aria-label="Settings"
+        title="Settings"
+        onClick={onOpenSettings}
+      >
         <GearIcon />
       </button>
       <output className="visually-hidden">{isAlert ? '' : ANNOUNCEMENTS[announced]}</output>

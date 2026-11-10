@@ -26,7 +26,10 @@ export function createExtensionStore(options: { hideSecrets: boolean }): KeyValu
       await browser.storage.local.remove(keys);
     },
     subscribe(listener) {
-      const onChanged = (changes: Record<string, { oldValue?: unknown; newValue?: unknown }>, area: string) => {
+      const onChanged = (
+        changes: Record<string, { oldValue?: unknown; newValue?: unknown }>,
+        area: string,
+      ) => {
         if (area !== 'local') return;
         const visible = Object.entries(changes).filter(([key]) => !(hideSecrets && isSecret(key)));
         if (visible.length === 0) return;

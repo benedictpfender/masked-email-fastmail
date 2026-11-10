@@ -42,7 +42,11 @@ export function createConnectionService(deps: {
 
   async function failWith(previous: ConnectionState, error: unknown): Promise<void> {
     await store.set({
-      [KEYS.connection]: { ...previous, ...statusForError(error), syncingSince: null } satisfies ConnectionState,
+      [KEYS.connection]: {
+        ...previous,
+        ...statusForError(error),
+        syncingSince: null,
+      } satisfies ConnectionState,
     });
   }
 
@@ -88,7 +92,13 @@ export function createConnectionService(deps: {
     if (token === '') return;
 
     const previous = await readConnection();
-    await store.set({ [KEYS.connection]: { ...previous, status: 'checking', errorDetail: null } satisfies ConnectionState });
+    await store.set({
+      [KEYS.connection]: {
+        ...previous,
+        status: 'checking',
+        errorDetail: null,
+      } satisfies ConnectionState,
+    });
     try {
       const session = await client.getSession(token);
       const aliases = await client.getMaskedEmails(session, token);
@@ -146,7 +156,11 @@ export function createConnectionService(deps: {
     if (token === undefined || token === '') {
       // Keep a rejected-token state (and its detail) visible; only reset states that
       // describe a token which no longer exists.
-      if (previous.status === 'connected' || previous.status === 'checking' || previous.status === 'sync-error') {
+      if (
+        previous.status === 'connected' ||
+        previous.status === 'checking' ||
+        previous.status === 'sync-error'
+      ) {
         await store.set({ [KEYS.connection]: INITIAL_CONNECTION });
       }
       return;
@@ -155,7 +169,9 @@ export function createConnectionService(deps: {
     if (previous.status === 'checking') return;
     if (isSyncing(previous, now())) return;
 
-    await store.set({ [KEYS.connection]: { ...previous, syncingSince: now() } satisfies ConnectionState });
+    await store.set({
+      [KEYS.connection]: { ...previous, syncingSince: now() } satisfies ConnectionState,
+    });
 
     // The token can be cleared or replaced while requests are in flight. Results that
     // arrive after that belong to the old token and must not be written.

@@ -4,7 +4,9 @@ import type { KeyValueStore } from '../platform';
 export function createMemoryStore(
   initial: Record<string, unknown> = {},
 ): KeyValueStore & { dump(): Record<string, unknown> } {
-  const data = new Map<string, unknown>(Object.entries(initial).map(([key, value]) => [key, structuredClone(value)]));
+  const data = new Map<string, unknown>(
+    Object.entries(initial).map(([key, value]) => [key, structuredClone(value)]),
+  );
   const listeners = new Set<(changes: Record<string, unknown>) => void>();
 
   function notify(changes: Record<string, unknown>): void {

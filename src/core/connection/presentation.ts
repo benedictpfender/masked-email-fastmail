@@ -2,7 +2,13 @@ import { relativeLong } from '../relativeTime';
 import type { MaskedEmail } from '../types';
 import { DEFAULT_ADDRESS_DOMAIN, isSyncing, type ConnectionState } from './state';
 
-export type FooterKind = 'ok' | 'syncing' | 'sync-error' | 'token-error' | 'not-set-up' | 'checking';
+export type FooterKind =
+  | 'ok'
+  | 'syncing'
+  | 'sync-error'
+  | 'token-error'
+  | 'not-set-up'
+  | 'checking';
 
 export interface FooterStatus {
   kind: FooterKind;
@@ -87,7 +93,12 @@ export function settingsStatus(connection: ConnectionState): SettingsStatus {
     case 'invalid-token':
       return { label: 'Invalid token', tone: 'red', tooltip: detail, canRetry: false };
     case 'no-permission':
-      return { label: 'No Masked Email permissions', tone: 'red', tooltip: detail, canRetry: false };
+      return {
+        label: 'No Masked Email permissions',
+        tone: 'red',
+        tooltip: detail,
+        canRetry: false,
+      };
   }
 }
 

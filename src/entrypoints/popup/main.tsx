@@ -28,7 +28,9 @@ async function start(): Promise<void> {
   }
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
-      <PlatformProvider platform={platform}>{initialView ? <App initialView={initialView} /> : <App />}</PlatformProvider>
+      <PlatformProvider platform={platform}>
+        {initialView ? <App initialView={initialView} /> : <App />}
+      </PlatformProvider>
     </StrictMode>,
   );
 }

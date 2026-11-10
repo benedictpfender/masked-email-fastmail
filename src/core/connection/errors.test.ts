@@ -8,7 +8,9 @@ describe('statusForError', () => {
       status: 'invalid-token',
       errorDetail: 'Fastmail returned HTTP 401',
     });
-    expect(statusForError(new JmapError('unauthorized', 403)).errorDetail).toBe('Fastmail returned HTTP 403');
+    expect(statusForError(new JmapError('unauthorized', 403)).errorDetail).toBe(
+      'Fastmail returned HTTP 403',
+    );
   });
 
   it('maps no-permission', () => {
@@ -61,7 +63,15 @@ describe('statusForError', () => {
   });
 
   it('never puts the error message in the detail', () => {
-    const kinds: JmapErrorKind[] = ['unauthorized', 'no-permission', 'network', 'timeout', 'server', 'bad-response', 'untrusted-host'];
+    const kinds: JmapErrorKind[] = [
+      'unauthorized',
+      'no-permission',
+      'network',
+      'timeout',
+      'server',
+      'bad-response',
+      'untrusted-host',
+    ];
     for (const kind of kinds) {
       expect(statusForError(new JmapError(kind, 500)).errorDetail).not.toContain('JMAP');
     }

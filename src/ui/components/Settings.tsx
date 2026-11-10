@@ -1,5 +1,17 @@
-import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react';
-import { normaliseAddressDomain, settingsFooterText, settingsStatus, tokenFieldOpen } from '../../core/connection/presentation';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FocusEvent,
+  type KeyboardEvent,
+  type MouseEvent,
+} from 'react';
+import {
+  normaliseAddressDomain,
+  settingsFooterText,
+  settingsStatus,
+  tokenFieldOpen,
+} from '../../core/connection/presentation';
 import { DEFAULT_ADDRESS_DOMAIN, KEYS, type ConnectionState } from '../../core/connection/state';
 import { useStored } from '../hooks/useStored';
 import { ArrowLeftIcon, CloseIcon, EyeIcon, EyeOffIcon, SyncIcon } from '../icons';
@@ -38,7 +50,13 @@ export function Settings({ connection, now, onBack }: SettingsProps) {
   return (
     <div className="settings">
       <header className="settings__header">
-        <button ref={backRef} type="button" className="settings__icon-button" aria-label="Back to aliases" onClick={onBack}>
+        <button
+          ref={backRef}
+          type="button"
+          className="settings__icon-button"
+          aria-label="Back to aliases"
+          onClick={onBack}
+        >
           <ArrowLeftIcon />
         </button>
         <h1 className="settings__title">Settings</h1>
@@ -75,7 +93,11 @@ export function Settings({ connection, now, onBack }: SettingsProps) {
         <ol className="settings__howto">
           <li>
             Open{' '}
-            <a href="https://app.fastmail.com/settings/security/tokens" target="_blank" rel="noreferrer">
+            <a
+              href="https://app.fastmail.com/settings/security/tokens"
+              target="_blank"
+              rel="noreferrer"
+            >
               Fastmail › Privacy &amp; Security
             </a>
           </li>
@@ -83,7 +105,11 @@ export function Settings({ connection, now, onBack }: SettingsProps) {
           <li>Copy it, then paste it into Token above.</li>
           <li>
             Optional: to use your own domain, choose it in{' '}
-            <a href="https://app.fastmail.com/settings/team/settings" target="_blank" rel="noreferrer">
+            <a
+              href="https://app.fastmail.com/settings/team/settings"
+              target="_blank"
+              rel="noreferrer"
+            >
               Fastmail › Users &amp; Sharing › Team settings
             </a>
             , then enter it as Domain above.
@@ -182,12 +208,16 @@ function TokenRow({ connection }: { connection: ConnectionState }) {
 
   const onBlur = (event: FocusEvent<HTMLInputElement>) => {
     // Moving to the show/hide or clear buttons inside the field is not leaving the field.
-    if (event.relatedTarget instanceof Node && fieldRef.current?.contains(event.relatedTarget)) return;
+    if (event.relatedTarget instanceof Node && fieldRef.current?.contains(event.relatedTarget))
+      return;
     submit();
   };
 
-
-  const dotsLabel = rejected ? 'Token rejected' : connection.status === 'checking' || pending ? 'Token being checked' : 'Token saved';
+  const dotsLabel = rejected
+    ? 'Token rejected'
+    : connection.status === 'checking' || pending
+      ? 'Token being checked'
+      : 'Token saved';
 
   return (
     <div className="settings__row">
@@ -195,7 +225,10 @@ function TokenRow({ connection }: { connection: ConnectionState }) {
       <div className="settings__value">
         {showDots ? (
           <>
-            <span className={`settings__dots${rejected ? ' settings__dots--error' : ''}`} aria-label={dotsLabel}>
+            <span
+              className={`settings__dots${rejected ? ' settings__dots--error' : ''}`}
+              aria-label={dotsLabel}
+            >
               {SAVED_TOKEN_DOTS}
             </span>
             <button
@@ -332,7 +365,13 @@ function DomainRow() {
             onBlur={() => finish(true, false)}
           />
         ) : (
-          <button ref={buttonRef} type="button" className="settings__domain mono" aria-label="Edit address domain" onClick={startEditing}>
+          <button
+            ref={buttonRef}
+            type="button"
+            className="settings__domain mono"
+            aria-label="Edit address domain"
+            onClick={startEditing}
+          >
             {stored}
           </button>
         )}

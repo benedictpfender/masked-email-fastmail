@@ -20,7 +20,10 @@ function reply(status: number, body: unknown): FetchResponse {
   return { status, ok: status >= 200 && status < 300, json: () => Promise.resolve(body) };
 }
 
-function fakeFetch(handler: (call: Call) => Promise<FetchResponse>): { fetch: FetchLike; calls: Call[] } {
+function fakeFetch(handler: (call: Call) => Promise<FetchResponse>): {
+  fetch: FetchLike;
+  calls: Call[];
+} {
   const calls: Call[] = [];
   const fetch: FetchLike = (url, init) => {
     const call = { url, init };
@@ -49,7 +52,8 @@ async function rejection(promise: Promise<unknown>): Promise<JmapError> {
     () => undefined,
     (reason: unknown) => reason,
   );
-  if (!(err instanceof JmapError)) throw new Error(`expected a JmapError rejection, got ${String(err)}`);
+  if (!(err instanceof JmapError))
+    throw new Error(`expected a JmapError rejection, got ${String(err)}`);
   return err;
 }
 
@@ -79,12 +83,17 @@ describe('getSession', () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]?.url).toBe(SESSION_URL);
     expect(calls[0]?.init.method).toBe('GET');
-    expect(calls[0]?.init.headers).toEqual({ Authorization: 'Bearer tok', Accept: 'application/json' });
+    expect(calls[0]?.init.headers).toEqual({
+      Authorization: 'Bearer tok',
+      Accept: 'application/json',
+    });
     expect(calls[0]?.init.body).toBeUndefined();
   });
 
   it('defaults username to an empty string when the server omits it', async () => {
-    const { fetch } = fakeFetch(() => Promise.resolve(reply(200, sessionBody({ username: undefined }))));
+    const { fetch } = fakeFetch(() =>
+      Promise.resolve(reply(200, sessionBody({ username: undefined }))),
+    );
     expect((await createJmapClient({ fetch }).getSession('tok')).username).toBe('');
   });
 
@@ -103,13 +112,17 @@ describe('getSession', () => {
   });
 
   it('reports no-permission when the masked email capability is missing', async () => {
-    const { fetch } = fakeFetch(() => Promise.resolve(reply(200, sessionBody({ capabilities: {} }))));
+    const { fetch } = fakeFetch(() =>
+      Promise.resolve(reply(200, sessionBody({ capabilities: {} }))),
+    );
     const err = await rejection(createJmapClient({ fetch }).getSession('tok'));
     expect(err.kind).toBe('no-permission');
   });
 
   it('reports no-permission when primaryAccounts lacks the capability', async () => {
-    const { fetch } = fakeFetch(() => Promise.resolve(reply(200, sessionBody({ primaryAccounts: {} }))));
+    const { fetch } = fakeFetch(() =>
+      Promise.resolve(reply(200, sessionBody({ primaryAccounts: {} }))),
+    );
     const err = await rejection(createJmapClient({ fetch }).getSession('tok'));
     expect(err.kind).toBe('no-permission');
   });
@@ -124,7 +137,11 @@ describe('getSession', () => {
 
   it('reports bad-response when json() rejects', async () => {
     const { fetch } = fakeFetch(() =>
-      Promise.resolve({ status: 200, ok: true, json: () => Promise.reject(new SyntaxError('bad')) }),
+      Promise.resolve({
+        status: 200,
+        ok: true,
+        json: () => Promise.reject(new SyntaxError('bad')),
+      }),
     );
     const err = await rejection(createJmapClient({ fetch }).getSession('tok'));
     expect(err.kind).toBe('bad-response');
@@ -148,7 +165,9 @@ describe('getSession', () => {
     const { fetch } = fakeFetch(
       ({ init }) =>
         new Promise<FetchResponse>((_resolve, reject) => {
-          init.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+          init.signal.addEventListener('abort', () =>
+            reject(new DOMException('aborted', 'AbortError')),
+          );
         }),
     );
     const pending = rejection(createJmapClient({ fetch, timeoutMs: 1000 }).getSession('tok'));
@@ -212,7 +231,14 @@ describe('getMaskedEmails', () => {
       }),
     );
 
-    const defaults = { forDomain: '', description: '', lastMessageAt: null, createdAt: '', createdBy: '', url: null };
+    const defaults = {
+      forDomain: '',
+      description: '',
+      lastMessageAt: null,
+      createdAt: '',
+      createdBy: '',
+      url: null,
+    };
     expect(result).toEqual([
       full,
       { ...defaults, id: 'a2', email: 'a2@fastmail.com', state: 'enabled' },

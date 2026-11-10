@@ -26,7 +26,9 @@ export default defineBackground({
       now: () => Date.now(),
     });
 
-    const ready = service.startup().then(({ needsSync }) => (needsSync ? service.sync() : undefined));
+    const ready = service
+      .startup()
+      .then(({ needsSync }) => (needsSync ? service.sync() : undefined));
 
     const dispatch = (message: ConnectionMessage): Promise<void> => {
       switch (message.type) {
@@ -43,7 +45,12 @@ export default defineBackground({
     // oxlint-disable-next-line typescript/no-misused-promises
     browser.runtime.onMessage.addListener((message: unknown) => {
       if (!isConnectionMessage(message)) return undefined;
-      return ready.then(() => dispatch(message)).then(() => undefined, () => undefined);
+      return ready
+        .then(() => dispatch(message))
+        .then(
+          () => undefined,
+          () => undefined,
+        );
     });
   },
 });
