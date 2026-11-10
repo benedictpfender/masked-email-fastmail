@@ -175,8 +175,8 @@ describe('settingsFooterText', () => {
 describe('tokenFieldOpen', () => {
   const cases: [ConnectionStatus, boolean][] = [
     ['not-set-up', true],
-    ['invalid-token', true],
-    ['no-permission', true],
+    ['invalid-token', false],
+    ['no-permission', false],
     ['checking', false],
     ['connected', false],
     ['sync-error', false],

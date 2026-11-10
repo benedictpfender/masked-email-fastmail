@@ -91,7 +91,6 @@
   --settings-row-padding-x: 12px;
   --field-actions-inset: 4px;
   --field-actions-width: 56px; /* room for two 24px icon buttons */
-  --field-error-extra: 0.5px; /* inset shadow on top of the 1px border, 1.5px in all */
   --list-indent: 18px;
   --section-gap: 16px;
   --heading-gap: 6px;

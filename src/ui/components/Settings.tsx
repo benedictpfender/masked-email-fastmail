@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react';
 import { normaliseAddressDomain, settingsFooterText, settingsStatus, tokenFieldOpen } from '../../core/connection/presentation';
 import { DEFAULT_ADDRESS_DOMAIN, KEYS, type ConnectionState } from '../../core/connection/state';
 import { useStored } from '../hooks/useStored';
@@ -13,19 +13,10 @@ interface SettingsProps {
 }
 
 const SAVED_TOKEN_DOTS = '•'.repeat(12);
-const MIN_BLUR_SUBMIT_LENGTH = 16;
 
 /** Settings page, handoff §9. The token is never rendered back: saved means a fixed run of dots. */
 export function Settings({ connection, now, onBack }: SettingsProps) {
-  // A rejected token's error stays until the user changes the token text (owner decision O10).
-  const [errorCleared, setErrorCleared] = useState(false);
-  useEffect(() => {
-    if (connection.status === 'checking') setErrorCleared(false);
-  }, [connection.status]);
-  const tokenRejected = connection.status === 'invalid-token' || connection.status === 'no-permission';
-  const shown: ConnectionState =
-    errorCleared && tokenRejected ? { ...connection, status: 'not-set-up', errorDetail: null } : connection;
-  const status = settingsStatus(shown);
+  const status = settingsStatus(connection);
 
   // Entering Settings (gear, token-error link, not-set-up click or the first-run auto-open) puts focus on Back.
   const backRef = useRef<HTMLButtonElement>(null);
@@ -66,7 +57,7 @@ export function Settings({ connection, now, onBack }: SettingsProps) {
               )}
             </div>
           </div>
-          <TokenRow connection={connection} showError={!errorCleared} onEdit={() => setErrorCleared(true)} />
+          <TokenRow connection={connection} />
           <div className="settings__row">
             <span className="settings__label">Status</span>
             <div className="settings__value">
@@ -118,100 +109,66 @@ function RetryButton() {
   );
 }
 
-interface TokenRowProps {
-  connection: ConnectionState;
-  /** False once the user has changed the token text since it was rejected. */
-  showError: boolean;
-  onEdit(): void;
-}
-
 /**
- * Token row (owner decision O10): paste or type into the field, which shows the token as dots; Enter or
- * leaving the field sends it. The text stays in the field while it is checked and after a rejection, so
- * the user can correct it; on success it is dropped and the saved state shows fixed dots. The saved
- * token itself is never put back into the page.
+ * Token row (owner decision O11). With nothing submitted, the field is open: pasting or typing fills it
+ * and shows the token as dots. Enter, or leaving the field, accepts and sends it. From then on the row
+ * shows fixed dots that can only be cleared, whether the check is running, passed or failed; clearing
+ * also clears any error. The token itself is never put back into the page.
  */
-function TokenRow({ connection, showError, onEdit }: TokenRowProps) {
+function TokenRow({ connection }: { connection: ConnectionState }) {
   const { commands } = usePlatform();
   const [draft, setDraft] = useState('');
-  // Synchronous mirror of `draft` so handlers that run during submit() (blur) read the current value.
+  // Synchronous mirror of `draft`, so a blur fired during submit() sees it already cleared.
   const draftRef = useRef('');
-  // The last token sent from this page, so leaving the field does not resend an unchanged token.
-  const sentRef = useRef<string | null>(null);
+  // True from a submit until the background records the check; avoids flashing the field in between.
+  const [pending, setPending] = useState(false);
   const [revealed, setRevealed] = useState(false);
-  const [focused, setFocused] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const fieldRef = useRef<HTMLDivElement>(null);
   const clearRef = useRef<HTMLButtonElement>(null);
-  const focusField = useRef(false);
-  const focusClear = useRef(false);
-  // Set when this page sent a token in this popup session; cleared once the check resolves.
-  const submittedHere = useRef(false);
+  const focusAfterSwap = useRef(false);
 
-  const checking = connection.status === 'checking';
-  const typing = draft !== '' || focused;
-  const showDots = !tokenFieldOpen(connection) && !checking && !typing;
+  const open = tokenFieldOpen(connection);
+  const showDots = !open || pending;
   const rejected = connection.status === 'invalid-token' || connection.status === 'no-permission';
-  const showRed = rejected && showError;
 
-  const updateDraft = useCallback(
-    (value: string) => {
-      if (value !== draftRef.current) onEdit();
-      draftRef.current = value;
-      setDraft(value);
-    },
-    [onEdit],
-  );
-
-  // Browsers do not reliably fire blur on a focused input that becomes disabled.
   useEffect(() => {
-    if (checking) setFocused(false);
-  }, [checking]);
+    if (!open) setPending(false);
+  }, [open]);
 
-  // When a check sent from this page resolves: on success drop the typed token (the saved token is
-  // never kept in the popup) and focus Clear token; on rejection keep the text and focus the field.
+  // After a submit focus moves to Clear token; after a clear, into the field that replaces the dots.
   useEffect(() => {
-    if (!submittedHere.current || connection.status === 'checking') return;
-    submittedHere.current = false;
-    if (tokenFieldOpen(connection)) {
-      inputRef.current?.focus();
-    } else {
-      draftRef.current = '';
-      setDraft('');
-      sentRef.current = null;
-      setRevealed(false);
-      focusClear.current = true;
-    }
-  }, [connection]);
-
-  // Focus moves wait for the element to exist: the field after Clear token, Clear token after a save.
-  useEffect(() => {
-    if (showDots && focusClear.current) {
-      focusClear.current = false;
-      clearRef.current?.focus();
-    } else if (!showDots && focusField.current) {
-      focusField.current = false;
-      inputRef.current?.focus();
-    }
+    if (!focusAfterSwap.current) return;
+    focusAfterSwap.current = false;
+    if (showDots) clearRef.current?.focus();
+    else inputRef.current?.focus();
   }, [showDots]);
 
-  const submit = useCallback(
-    (value: string) => {
-      const token = value.trim();
-      if (token === '' || checking) return;
-      submittedHere.current = true;
-      sentRef.current = token;
-      setFocused(false);
-      inputRef.current?.blur();
-      void commands.saveToken(token);
-    },
-    [commands, checking],
-  );
+  const updateDraft = (value: string) => {
+    draftRef.current = value;
+    setDraft(value);
+  };
+
+  const submit = () => {
+    const token = draftRef.current.trim();
+    if (token === '') return;
+    updateDraft('');
+    setRevealed(false);
+    setPending(true);
+    focusAfterSwap.current = true;
+    void commands.saveToken(token);
+  };
+
+  const clear = () => {
+    setPending(false);
+    focusAfterSwap.current = true;
+    void commands.clearToken();
+  };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter') {
       event.preventDefault();
-      submit(draftRef.current);
+      submit();
     } else if (event.key === 'Escape' && draftRef.current !== '') {
       // Esc discards a typed token. With nothing typed it bubbles up and leaves Settings.
       event.preventDefault();
@@ -223,13 +180,13 @@ function TokenRow({ connection, showError, onEdit }: TokenRowProps) {
   const onBlur = (event: FocusEvent<HTMLInputElement>) => {
     // Moving to the show/hide or clear buttons inside the field is not leaving the field.
     if (event.relatedTarget instanceof Node && fieldRef.current?.contains(event.relatedTarget)) return;
-    setFocused(false);
-    const token = draftRef.current.trim();
-    if (token.length >= MIN_BLUR_SUBMIT_LENGTH && token !== sentRef.current) submit(token);
+    submit();
   };
 
-  // Keep focus in the field when a control inside it is pressed, so the blur rule does not fire early.
+  // Keep focus in the field when a control inside it is pressed, so leaving it does not submit early.
   const keepFocus = (event: MouseEvent) => event.preventDefault();
+
+  const dotsLabel = rejected ? 'Token rejected' : connection.status === 'checking' || pending ? 'Token being checked' : 'Token saved';
 
   return (
     <div className="settings__row">
@@ -237,7 +194,7 @@ function TokenRow({ connection, showError, onEdit }: TokenRowProps) {
       <div className="settings__value">
         {showDots ? (
           <>
-            <span className="settings__dots" aria-label="Token saved">
+            <span className={`settings__dots${rejected ? ' settings__dots--error' : ''}`} aria-label={dotsLabel}>
               {SAVED_TOKEN_DOTS}
             </span>
             <button
@@ -246,10 +203,7 @@ function TokenRow({ connection, showError, onEdit }: TokenRowProps) {
               className="settings__icon-button settings__icon-button--small"
               aria-label="Clear token"
               title="Clear token"
-              onClick={() => {
-                focusField.current = true;
-                void commands.clearToken();
-              }}
+              onClick={clear}
             >
               <CloseIcon size={14} />
             </button>
@@ -258,22 +212,19 @@ function TokenRow({ connection, showError, onEdit }: TokenRowProps) {
           <div ref={fieldRef} className="settings__field">
             <input
               ref={inputRef}
-              className={`settings__input settings__input--token${showRed ? ' settings__input--error' : ''}`}
+              className="settings__input settings__input--token"
               type={revealed ? 'text' : 'password'}
               autoComplete="off"
               spellCheck={false}
               aria-label="API token"
-              aria-invalid={showRed ? true : undefined}
-              placeholder={rejected ? 'Paste a new token' : 'Paste API token'}
-              disabled={checking}
+              placeholder="Paste API token"
               value={draft}
               onChange={(event) => updateDraft(event.target.value)}
               onKeyDown={onKeyDown}
-              onFocus={() => setFocused(true)}
               onBlur={onBlur}
             />
             <span className="settings__field-actions">
-              {draft !== '' && !checking ? (
+              {draft !== '' ? (
                 <button
                   type="button"
                   className="settings__icon-button settings__icon-button--small"
