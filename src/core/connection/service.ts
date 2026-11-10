@@ -64,8 +64,11 @@ export function createConnectionService(deps: {
         : { ...repaired, status: 'not-set-up', errorDetail: null };
       needsSync = needsSync || hasToken;
     }
-    if (repaired.syncingSince !== null && !isSyncing(repaired, now())) {
+    if (repaired.syncingSince !== null) {
+      // startup runs once per page lifetime, before this instance has synced, so any
+      // syncingSince belongs to a dead page, however recent.
       repaired = { ...repaired, syncingSince: null };
+      needsSync = needsSync || hasToken;
     }
     if (repaired !== stored) await store.set({ [KEYS.connection]: repaired });
     return { needsSync };
@@ -130,11 +133,17 @@ export function createConnectionService(deps: {
 
   async function sync(): Promise<void> {
     const token = await store.get<string>(KEYS.token);
+    const previous = await readConnection();
     if (token === undefined || token === '') {
-      await store.set({ [KEYS.connection]: INITIAL_CONNECTION });
+      // Keep a rejected-token state (and its detail) visible; only reset states that
+      // describe a token which no longer exists.
+      if (previous.status === 'connected' || previous.status === 'checking' || previous.status === 'sync-error') {
+        await store.set({ [KEYS.connection]: INITIAL_CONNECTION });
+      }
       return;
     }
-    const previous = await readConnection();
+    // A token check is in flight (saveToken); writing here would overwrite `checking`.
+    if (previous.status === 'checking') return;
     if (isSyncing(previous, now())) return;
 
     await store.set({ [KEYS.connection]: { ...previous, syncingSince: now() } satisfies ConnectionState });

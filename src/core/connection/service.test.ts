@@ -182,12 +182,41 @@ describe('clearToken', () => {
 });
 
 describe('sync', () => {
-  it('without a token makes no client calls and writes the initial connection', async () => {
-    const { store, client, service } = setup({ [KEYS.connection]: connected() });
+  it.each(['connected', 'checking', 'sync-error'] as const)(
+    'without a token makes no client calls and resets a %s connection to the initial one',
+    async (status) => {
+      const { store, client, service } = setup({ [KEYS.connection]: connected({ status }) });
+      await service.sync();
+      expect(client.getSession).not.toHaveBeenCalled();
+      expect(client.getMaskedEmails).not.toHaveBeenCalled();
+      expect(await store.get(KEYS.connection)).toEqual(INITIAL_CONNECTION);
+    },
+  );
+
+  it.each(['invalid-token', 'no-permission', 'not-set-up'] as const)(
+    'without a token leaves a %s connection untouched',
+    async (status) => {
+      const rejected: ConnectionState = {
+        ...INITIAL_CONNECTION,
+        status,
+        lastSyncedAt: 500,
+        errorDetail: status === 'not-set-up' ? null : 'Fastmail rejected this token',
+      };
+      const { store, client, service } = setup({ [KEYS.connection]: rejected });
+      await service.sync();
+      expect(client.getSession).not.toHaveBeenCalled();
+      expect(client.getMaskedEmails).not.toHaveBeenCalled();
+      expect(await store.get(KEYS.connection)).toEqual(rejected);
+    },
+  );
+
+  it('does nothing while a token check is in progress', async () => {
+    const checking = connected({ status: 'checking', account: null });
+    const { store, client, service } = setup({ [KEYS.token]: TOKEN, [KEYS.session]: SESSION, [KEYS.connection]: checking });
     await service.sync();
     expect(client.getSession).not.toHaveBeenCalled();
     expect(client.getMaskedEmails).not.toHaveBeenCalled();
-    expect(await store.get(KEYS.connection)).toEqual(INITIAL_CONNECTION);
+    expect(await store.get(KEYS.connection)).toEqual(checking);
   });
 
   it('does nothing while another sync is running', async () => {
@@ -435,11 +464,23 @@ describe('startup', () => {
     expect(await store.get(KEYS.connection)).toEqual(connected());
   });
 
-  it('keeps a recent syncingSince', async () => {
-    const running = connected({ syncingSince: NOW - 1 });
-    const { store, service } = setup({ [KEYS.schemaVersion]: SCHEMA_VERSION, [KEYS.token]: TOKEN, [KEYS.connection]: running });
-    await service.startup();
-    expect(await store.get(KEYS.connection)).toEqual(running);
+  it('clears a recent syncingSince, which can only belong to a dead page, and asks for a sync', async () => {
+    const { store, service } = setup({
+      [KEYS.schemaVersion]: SCHEMA_VERSION,
+      [KEYS.token]: TOKEN,
+      [KEYS.connection]: connected({ syncingSince: NOW - 1 }),
+    });
+    await expect(service.startup()).resolves.toEqual({ needsSync: true });
+    expect(await store.get(KEYS.connection)).toEqual(connected());
+  });
+
+  it('clears a syncingSince without a token and asks for no sync', async () => {
+    const { store, service } = setup({
+      [KEYS.schemaVersion]: SCHEMA_VERSION,
+      [KEYS.connection]: { ...INITIAL_CONNECTION, syncingSince: NOW - 1 },
+    });
+    await expect(service.startup()).resolves.toEqual({ needsSync: false });
+    expect(await store.get(KEYS.connection)).toEqual(INITIAL_CONNECTION);
   });
 
   it('writes a sync-error connection when a token exists but no connection is stored', async () => {
