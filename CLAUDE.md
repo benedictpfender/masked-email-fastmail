@@ -1,6 +1,6 @@
 # Masked Email for Fastmail (Firefox extension)
 
-The spec is `design/handoff.md`; read it before changing behaviour. `design/prototypes/` is a design-tool export used as a visual and behavioural reference only: never copy its markup or script. Where the handoff and a prototype disagree, the handoff wins; flag the conflict. If reality contradicts the spec, report it and propose a change; do not silently deviate. Spike findings and the decisions taken on them live in `spikes/REPORT.md` (§4).
+The spec is `design/handoff.md`; read it before changing behaviour. `design/prototypes/` is a design-tool export used as a visual and behavioural reference only: never copy its markup or script. Where the handoff and a prototype disagree, the handoff wins; flag the conflict. If reality contradicts the spec, report it and propose a change; do not silently deviate. Every decision (the owner's and Claude's rulings) is recorded in `docs/decisions.md`. It overrides the handoff and the plans where they conflict. Add new rulings there, never only in chat or in a scratch ledger. Spike evidence is in `spikes/REPORT.md`.
 
 ## Stack
 
