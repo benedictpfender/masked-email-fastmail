@@ -1,5 +1,7 @@
 # Plan: Step 2 — Settings, JMAP client, cached list, sync and footer states
 
+> **Status: implemented and merged (6cce3a9).** Kept as written for history. Rulings R8, R10, R12 and R16 in `docs/decisions.md` supersede parts of this plan.
+
 Spec: `design/handoff.md` (§3, §5.5, §9, §16, §18, §19, §20 "Error mapping"), plus the owner decisions in `spikes/REPORT.md` §4. The handoff wins over the prototypes. Repo rules: `CLAUDE.md`.
 
 Goal: a user pastes a Fastmail API token in Settings. The background checks it, fetches the session and all Masked Email aliases, and caches them in `storage.local`. The popup paints that cache straight away and shows the sync state in the footer (OK, syncing, sync error, token error) and in Settings (Account, Token, Status, Address domain). The list stays a flat list for now; groups, sort, filter and search come in step 3.

@@ -46,26 +46,45 @@ try:
     m.cmd("WebDriver:Navigate", {"url": f"moz-extension://{host}/popup.html"})
     time.sleep(2); shot(m, "1-first-open")
     print("status before:", text(m, '.settings [role="status"]'))
-    el = m.cmd("WebDriver:FindElement", {"using": "css selector", "value": 'input[aria-label="API token"]'})["value"]
-    eid = list(el.values())[0]
-    m.cmd("WebDriver:ElementSendKeys", {"id": eid, "text": "fmu1-not-a-real-token-e2e-000000000000"})
-    for i in range(20):
-        time.sleep(0.5)
-        st = text(m, '.settings [role="status"]')
-        if st not in ("Checking token…", "Not set up"): break
-    print("status after:", st)
+    def js(script):
+        return m.cmd("WebDriver:ExecuteScript", {"script": script, "args": []})["value"]
     def active():
-        return m.cmd("WebDriver:ExecuteScript", {"script": "const a=document.activeElement; return a ? (a.tagName + ' ' + (a.getAttribute('aria-label')||'')) : null;", "args": []})["value"]
-    time.sleep(0.5); print("focus after invalid:", active())
-    shot(m, "2-after-bogus-token")
-    # close and reopen the popup page: sync-on-open must not erase the error
+        return js("const a=document.activeElement; return a ? (a.tagName + ' ' + (a.getAttribute('aria-label')||'')) : null;")
+    def token_row():
+        return js("const i=document.querySelector('input[aria-label=\\'API token\\']'); const d=document.querySelector('.settings__dots'); return i ? {field: true, len: i.value.length} : d ? {dots: d.getAttribute('aria-label'), red: d.classList.contains('settings__dots--error')} : null;")
+    def wait_result():
+        for i in range(20):
+            time.sleep(0.5)
+            st = text(m, '.settings [role="status"]')
+            if st not in ("Checking token…", "Not set up"): return st
+        return st
+    def type_token(keys):
+        el = m.cmd("WebDriver:FindElement", {"using": "css selector", "value": 'input[aria-label="API token"]'})["value"]
+        m.cmd("WebDriver:ElementSendKeys", {"id": list(el.values())[0], "text": keys})
+    # 1. typing alone sends nothing
+    type_token("fmu1-not-a-real-token-e2e-000000000000")
+    time.sleep(1.5)
+    print("1 typed:", text(m, '.settings [role="status"]'), token_row())
+    # 2. clicking out accepts it: dots at once, locked through the check and the rejection
+    js("document.querySelector('.settings__title').setAttribute('tabindex','-1'); document.querySelector('.settings__title').focus();")
+    time.sleep(0.15)
+    print("2a just after click-out:", text(m, '.settings [role="status"]'), token_row())
+    print("2b result:", wait_result(), token_row(), "focus=", active())
+    shot(m, "2-rejected-locked")
+    # 3. reopen: still locked as rejected dots
     m.cmd("WebDriver:Navigate", {"url": "about:blank"}); time.sleep(1)
-    m.cmd("WebDriver:Navigate", {"url": f"moz-extension://{host}/popup.html"}); time.sleep(4)
-    print("view after reopen:", m.cmd("WebDriver:ExecuteScript", {"script": "return document.querySelector('.settings') ? 'settings' : 'list';", "args": []})["value"])
-    sts = m.cmd("WebDriver:ExecuteScript", {"script": "return [...document.querySelectorAll('[role=status],[role=alert]')].map(e=>e.getAttribute('role')+':'+e.textContent.trim());", "args": []})["value"]
-    print("live regions after reopen:", sts)
-    print("focus after reopen:", active())
-    shot(m, "3-after-reopen")
+    m.cmd("WebDriver:Navigate", {"url": f"moz-extension://{host}/popup.html"}); time.sleep(3)
+    print("3 reopen view:", js("return document.querySelector('.settings') ? 'settings' : 'list';"))
+    js("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Token error').click();"); time.sleep(1)
+    print("3 settings after reopen:", text(m, '.settings [role="status"]'), token_row())
+    # 4. clearing reopens the empty field and clears the error
+    js("document.querySelector('button[aria-label=\\'Clear token\\']').click();"); time.sleep(1.5)
+    print("4 after Clear token:", text(m, '.settings [role="status"]'), token_row(), "focus=", active())
+    # 5. Enter also accepts
+    type_token("fmu1-another-fake-token-e2e-0000000000\ue007"); time.sleep(0.15)
+    print("5a just after Enter:", token_row())
+    print("5b result:", wait_result(), token_row())
+    shot(m, "5-enter-rejected")
     m.cmd("Marionette:Quit", {"flags": ["eForceQuit"]})
 finally:
     time.sleep(1); proc.kill()

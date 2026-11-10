@@ -104,13 +104,12 @@ export function settingsFooterText(connection: ConnectionState, now: number): st
   return 'Not synced yet';
 }
 
-/** True when Settings should show the open token field (no usable token is saved). */
+/**
+ * True when Settings should show the open token field: nothing has been submitted. A submitted token
+ * (checking, saved, or rejected) shows as dots that can only be cleared (owner decision O11).
+ */
 export function tokenFieldOpen(connection: ConnectionState): boolean {
-  return (
-    connection.status === 'not-set-up' ||
-    connection.status === 'invalid-token' ||
-    connection.status === 'no-permission'
-  );
+  return connection.status === 'not-set-up';
 }
 
 const DOMAIN_PATTERN = /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
