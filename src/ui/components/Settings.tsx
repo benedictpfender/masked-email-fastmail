@@ -88,7 +88,7 @@ export function Settings({ connection, now, onBack }: SettingsProps) {
             <a href="https://app.fastmail.com/settings/team/settings" target="_blank" rel="noreferrer">
               Fastmail › Users &amp; Sharing › Team settings
             </a>
-            , then enter it as Address domain above.
+            , then enter it as Domain above.
           </li>
         </ol>
       </main>
@@ -310,7 +310,7 @@ function DomainRow() {
   return (
     <div className="settings__row">
       <label className="settings__label" htmlFor={editing ? 'settings-address-domain' : undefined}>
-        Address domain
+        Domain
       </label>
       <div className="settings__value">
         {editing ? (
@@ -323,7 +323,7 @@ function DomainRow() {
             autoComplete="off"
             autoCapitalize="off"
             spellCheck={false}
-            aria-label="Address domain"
+            aria-label="Domain"
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={onKeyDown}
