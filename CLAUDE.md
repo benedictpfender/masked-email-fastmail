@@ -20,17 +20,21 @@ WXT 0.21 (Vite), TypeScript, React 19, Radix primitives (the funnel menu only), 
 
 ## Commands
 
-npm 11 or later is required: npm 10.9 crashes resolving vitest's peer dependencies. If the global npm is older, use `npx -y npm@11.21.1 <cmd>`.
+pnpm 12 is required (pinned in `packageManager`). `pnpm-workspace.yaml` refuses package versions younger than 14 days and blocks dependency install scripts.
 
 ```sh
-npm ci                # install (runs `wxt prepare`)
-npm run dev           # WXT dev server; launches Firefox with hot reload
-npm run build         # production build to .output/firefox-mv3
-npm start             # web-ext run on the built extension
-npm test              # Vitest (core unit tests)
-npm run typecheck     # tsc --noEmit
-npm run lint:ext      # web-ext lint on the build (two innerHTML warnings come from React DOM)
-npm run zip           # extension zip plus sources zip for AMO review
+pnpm install          # install (runs `wxt prepare`)
+pnpm dev              # WXT dev server; launches Firefox with hot reload
+pnpm build            # production build to .output/firefox-mv3
+pnpm start            # web-ext run on the built extension
+pnpm check            # typecheck + lint + format check + tests: run before every commit
+pnpm lint             # oxlint, type-aware, warnings fail
+pnpm format           # oxfmt (Prettier-compatible) writes in place
+pnpm test             # Vitest (core unit tests)
+pnpm lint:ext         # web-ext lint on the build (two innerHTML warnings come from React DOM)
+pnpm zip              # extension zip plus sources zip for AMO review
 ```
+
+Inline `oxlint-disable` comments need a reason after `--`.
 
 Add unit tests for every core module. Work in small commits.
