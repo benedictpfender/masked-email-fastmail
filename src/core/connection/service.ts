@@ -1,0 +1,187 @@
+import type { JmapClient, JmapSession } from '../jmap/client';
+import { JmapError } from '../jmap/errors';
+import type { KeyValueStore } from '../platform';
+import type { MaskedEmail } from '../types';
+import { statusForError } from './errors';
+import { INITIAL_CONNECTION, KEYS, SCHEMA_VERSION, isSyncing, type ConnectionState } from './state';
+
+export interface ConnectionService {
+  /** Run on every background start: migrate the schema and repair state left by a killed event page. Returns whether a sync should follow. */
+  startup(): Promise<{ needsSync: boolean }>;
+  saveToken(token: string): Promise<void>;
+  clearToken(): Promise<void>;
+  sync(): Promise<void>;
+}
+
+const UNREACHABLE = 'Couldn’t reach Fastmail';
+
+/**
+ * Owns the token check, the sync and the stored connection state.
+ * No method throws: every failure is recorded in `connection`. Error details come from
+ * statusForError, so neither the token nor a URL can reach storage through an error.
+ */
+export function createConnectionService(deps: {
+  store: KeyValueStore;
+  client: JmapClient;
+  now: () => number;
+}): ConnectionService {
+  const { store, client, now } = deps;
+
+  async function readConnection(): Promise<ConnectionState> {
+    return (await store.get<ConnectionState>(KEYS.connection)) ?? INITIAL_CONNECTION;
+  }
+
+  async function failWith(previous: ConnectionState, error: unknown): Promise<void> {
+    await store.set({
+      [KEYS.connection]: { ...previous, ...statusForError(error), syncingSince: null } satisfies ConnectionState,
+    });
+  }
+
+  async function startup(): Promise<{ needsSync: boolean }> {
+    let needsSync = false;
+    const hasToken = (await store.get<string>(KEYS.token)) !== undefined;
+
+    const schemaVersion = await store.get<number>(KEYS.schemaVersion);
+    if (schemaVersion !== SCHEMA_VERSION) {
+      await store.remove([KEYS.session, KEYS.aliases, KEYS.connection]);
+      await store.set({ [KEYS.schemaVersion]: SCHEMA_VERSION });
+      needsSync = hasToken;
+    }
+
+    const stored = await store.get<ConnectionState>(KEYS.connection);
+    if (stored === undefined) {
+      const initial: ConnectionState = hasToken
+        ? { ...INITIAL_CONNECTION, status: 'sync-error', errorDetail: UNREACHABLE }
+        : INITIAL_CONNECTION;
+      await store.set({ [KEYS.connection]: initial });
+      return { needsSync };
+    }
+
+    let repaired = stored;
+    if (repaired.status === 'checking') {
+      repaired = hasToken
+        ? { ...repaired, status: 'sync-error', errorDetail: UNREACHABLE }
+        : { ...repaired, status: 'not-set-up', errorDetail: null };
+      needsSync = needsSync || hasToken;
+    }
+    if (repaired.syncingSince !== null && !isSyncing(repaired, now())) {
+      repaired = { ...repaired, syncingSince: null };
+    }
+    if (repaired !== stored) await store.set({ [KEYS.connection]: repaired });
+    return { needsSync };
+  }
+
+  async function saveToken(raw: string): Promise<void> {
+    const token = raw.trim();
+    if (token === '') return;
+
+    const previous = await readConnection();
+    await store.set({ [KEYS.connection]: { ...previous, status: 'checking', errorDetail: null } satisfies ConnectionState });
+    try {
+      const session = await client.getSession(token);
+      const aliases = await client.getMaskedEmails(session, token);
+      await store.set({
+        [KEYS.token]: token,
+        [KEYS.session]: session,
+        [KEYS.aliases]: aliases,
+        [KEYS.connection]: {
+          status: 'connected',
+          account: session.username,
+          lastSyncedAt: now(),
+          syncingSince: null,
+          errorDetail: null,
+        } satisfies ConnectionState,
+      });
+    } catch (error) {
+      const { status, errorDetail } = statusForError(error);
+      if (status === 'invalid-token' || status === 'no-permission') {
+        // The token is wrong: drop it and its session, but keep the cached aliases.
+        await store.remove([KEYS.token, KEYS.session]);
+        await store.set({
+          [KEYS.connection]: {
+            ...INITIAL_CONNECTION,
+            status,
+            errorDetail,
+            lastSyncedAt: previous.lastSyncedAt,
+          } satisfies ConnectionState,
+        });
+      } else {
+        // The token could not be verified. Keep it so a retry can use it.
+        await store.set({
+          [KEYS.token]: token,
+          [KEYS.connection]: {
+            ...previous,
+            status,
+            errorDetail,
+            syncingSince: null,
+            account: null,
+          } satisfies ConnectionState,
+        });
+      }
+    }
+  }
+
+  async function clearToken(): Promise<void> {
+    await store.remove([KEYS.token, KEYS.session, KEYS.aliases]);
+    await store.set({ [KEYS.connection]: INITIAL_CONNECTION });
+  }
+
+  async function sync(): Promise<void> {
+    const token = await store.get<string>(KEYS.token);
+    if (token === undefined || token === '') {
+      await store.set({ [KEYS.connection]: INITIAL_CONNECTION });
+      return;
+    }
+    const previous = await readConnection();
+    if (isSyncing(previous, now())) return;
+
+    await store.set({ [KEYS.connection]: { ...previous, syncingSince: now() } satisfies ConnectionState });
+    try {
+      let session = await store.get<JmapSession>(KEYS.session);
+      let aliases: MaskedEmail[];
+      if (session === undefined) {
+        session = await client.getSession(token);
+        await store.set({ [KEYS.session]: session });
+        aliases = await client.getMaskedEmails(session, token);
+      } else {
+        try {
+          aliases = await client.getMaskedEmails(session, token);
+        } catch (error) {
+          // A stored session can be stale; a 401 gets one fresh session and one retry.
+          if (!(error instanceof JmapError) || error.kind !== 'unauthorized') throw error;
+          session = await client.getSession(token);
+          await store.set({ [KEYS.session]: session });
+          aliases = await client.getMaskedEmails(session, token);
+        }
+      }
+      await store.set({
+        [KEYS.aliases]: aliases,
+        [KEYS.connection]: {
+          status: 'connected',
+          account: session.username,
+          lastSyncedAt: now(),
+          syncingSince: null,
+          errorDetail: null,
+        } satisfies ConnectionState,
+      });
+    } catch (error) {
+      await failWith(previous, error);
+    }
+  }
+
+  /** Runs a method body so that nothing escapes; a store failure leaves the state as it was. */
+  async function guarded<T>(fallback: T, body: () => Promise<T>): Promise<T> {
+    try {
+      return await body();
+    } catch {
+      return fallback;
+    }
+  }
+
+  return {
+    startup: () => guarded({ needsSync: false }, startup),
+    saveToken: (token) => guarded(undefined, () => saveToken(token)),
+    clearToken: () => guarded(undefined, clearToken),
+    sync: () => guarded(undefined, sync),
+  };
+}
