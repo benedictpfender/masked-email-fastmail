@@ -16,7 +16,7 @@ WXT 0.21 (Vite), TypeScript, React 19, Radix primitives (the funnel menu only), 
 - The background is stateless. Write pending changes to storage before sending them, and reconcile them on wake.
 - The API token lives only in the background script and in `storage.local`. Never use `storage.sync`, never echo the token back to the popup or into the DOM, and never put it in a log, an error string or a URL. The popup only learns whether a token exists.
 - Permissions stay at `storage`, `activeTab` and `https://*.api.fastmail.com/*`. The session's `apiUrl` is regional (for example `ams.api.fastmail.com`). Before sending the token, check that the host is `api.fastmail.com` or ends in `.api.fastmail.com`. Any new permission needs a reason.
-- Keep dependencies minimal, pin exact versions, and use only versions at least two weeks old. Commit `package-lock.json`.
+- Keep dependencies minimal, pin exact versions, and use only versions at least two weeks old. Commit `pnpm-lock.yaml`.
 
 ## Commands
 
