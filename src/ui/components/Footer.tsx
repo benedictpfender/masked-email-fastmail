@@ -1,12 +1,12 @@
-import { useRef, type RefObject } from 'react';
+import { useState, type RefObject } from 'react';
 import type { FooterKind, FooterStatus } from '../../core/connection/presentation';
 import { GearIcon, SyncIcon } from '../icons';
 import './Footer.css';
 
 interface FooterProps {
   status: FooterStatus;
-  onSync(): void;
-  onOpenSettings(): void;
+  onSync: () => void;
+  onOpenSettings: () => void;
   justSynced: boolean;
   /** Lets the parent return keyboard focus to the Settings gear when Settings closes. */
   settingsButtonRef: RefObject<HTMLButtonElement | null>;
@@ -31,7 +31,13 @@ const ANNOUNCEMENTS: Record<FooterKind, string> = {
  * buttons, because button children are presentational for screen readers. The regions carry a
  * static message per kind, so they change only when the kind does; failures use role="alert".
  */
-export function Footer({ status, onSync, onOpenSettings, justSynced, settingsButtonRef }: FooterProps) {
+export function Footer({
+  status,
+  onSync,
+  onOpenSettings,
+  justSynced,
+  settingsButtonRef,
+}: FooterProps) {
   const { kind, tooltip } = status;
   const tokenError = kind === 'token-error';
   const syncing = kind === 'syncing';
@@ -41,10 +47,10 @@ export function Footer({ status, onSync, onOpenSettings, justSynced, settingsBut
 
   // The kind to announce. The 30 s auto-retry cycles sync-error, syncing, sync-error; while that
   // cycle runs, keep announcing sync-error so neither region changes (a changed alert re-fires).
-  // Idempotent in render: the result depends only on `kind` and the previous result.
-  const announcedKind = useRef<FooterKind>(kind);
-  if (!(kind === 'syncing' && announcedKind.current === 'sync-error')) announcedKind.current = kind;
-  const announced = announcedKind.current;
+  // Kept as state updated during render (React's "storing information from previous renders").
+  const [announced, setAnnounced] = useState<FooterKind>(kind);
+  const nextAnnounced = kind === 'syncing' && announced === 'sync-error' ? announced : kind;
+  if (nextAnnounced !== announced) setAnnounced(nextAnnounced);
   const isAlert = announced === 'sync-error' || announced === 'token-error';
 
   return (
@@ -67,12 +73,17 @@ export function Footer({ status, onSync, onOpenSettings, justSynced, settingsBut
           </button>
         ) : null}
       </div>
-      <button ref={settingsButtonRef} type="button" className="footer__settings" aria-label="Settings" title="Settings" onClick={onOpenSettings}>
+      <button
+        ref={settingsButtonRef}
+        type="button"
+        className="footer__settings"
+        aria-label="Settings"
+        title="Settings"
+        onClick={onOpenSettings}
+      >
         <GearIcon />
       </button>
-      <span className="visually-hidden" role="status">
-        {isAlert ? '' : ANNOUNCEMENTS[announced]}
-      </span>
+      <output className="visually-hidden">{isAlert ? '' : ANNOUNCEMENTS[announced]}</output>
       <span className="visually-hidden" role="alert">
         {isAlert ? ANNOUNCEMENTS[announced] : ''}
       </span>

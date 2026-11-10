@@ -1,5 +1,17 @@
-import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react';
-import { normaliseAddressDomain, settingsFooterText, settingsStatus, tokenFieldOpen } from '../../core/connection/presentation';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FocusEvent,
+  type KeyboardEvent,
+  type MouseEvent,
+} from 'react';
+import {
+  normaliseAddressDomain,
+  settingsFooterText,
+  settingsStatus,
+  tokenFieldOpen,
+} from '../../core/connection/presentation';
 import { DEFAULT_ADDRESS_DOMAIN, KEYS, type ConnectionState } from '../../core/connection/state';
 import { useStored } from '../hooks/useStored';
 import { ArrowLeftIcon, CloseIcon, EyeIcon, EyeOffIcon, SyncIcon } from '../icons';
@@ -9,7 +21,7 @@ import './Settings.css';
 interface SettingsProps {
   connection: ConnectionState;
   now: number;
-  onBack(): void;
+  onBack: () => void;
 }
 
 const SAVED_TOKEN_DOTS = '•'.repeat(12);
@@ -38,7 +50,13 @@ export function Settings({ connection, now, onBack }: SettingsProps) {
   return (
     <div className="settings">
       <header className="settings__header">
-        <button ref={backRef} type="button" className="settings__icon-button" aria-label="Back to aliases" onClick={onBack}>
+        <button
+          ref={backRef}
+          type="button"
+          className="settings__icon-button"
+          aria-label="Back to aliases"
+          onClick={onBack}
+        >
           <ArrowLeftIcon />
         </button>
         <h1 className="settings__title">Settings</h1>
@@ -63,9 +81,7 @@ export function Settings({ connection, now, onBack }: SettingsProps) {
             <div className="settings__value">
               <span className={`settings__status settings__status--${status.tone}`}>
                 <span className="settings__dot" aria-hidden="true" />
-                <span role="status" title={status.tooltip ?? undefined}>
-                  {status.label}
-                </span>
+                <output title={status.tooltip ?? undefined}>{status.label}</output>
               </span>
               {status.canRetry ? <RetryButton /> : null}
             </div>
@@ -77,7 +93,11 @@ export function Settings({ connection, now, onBack }: SettingsProps) {
         <ol className="settings__howto">
           <li>
             Open{' '}
-            <a href="https://app.fastmail.com/settings/security/tokens" target="_blank" rel="noreferrer">
+            <a
+              href="https://app.fastmail.com/settings/security/tokens"
+              target="_blank"
+              rel="noreferrer"
+            >
               Fastmail › Privacy &amp; Security
             </a>
           </li>
@@ -85,7 +105,11 @@ export function Settings({ connection, now, onBack }: SettingsProps) {
           <li>Copy it, then paste it into Token above.</li>
           <li>
             Optional: to use your own domain, choose it in{' '}
-            <a href="https://app.fastmail.com/settings/team/settings" target="_blank" rel="noreferrer">
+            <a
+              href="https://app.fastmail.com/settings/team/settings"
+              target="_blank"
+              rel="noreferrer"
+            >
               Fastmail › Users &amp; Sharing › Team settings
             </a>
             , then enter it as Domain above.
@@ -107,6 +131,11 @@ function RetryButton() {
       Retry
     </button>
   );
+}
+
+/** Keeps focus in the token field when a control inside it is pressed, so leaving it does not submit early. */
+function keepFocus(event: MouseEvent): void {
+  event.preventDefault();
 }
 
 /**
@@ -132,9 +161,9 @@ function TokenRow({ connection }: { connection: ConnectionState }) {
   const showDots = !open || pending;
   const rejected = connection.status === 'invalid-token' || connection.status === 'no-permission';
 
-  useEffect(() => {
-    if (!open) setPending(false);
-  }, [open]);
+  // Once the background records the check (the field is no longer open), the stored status drives
+  // the dots; drop the local flag during render rather than in an effect.
+  if (pending && !open) setPending(false);
 
   // After a submit focus moves to Clear token; after a clear, into the field that replaces the dots.
   useEffect(() => {
@@ -179,14 +208,16 @@ function TokenRow({ connection }: { connection: ConnectionState }) {
 
   const onBlur = (event: FocusEvent<HTMLInputElement>) => {
     // Moving to the show/hide or clear buttons inside the field is not leaving the field.
-    if (event.relatedTarget instanceof Node && fieldRef.current?.contains(event.relatedTarget)) return;
+    if (event.relatedTarget instanceof Node && fieldRef.current?.contains(event.relatedTarget))
+      return;
     submit();
   };
 
-  // Keep focus in the field when a control inside it is pressed, so leaving it does not submit early.
-  const keepFocus = (event: MouseEvent) => event.preventDefault();
-
-  const dotsLabel = rejected ? 'Token rejected' : connection.status === 'checking' || pending ? 'Token being checked' : 'Token saved';
+  const dotsLabel = rejected
+    ? 'Token rejected'
+    : connection.status === 'checking' || pending
+      ? 'Token being checked'
+      : 'Token saved';
 
   return (
     <div className="settings__row">
@@ -194,7 +225,10 @@ function TokenRow({ connection }: { connection: ConnectionState }) {
       <div className="settings__value">
         {showDots ? (
           <>
-            <span className={`settings__dots${rejected ? ' settings__dots--error' : ''}`} aria-label={dotsLabel}>
+            <span
+              className={`settings__dots${rejected ? ' settings__dots--error' : ''}`}
+              aria-label={dotsLabel}
+            >
               {SAVED_TOKEN_DOTS}
             </span>
             <button
@@ -269,7 +303,9 @@ function DomainRow() {
 
   // Focus and select everything once, when the field appears.
   useEffect(() => {
-    if (editing) inputRef.current?.select();
+    if (!editing) return;
+    inputRef.current?.focus();
+    inputRef.current?.select();
   }, [editing]);
 
   useEffect(() => {
@@ -319,7 +355,6 @@ function DomainRow() {
             ref={inputRef}
             className="settings__input settings__input--domain mono"
             type="text"
-            autoFocus
             autoComplete="off"
             autoCapitalize="off"
             spellCheck={false}
@@ -330,7 +365,13 @@ function DomainRow() {
             onBlur={() => finish(true, false)}
           />
         ) : (
-          <button ref={buttonRef} type="button" className="settings__domain mono" aria-label="Edit address domain" onClick={startEditing}>
+          <button
+            ref={buttonRef}
+            type="button"
+            className="settings__domain mono"
+            aria-label="Edit address domain"
+            onClick={startEditing}
+          >
             {stored}
           </button>
         )}

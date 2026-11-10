@@ -100,7 +100,9 @@
   height: 16px;
   border: 1.5px solid var(--muted);
   border-radius: var(--radius-chip);
-  transition: background-color var(--t-quick), border-color var(--t-quick);
+  transition:
+    background-color var(--t-quick),
+    border-color var(--t-quick);
 }
 
 .switch__knob {
@@ -111,7 +113,9 @@
   height: 10px;
   border-radius: 50%;
   background: var(--ink-2);
-  transition: transform var(--t-quick), background-color var(--t-quick);
+  transition:
+    transform var(--t-quick),
+    background-color var(--t-quick);
 }
 
 .alias-row__switch[aria-checked='true'] .switch__track {

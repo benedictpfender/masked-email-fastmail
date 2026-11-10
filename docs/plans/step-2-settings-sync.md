@@ -27,16 +27,19 @@ Files: create `src/core/jmap/errors.ts`, `src/core/jmap/client.ts`, `src/core/jm
 
 ```ts
 export type JmapErrorKind =
-  | 'unauthorized'   // HTTP 401 or 403
-  | 'no-permission'  // capability or account missing, or a forbidden method error
-  | 'network'        // fetch rejected (offline, DNS, TLS, CORS)
-  | 'timeout'        // our own abort after REQUEST_TIMEOUT_MS
-  | 'server'         // any other non-2xx status
-  | 'bad-response'   // unparseable JSON or unexpected shape
-  | 'untrusted-host';// apiUrl is not a Fastmail API host
+  | 'unauthorized' // HTTP 401 or 403
+  | 'no-permission' // capability or account missing, or a forbidden method error
+  | 'network' // fetch rejected (offline, DNS, TLS, CORS)
+  | 'timeout' // our own abort after REQUEST_TIMEOUT_MS
+  | 'server' // any other non-2xx status
+  | 'bad-response' // unparseable JSON or unexpected shape
+  | 'untrusted-host'; // apiUrl is not a Fastmail API host
 
 export class JmapError extends Error {
-  constructor(readonly kind: JmapErrorKind, readonly httpStatus: number | null = null);
+  constructor(
+    readonly kind: JmapErrorKind,
+    readonly httpStatus: number | null = null,
+  );
   // message: `JMAP ${kind}` plus ` (HTTP ${httpStatus})` when a status is known; name = 'JmapError'.
   // The message must never include the token, a URL or a response body.
 }
@@ -50,10 +53,26 @@ export const MASKED_EMAIL_CAPABILITY = 'https://www.fastmail.com/dev/maskedemail
 export const CORE_CAPABILITY = 'urn:ietf:params:jmap:core';
 export const REQUEST_TIMEOUT_MS = 12_000;
 
-export interface FetchResponse { status: number; ok: boolean; json(): Promise<unknown>; }
-export type FetchLike = (url: string, init: { method: 'GET' | 'POST'; headers: Record<string, string>; body?: string; signal: AbortSignal }) => Promise<FetchResponse>;
+export interface FetchResponse {
+  status: number;
+  ok: boolean;
+  json(): Promise<unknown>;
+}
+export type FetchLike = (
+  url: string,
+  init: {
+    method: 'GET' | 'POST';
+    headers: Record<string, string>;
+    body?: string;
+    signal: AbortSignal;
+  },
+) => Promise<FetchResponse>;
 
-export interface JmapSession { apiUrl: string; accountId: string; username: string; }
+export interface JmapSession {
+  apiUrl: string;
+  accountId: string;
+  username: string;
+}
 
 export function isFastmailApiHost(url: string): boolean;
 export interface JmapClient {
@@ -106,15 +125,27 @@ export const KEYS = {
 export const SECRET_KEYS: readonly string[] = [KEYS.token];
 export const DEFAULT_ADDRESS_DOMAIN = 'fastmail.com';
 
-export type ConnectionStatus = 'not-set-up' | 'checking' | 'connected' | 'sync-error' | 'invalid-token' | 'no-permission';
+export type ConnectionStatus =
+  | 'not-set-up'
+  | 'checking'
+  | 'connected'
+  | 'sync-error'
+  | 'invalid-token'
+  | 'no-permission';
 export interface ConnectionState {
   status: ConnectionStatus;
-  account: string | null;       // session.username once a token has been accepted
-  lastSyncedAt: number | null;  // epoch ms of the last successful MaskedEmail/get
-  syncingSince: number | null;  // epoch ms when the running sync started; null when idle
-  errorDetail: string | null;   // plain-language detail for tooltips, from statusForError
+  account: string | null; // session.username once a token has been accepted
+  lastSyncedAt: number | null; // epoch ms of the last successful MaskedEmail/get
+  syncingSince: number | null; // epoch ms when the running sync started; null when idle
+  errorDetail: string | null; // plain-language detail for tooltips, from statusForError
 }
-export const INITIAL_CONNECTION: ConnectionState = { status: 'not-set-up', account: null, lastSyncedAt: null, syncingSince: null, errorDetail: null };
+export const INITIAL_CONNECTION: ConnectionState = {
+  status: 'not-set-up',
+  account: null,
+  lastSyncedAt: null,
+  syncingSince: null,
+  errorDetail: null,
+};
 
 /** A sync is "running" only if it started less than 2 × REQUEST_TIMEOUT_MS ago (a killed event page leaves syncingSince behind). */
 export function isSyncing(connection: ConnectionState, now: number): boolean;
@@ -122,16 +153,16 @@ export function isSyncing(connection: ConnectionState, now: number): boolean;
 
 `errors.ts`: `statusForError(error: unknown): { status: ConnectionStatus; errorDetail: string }`. Use these exact strings:
 
-| Input                                   | status          | errorDetail                                          |
-| --------------------------------------- | --------------- | ---------------------------------------------------- |
-| `JmapError('unauthorized', s)`          | `invalid-token` | `Fastmail returned HTTP ${s}`                        |
-| `JmapError('no-permission')`            | `no-permission` | `This token can’t manage Masked Email`               |
-| `JmapError('network')`                  | `sync-error`    | `Couldn’t reach Fastmail`                            |
-| `JmapError('timeout')`                  | `sync-error`    | `Fastmail didn’t respond in time`                    |
-| `JmapError('server', s)`                | `sync-error`    | `Fastmail didn’t respond (HTTP ${s})`                |
-| `JmapError('bad-response')`             | `sync-error`    | `Fastmail sent an unexpected response`               |
-| `JmapError('untrusted-host')`           | `sync-error`    | `Fastmail sent an unexpected API address`            |
-| anything else                           | `sync-error`    | `Something went wrong while syncing`                 |
+| Input                          | status          | errorDetail                               |
+| ------------------------------ | --------------- | ----------------------------------------- |
+| `JmapError('unauthorized', s)` | `invalid-token` | `Fastmail returned HTTP ${s}`             |
+| `JmapError('no-permission')`   | `no-permission` | `This token can’t manage Masked Email`    |
+| `JmapError('network')`         | `sync-error`    | `Couldn’t reach Fastmail`                 |
+| `JmapError('timeout')`         | `sync-error`    | `Fastmail didn’t respond in time`         |
+| `JmapError('server', s)`       | `sync-error`    | `Fastmail didn’t respond (HTTP ${s})`     |
+| `JmapError('bad-response')`    | `sync-error`    | `Fastmail sent an unexpected response`    |
+| `JmapError('untrusted-host')`  | `sync-error`    | `Fastmail sent an unexpected API address` |
+| anything else                  | `sync-error`    | `Something went wrong while syncing`      |
 
 `memoryStore.ts`: `createMemoryStore(initial?: Record<string, unknown>): KeyValueStore & { dump(): Record<string, unknown> }`, an in-memory implementation of `KeyValueStore` (from `src/core/platform.ts`). `subscribe` listeners receive the changed keys with their new values (`undefined` for removed keys). Store `structuredClone`d values so tests can't mutate state by reference.
 
@@ -145,7 +176,11 @@ export interface ConnectionService {
   clearToken(): Promise<void>;
   sync(): Promise<void>;
 }
-export function createConnectionService(deps: { store: KeyValueStore; client: JmapClient; now: () => number }): ConnectionService;
+export function createConnectionService(deps: {
+  store: KeyValueStore;
+  client: JmapClient;
+  now: () => number;
+}): ConnectionService;
 ```
 
 None of these methods may throw: every failure is recorded in `connection`. Read `connection` with `INITIAL_CONNECTION` as the fallback.
@@ -192,12 +227,27 @@ Tests (memory store plus a fake `JmapClient` built from `vi.fn()`; `now` is a co
 Files: create `src/core/connection/presentation.ts` and `src/core/connection/presentation.test.ts`. Uses `ConnectionState`, `isSyncing` and `DEFAULT_ADDRESS_DOMAIN` from Task 2, and `relativeLong` from `src/core/relativeTime.ts`.
 
 ```ts
-export type FooterKind = 'ok' | 'syncing' | 'sync-error' | 'token-error' | 'not-set-up' | 'checking';
-export interface FooterStatus { kind: FooterKind; text: string; tooltip: string; }
+export type FooterKind =
+  | 'ok'
+  | 'syncing'
+  | 'sync-error'
+  | 'token-error'
+  | 'not-set-up'
+  | 'checking';
+export interface FooterStatus {
+  kind: FooterKind;
+  text: string;
+  tooltip: string;
+}
 export function footerStatus(connection: ConnectionState, now: number): FooterStatus;
 
 export type StatusTone = 'ok' | 'busy' | 'idle' | 'amber' | 'red';
-export interface SettingsStatus { label: string; tone: StatusTone; tooltip: string | null; canRetry: boolean; }
+export interface SettingsStatus {
+  label: string;
+  tone: StatusTone;
+  tooltip: string | null;
+  canRetry: boolean;
+}
 export function settingsStatus(connection: ConnectionState): SettingsStatus;
 
 /** The sync line in the Settings page footer. */
@@ -224,14 +274,14 @@ export function visibleAliases(aliases: readonly MaskedEmail[]): MaskedEmail[];
 
 `settingsStatus`:
 
-| status          | label                         | tone    | tooltip         | canRetry |
-| --------------- | ----------------------------- | ------- | --------------- | -------- |
-| `connected`     | `Connected`                   | `ok`    | null            | false    |
-| `checking`      | `Checking token…`             | `busy`  | null            | false    |
-| `not-set-up`    | `Not set up`                  | `idle`  | null            | false    |
-| `sync-error`    | `Couldn’t sync`               | `amber` | `errorDetail`   | true     |
-| `invalid-token` | `Invalid token`               | `red`   | `errorDetail`   | false    |
-| `no-permission` | `No Masked Email permissions` | `red`   | `errorDetail`   | false    |
+| status          | label                         | tone    | tooltip       | canRetry |
+| --------------- | ----------------------------- | ------- | ------------- | -------- |
+| `connected`     | `Connected`                   | `ok`    | null          | false    |
+| `checking`      | `Checking token…`             | `busy`  | null          | false    |
+| `not-set-up`    | `Not set up`                  | `idle`  | null          | false    |
+| `sync-error`    | `Couldn’t sync`               | `amber` | `errorDetail` | true     |
+| `invalid-token` | `Invalid token`               | `red`   | `errorDetail` | false    |
+| `no-permission` | `No Masked Email permissions` | `red`   | `errorDetail` | false    |
 
 `settingsFooterText`: `not-set-up` or `checking` with `lastSyncedAt === null` → `Not synced yet`. Otherwise `connected` → `Synced ${ago}`. Any other status with a `lastSyncedAt` → `Last synced ${ago}`. With no `lastSyncedAt` → `Not synced yet`.
 

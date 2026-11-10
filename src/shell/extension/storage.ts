@@ -13,6 +13,7 @@ export function createExtensionStore(options: { hideSecrets: boolean }): KeyValu
     async get<T>(key: string) {
       if (hideSecrets && isSecret(key)) throw new Error('secret keys are background-only');
       const result = await browser.storage.local.get(key);
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- storage boundary: the key's owner defines T
       return result[key] as T | undefined;
     },
     async set(values) {
@@ -25,7 +26,10 @@ export function createExtensionStore(options: { hideSecrets: boolean }): KeyValu
       await browser.storage.local.remove(keys);
     },
     subscribe(listener) {
-      const onChanged = (changes: Record<string, { oldValue?: unknown; newValue?: unknown }>, area: string) => {
+      const onChanged = (
+        changes: Record<string, { oldValue?: unknown; newValue?: unknown }>,
+        area: string,
+      ) => {
         if (area !== 'local') return;
         const visible = Object.entries(changes).filter(([key]) => !(hideSecrets && isSecret(key)));
         if (visible.length === 0) return;

@@ -10,6 +10,7 @@ import type { Platform } from '../../core/platform';
 
 /** True when running as an installed extension (the WebExtension runtime exists). */
 function inExtension(): boolean {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- feature detection: every level is optional and checked
   const host = globalThis as { browser?: { runtime?: { id?: unknown } } };
   return typeof host.browser?.runtime?.id === 'string';
 }
@@ -27,7 +28,9 @@ async function start(): Promise<void> {
   }
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
-      <PlatformProvider platform={platform}>{initialView ? <App initialView={initialView} /> : <App />}</PlatformProvider>
+      <PlatformProvider platform={platform}>
+        {initialView ? <App initialView={initialView} /> : <App />}
+      </PlatformProvider>
     </StrictMode>,
   );
 }

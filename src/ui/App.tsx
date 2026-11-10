@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { footerStatus, visibleAliases } from '../core/connection/presentation';
-import { INITIAL_CONNECTION, isSyncing, KEYS, type ConnectionState } from '../core/connection/state';
+import {
+  INITIAL_CONNECTION,
+  isSyncing,
+  KEYS,
+  type ConnectionState,
+} from '../core/connection/state';
 import type { MaskedEmail } from '../core/types';
 import { AliasRow } from './components/AliasRow';
 import { Footer } from './components/Footer';
@@ -20,8 +25,14 @@ const JUST_SYNCED_MS = 2_500;
 export function App({ initialView }: { initialView?: View } = {}) {
   const platform = usePlatform();
   const now = useNow();
-  const { value: connection, loaded: connectionLoaded } = useStored<ConnectionState>(KEYS.connection, INITIAL_CONNECTION);
-  const { value: aliases, loaded: aliasesLoaded } = useStored<MaskedEmail[]>(KEYS.aliases, NO_ALIASES);
+  const { value: connection, loaded: connectionLoaded } = useStored<ConnectionState>(
+    KEYS.connection,
+    INITIAL_CONNECTION,
+  );
+  const { value: aliases, loaded: aliasesLoaded } = useStored<MaskedEmail[]>(
+    KEYS.aliases,
+    NO_ALIASES,
+  );
   // Wait for both, so the list never flashes "No aliases yet" over a populated cache.
   const loaded = connectionLoaded && aliasesLoaded;
   const [view, setView] = useState<View | null>(null);

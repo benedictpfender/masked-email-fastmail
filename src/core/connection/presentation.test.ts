@@ -75,7 +75,10 @@ describe('footerStatus', () => {
   it('uses yesterday and dates in sync-error wording', () => {
     const y = footerStatus(conn({ status: 'sync-error', lastSyncedAt: NOW - DAY - HOUR }), NOW);
     expect(y.text).toBe('Sync error · last synced yesterday');
-    const old = footerStatus(conn({ status: 'sync-error', lastSyncedAt: Date.UTC(2025, 2, 12) }), NOW);
+    const old = footerStatus(
+      conn({ status: 'sync-error', lastSyncedAt: Date.UTC(2025, 2, 12) }),
+      NOW,
+    );
     expect(old.text).toBe('Sync error · last synced 12 Mar 2025');
     expect(old.tooltip).toContain('saved list from 12 Mar 2025.');
   });
@@ -197,12 +200,19 @@ describe('normaliseAddressDomain', () => {
   it('accepts multi-label domains', () => {
     expect(normaliseAddressDomain('my.custom-domain.co.uk')).toBe('my.custom-domain.co.uk');
   });
-  it.each(['not a domain', 'https://x.com', 'localhost', '-a.com', 'a-.com', 'a.c', 'a..com', 'x.com/path', 'user@x.com'])(
-    'rejects %j',
-    (input) => {
-      expect(normaliseAddressDomain(input)).toBeNull();
-    },
-  );
+  it.each([
+    'not a domain',
+    'https://x.com',
+    'localhost',
+    '-a.com',
+    'a-.com',
+    'a.c',
+    'a..com',
+    'x.com/path',
+    'user@x.com',
+  ])('rejects %j', (input) => {
+    expect(normaliseAddressDomain(input)).toBeNull();
+  });
   it('rejects a domain over 253 characters', () => {
     expect(normaliseAddressDomain(`${'a.'.repeat(130)}com`)).toBeNull();
   });
@@ -243,7 +253,10 @@ describe('visibleAliases', () => {
   });
 
   it('does not mutate its input and returns a new array', () => {
-    const input = [alias('a', 'enabled', '2025-01-01T00:00:00Z'), alias('b', 'enabled', '2026-01-01T00:00:00Z')];
+    const input = [
+      alias('a', 'enabled', '2025-01-01T00:00:00Z'),
+      alias('b', 'enabled', '2026-01-01T00:00:00Z'),
+    ];
     const snapshot = [...input];
     const out = visibleAliases(input);
     expect(input).toEqual(snapshot);

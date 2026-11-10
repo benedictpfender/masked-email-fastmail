@@ -1,0 +1,13 @@
+# pnpm settings (pnpm 12). See docs/decisions.md O14.
+
+# Supply chain: never install a version younger than 14 days (CLAUDE.md "at least two weeks old").
+minimumReleaseAge: 20160
+
+# Refuse to run with a Node or pnpm outside package.json "engines".
+engineStrict: true
+
+# Dependency install scripts are blocked by default; list any that must run here, with a reason.
+onlyBuiltDependencies: []
+
+overrides:
+  '@vitejs/plugin-react': 6.1.2

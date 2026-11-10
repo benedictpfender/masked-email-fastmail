@@ -13,7 +13,10 @@ interface AliasRowProps {
 export function AliasRow({ alias, now }: AliasRowProps) {
   const enabled = alias.state === 'enabled';
   const lastMail = alias.lastMessageAt === null ? null : new Date(alias.lastMessageAt);
-  const mailTitle = lastMail === null ? 'No mail yet' : `Last mail ${relativeLong(lastMail, now)} · ${formatDate(lastMail)}`;
+  const mailTitle =
+    lastMail === null
+      ? 'No mail yet'
+      : `Last mail ${relativeLong(lastMail, now)} · ${formatDate(lastMail)}`;
 
   return (
     <li className="alias-row" data-state={alias.state}>
@@ -47,7 +50,12 @@ export function AliasRow({ alias, now }: AliasRowProps) {
           <span className="switch__knob" />
         </span>
       </button>
-      <button type="button" className="alias-row__chevron" aria-expanded={false} aria-label="Show details">
+      <button
+        type="button"
+        className="alias-row__chevron"
+        aria-expanded={false}
+        aria-label="Show details"
+      >
         <ChevronDownIcon />
       </button>
     </li>

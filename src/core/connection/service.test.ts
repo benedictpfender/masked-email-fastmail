@@ -5,17 +5,15 @@ import { JmapError } from '../jmap/errors';
 import { createMemoryStore } from '../testing/memoryStore';
 import type { MaskedEmail } from '../types';
 import { createConnectionService } from './service';
-import {
-  INITIAL_CONNECTION,
-  KEYS,
-  SCHEMA_VERSION,
-  isSyncing,
-  type ConnectionState,
-} from './state';
+import { INITIAL_CONNECTION, KEYS, SCHEMA_VERSION, isSyncing, type ConnectionState } from './state';
 
 const NOW = 1_000_000;
 const TOKEN = 'fmu1-secret-token';
-const SESSION: JmapSession = { apiUrl: 'https://ams.api.fastmail.com/jmap/api/', accountId: 'u1', username: 'me@example.com' };
+const SESSION: JmapSession = {
+  apiUrl: 'https://ams.api.fastmail.com/jmap/api/',
+  accountId: 'u1',
+  username: 'me@example.com',
+};
 const FRESH_SESSION: JmapSession = { ...SESSION, accountId: 'u2' };
 
 function alias(id: string): MaskedEmail {
@@ -65,7 +63,9 @@ describe('isSyncing', () => {
     expect(isSyncing({ ...INITIAL_CONNECTION, syncingSince: NOW - 1 }, NOW)).toBe(true);
   });
   it('is false when the sync started 2 × REQUEST_TIMEOUT_MS ago', () => {
-    expect(isSyncing({ ...INITIAL_CONNECTION, syncingSince: NOW - 2 * REQUEST_TIMEOUT_MS }, NOW)).toBe(false);
+    expect(
+      isSyncing({ ...INITIAL_CONNECTION, syncingSince: NOW - 2 * REQUEST_TIMEOUT_MS }, NOW),
+    ).toBe(false);
   });
 });
 
@@ -79,7 +79,13 @@ describe('saveToken', () => {
       [KEYS.token]: TOKEN,
       [KEYS.session]: SESSION,
       [KEYS.aliases]: NEW_ALIASES,
-      [KEYS.connection]: { status: 'connected', account: SESSION.username, lastSyncedAt: NOW, syncingSince: null, errorDetail: null },
+      [KEYS.connection]: {
+        status: 'connected',
+        account: SESSION.username,
+        lastSyncedAt: NOW,
+        syncingSince: null,
+        errorDetail: null,
+      },
     });
   });
 
@@ -111,28 +117,44 @@ describe('saveToken', () => {
   });
 
   it.each([
-    ['unauthorized', new JmapError('unauthorized', 401), 'invalid-token', 'Fastmail returned HTTP 401'],
-    ['no-permission', new JmapError('no-permission'), 'no-permission', 'This token can’t manage Masked Email'],
-  ])('on %s rejects the token and keeps the cached aliases', async (_name, error, status, errorDetail) => {
-    const { store, client, service } = setup({
-      [KEYS.aliases]: OLD_ALIASES,
-      [KEYS.connection]: connected({ lastSyncedAt: 123 }),
-    });
-    client.getSession.mockRejectedValue(error);
-    await service.saveToken(TOKEN);
-    expect(await store.get(KEYS.token)).toBeUndefined();
-    expect(await store.get(KEYS.session)).toBeUndefined();
-    expect(await store.get(KEYS.aliases)).toEqual(OLD_ALIASES);
-    expect(await store.get(KEYS.connection)).toEqual({
-      ...INITIAL_CONNECTION,
-      status,
-      errorDetail,
-      lastSyncedAt: 123,
-    });
-  });
+    [
+      'unauthorized',
+      new JmapError('unauthorized', 401),
+      'invalid-token',
+      'Fastmail returned HTTP 401',
+    ],
+    [
+      'no-permission',
+      new JmapError('no-permission'),
+      'no-permission',
+      'This token can’t manage Masked Email',
+    ],
+  ])(
+    'on %s rejects the token and keeps the cached aliases',
+    async (_name, error, status, errorDetail) => {
+      const { store, client, service } = setup({
+        [KEYS.aliases]: OLD_ALIASES,
+        [KEYS.connection]: connected({ lastSyncedAt: 123 }),
+      });
+      client.getSession.mockRejectedValue(error);
+      await service.saveToken(TOKEN);
+      expect(await store.get(KEYS.token)).toBeUndefined();
+      expect(await store.get(KEYS.session)).toBeUndefined();
+      expect(await store.get(KEYS.aliases)).toEqual(OLD_ALIASES);
+      expect(await store.get(KEYS.connection)).toEqual({
+        ...INITIAL_CONNECTION,
+        status,
+        errorDetail,
+        lastSyncedAt: 123,
+      });
+    },
+  );
 
   it('removes a previously stored token when the new one is rejected', async () => {
-    const { store, client, service } = setup({ [KEYS.token]: 'old-token', [KEYS.session]: SESSION });
+    const { store, client, service } = setup({
+      [KEYS.token]: 'old-token',
+      [KEYS.session]: SESSION,
+    });
     client.getMaskedEmails.mockRejectedValue(new JmapError('unauthorized', 401));
     await service.saveToken(TOKEN);
     expect(await store.get(KEYS.token)).toBeUndefined();
@@ -140,7 +162,9 @@ describe('saveToken', () => {
   });
 
   it('on a network error stores the token anyway and records a sync-error', async () => {
-    const { store, client, service } = setup({ [KEYS.connection]: connected({ lastSyncedAt: 123 }) });
+    const { store, client, service } = setup({
+      [KEYS.connection]: connected({ lastSyncedAt: 123 }),
+    });
     client.getSession.mockRejectedValue(new JmapError('network'));
     await service.saveToken(TOKEN);
     expect(await store.get(KEYS.token)).toBe(TOKEN);
@@ -156,7 +180,10 @@ describe('saveToken', () => {
 
 describe('saveToken replacing a token', () => {
   it('drops the old token’s session when the new token cannot be verified', async () => {
-    const { store, client, service } = setup({ [KEYS.token]: 'old-token', [KEYS.session]: SESSION });
+    const { store, client, service } = setup({
+      [KEYS.token]: 'old-token',
+      [KEYS.session]: SESSION,
+    });
     client.getSession.mockRejectedValue(new JmapError('network'));
     await service.saveToken(TOKEN);
     expect(await store.get(KEYS.token)).toBe(TOKEN);
@@ -212,7 +239,11 @@ describe('sync', () => {
 
   it('does nothing while a token check is in progress', async () => {
     const checking = connected({ status: 'checking', account: null });
-    const { store, client, service } = setup({ [KEYS.token]: TOKEN, [KEYS.session]: SESSION, [KEYS.connection]: checking });
+    const { store, client, service } = setup({
+      [KEYS.token]: TOKEN,
+      [KEYS.session]: SESSION,
+      [KEYS.connection]: checking,
+    });
     await service.sync();
     expect(client.getSession).not.toHaveBeenCalled();
     expect(client.getMaskedEmails).not.toHaveBeenCalled();
@@ -221,7 +252,11 @@ describe('sync', () => {
 
   it('does nothing while another sync is running', async () => {
     const running = connected({ syncingSince: NOW - 1 });
-    const { store, client, service } = setup({ [KEYS.token]: TOKEN, [KEYS.session]: SESSION, [KEYS.connection]: running });
+    const { store, client, service } = setup({
+      [KEYS.token]: TOKEN,
+      [KEYS.session]: SESSION,
+      [KEYS.connection]: running,
+    });
     await service.sync();
     expect(client.getSession).not.toHaveBeenCalled();
     expect(client.getMaskedEmails).not.toHaveBeenCalled();
@@ -231,7 +266,12 @@ describe('sync', () => {
   it('with a stored session fetches only the aliases', async () => {
     let time = NOW;
     const { store, client, service } = setup(
-      { [KEYS.token]: TOKEN, [KEYS.session]: SESSION, [KEYS.aliases]: OLD_ALIASES, [KEYS.connection]: connected() },
+      {
+        [KEYS.token]: TOKEN,
+        [KEYS.session]: SESSION,
+        [KEYS.aliases]: OLD_ALIASES,
+        [KEYS.connection]: connected(),
+      },
       () => time++,
     );
     await service.sync();
@@ -239,7 +279,11 @@ describe('sync', () => {
     expect(client.getMaskedEmails).toHaveBeenCalledWith(SESSION, TOKEN);
     expect(await store.get(KEYS.aliases)).toEqual(NEW_ALIASES);
     const connection = await store.get<ConnectionState>(KEYS.connection);
-    expect(connection).toMatchObject({ status: 'connected', syncingSince: null, errorDetail: null });
+    expect(connection).toMatchObject({
+      status: 'connected',
+      syncingSince: null,
+      errorDetail: null,
+    });
     expect(connection?.lastSyncedAt).toBeGreaterThanOrEqual(NOW);
   });
 
@@ -412,13 +456,19 @@ describe('startup', () => {
     expect(dump[KEYS.addressDomain]).toBe('example.org');
     expect(dump[KEYS.session]).toBeUndefined();
     expect(dump[KEYS.aliases]).toBeUndefined();
-    expect(dump[KEYS.connection]).toMatchObject({ status: 'sync-error', errorDetail: 'Couldn’t reach Fastmail' });
+    expect(dump[KEYS.connection]).toMatchObject({
+      status: 'sync-error',
+      errorDetail: 'Couldn’t reach Fastmail',
+    });
   });
 
   it('migrating a fresh install needs no sync and writes the initial connection', async () => {
     const { store, service } = setup();
     await expect(service.startup()).resolves.toEqual({ needsSync: false });
-    expect(store.dump()).toEqual({ [KEYS.schemaVersion]: SCHEMA_VERSION, [KEYS.connection]: INITIAL_CONNECTION });
+    expect(store.dump()).toEqual({
+      [KEYS.schemaVersion]: SCHEMA_VERSION,
+      [KEYS.connection]: INITIAL_CONNECTION,
+    });
   });
 
   it('leaves a healthy current-schema state alone', async () => {
@@ -508,7 +558,10 @@ describe('failures never escape', () => {
 
     await expect(service.saveToken(TOKEN)).resolves.toBeUndefined();
     const connection = await store.get<ConnectionState>(KEYS.connection);
-    expect(connection).toMatchObject({ status: 'sync-error', errorDetail: 'Something went wrong while syncing' });
+    expect(connection).toMatchObject({
+      status: 'sync-error',
+      errorDetail: 'Something went wrong while syncing',
+    });
     expect(JSON.stringify(connection)).not.toContain(TOKEN);
     await expect(service.startup()).resolves.toBeDefined();
     await expect(service.clearToken()).resolves.toBeUndefined();
