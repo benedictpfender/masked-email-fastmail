@@ -1,11 +1,47 @@
+import { createConnectionService } from '../core/connection/service';
+import { createJmapClient } from '../core/jmap/client';
+import { isConnectionMessage, type ConnectionMessage } from '../shell/extension/messages';
+import { createExtensionStore } from '../shell/extension/storage';
+
 // Event page (MV3, non-persistent). Treat as stateless: it is suspended when idle and
 // loses memory, so everything that matters lives in storage (handoff §19).
 // All listeners must be registered synchronously at the top level of main().
+// Do not log in this file or in the messaging code: messages may carry the token.
 export default defineBackground({
   type: 'module',
   main() {
-    browser.runtime.onInstalled.addListener(() => {
-      // Milestone 2: schemaVersion migrations and pending-change reconciliation.
+    const service = createConnectionService({
+      store: createExtensionStore({ hideSecrets: false }),
+      // Only these options are passed on, so the default redirect handling (which strips
+      // Authorization on a cross-origin redirect) stays in force.
+      client: createJmapClient({
+        fetch: (url, init) =>
+          fetch(url, {
+            method: init.method,
+            headers: init.headers,
+            ...(init.body !== undefined ? { body: init.body } : {}),
+            signal: init.signal,
+          }),
+      }),
+      now: () => Date.now(),
+    });
+
+    const ready = service.startup().then(({ needsSync }) => (needsSync ? service.sync() : undefined));
+
+    const dispatch = (message: ConnectionMessage): Promise<void> => {
+      switch (message.type) {
+        case 'connection/saveToken':
+          return service.saveToken(message.token);
+        case 'connection/clearToken':
+          return service.clearToken();
+        case 'connection/sync':
+          return service.sync();
+      }
+    };
+
+    browser.runtime.onMessage.addListener((message: unknown) => {
+      if (!isConnectionMessage(message)) return undefined;
+      return ready.then(() => dispatch(message)).then(() => undefined, () => undefined);
     });
   },
 });
