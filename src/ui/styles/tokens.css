@@ -1,0 +1,100 @@
+/*
+ * Design tokens, handoff §10. Light theme only: dark theme is an open design item (§20).
+ * Contrast fixes from §12.2 are applied here: --faint is for non-text only;
+ * text that the prototype set in #8A929C uses --text-faint instead.
+ */
+:root {
+  /* Text and icons */
+  --ink: #14171c;
+  --ink-2: #3a414a;
+  --muted: #5b6470;
+  --text-faint: #6b7480; /* ≈4.6:1 on white; replaces #8A929C for text (§12.2) */
+  --faint: #8a929c; /* non-text only: dashed underlines, decorative marks */
+
+  /* Lines */
+  --border: #e3e6eb;
+  --border-strong: #c9ced6;
+
+  /* Surfaces */
+  --surface: #ffffff;
+  --surface-grey: #f8f9fa; /* disabled and deleted rows */
+  --surface-grey-2: #f5f6f8; /* Settings page background */
+
+  /* Accent */
+  --accent: #2450d3;
+  --accent-tint: #eef2fd;
+  --on-accent: #ffffff;
+  --on-accent-muted: rgb(255 255 255 / 0.82); /* §12.2: raised from 70% */
+
+  /* Success */
+  --success-switch: #2f8f5b;
+  --success-text: #146c43;
+  --success-tint: #e3f3ea;
+  --success-surface: #f3faf6;
+  --success-border: #a9d6bb;
+
+  /* Danger */
+  --danger: #b42318;
+  --danger-surface: #fdf3f2;
+  --danger-border: #f1d0cc;
+  --danger-hover: rgb(180 35 24 / 0.08);
+
+  /* Warning */
+  --warning-text: #7a4e00;
+  --warning-icon: #b26a00;
+  --warning-dot: #c98a00;
+  --warning-highlight: #fff2c2;
+  --warning-match: #ffe7a3;
+  --warning-field-border: #e0b14a;
+  --warning-field-surface: #fffbf0;
+
+  /* Type */
+  --font-ui: 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --text-badge: 11.5px;
+  --text-small: 12px;
+  --text-button: 12.5px;
+  --text-address: 12.5px;
+  --text-body: 13px;
+
+  /* Shape */
+  --radius-row: 10px;
+  --radius-field: 8px;
+  --radius-field-small: 6px;
+  --radius-chip: 999px;
+  --radius-tile: 7px;
+  --radius-tile-small: 5px;
+  --radius-quiet: 6px;
+
+  /* Size and spacing */
+  --popup-width: 380px;
+  --popup-height: 600px;
+  --gutter: 16px;
+  --row-gap: 6px;
+  --row-height: 50px;
+  --tile: 28px;
+  --tile-small: 18px;
+  --header-height: 36px;
+  --create-height: 40px;
+  --footer-height: 36px;
+  --menu-item-height: 30px;
+  --quiet-height: 24px;
+  --quiet-padding: 8px;
+
+  /* Focus */
+  --focus-ring: 2px solid var(--accent);
+  --focus-offset: 1px;
+
+  /* Motion (replaced by short delays under prefers-reduced-motion) */
+  --t-quick: 0.12s;
+  --t-row-fade: 2.4s;
+  --t-undo: 6s;
+  --t-failure-bar: 9s;
+  --t-create-failure: 6s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --t-quick: 0s;
+  }
+}

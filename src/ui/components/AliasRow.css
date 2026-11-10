@@ -1,0 +1,134 @@
+.alias-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--tile) minmax(0, 1fr) 38px 28px;
+  align-items: center;
+  column-gap: 10px;
+  height: var(--row-height);
+  padding: 0 6px 0 10px;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-row);
+  transition: border-color var(--t-quick);
+}
+
+/* The whole card is the copy target; switch and chevron sit above it. */
+.alias-row__copy {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-row);
+}
+
+.alias-row__copy:focus-visible {
+  outline-offset: -1px;
+}
+
+.alias-row__tile {
+  display: grid;
+  place-items: center;
+  width: var(--tile);
+  height: var(--tile);
+  border-radius: var(--radius-tile);
+  background: #4b5bd6; /* PLACEHOLDER until the domain-hash palette lands */
+  color: var(--on-accent);
+  font-weight: 700;
+  font-size: var(--text-body);
+  pointer-events: none;
+}
+
+.alias-row__text {
+  display: grid;
+  min-width: 0;
+  pointer-events: none;
+}
+
+.alias-row__address {
+  overflow: hidden;
+  font-size: var(--text-address);
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.alias-row__meta {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  color: var(--ink-2);
+  font-size: var(--text-small);
+}
+
+.alias-row__note {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.alias-row__age {
+  display: inline-flex;
+  flex: none;
+  gap: 3px;
+  align-items: center;
+  color: var(--muted);
+  pointer-events: auto;
+}
+
+.alias-row__switch,
+.alias-row__chevron {
+  position: relative; /* above the copy target */
+  display: grid;
+  place-items: center;
+  height: 28px;
+  border-radius: var(--radius-quiet);
+}
+
+.alias-row__switch {
+  width: 38px;
+}
+
+.alias-row__chevron {
+  width: 28px;
+  color: var(--muted);
+}
+
+.switch__track {
+  position: relative;
+  width: 26px;
+  height: 16px;
+  border: 1.5px solid var(--muted);
+  border-radius: var(--radius-chip);
+  transition: background-color var(--t-quick), border-color var(--t-quick);
+}
+
+.switch__knob {
+  position: absolute;
+  top: 1.5px;
+  left: 1.5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ink-2);
+  transition: transform var(--t-quick), background-color var(--t-quick);
+}
+
+.alias-row__switch[aria-checked='true'] .switch__track {
+  background: var(--success-switch);
+  border-color: var(--success-switch);
+}
+
+.alias-row__switch[aria-checked='true'] .switch__knob {
+  background: var(--on-accent);
+  transform: translateX(10px);
+}
+
+.alias-row[data-state='disabled'] {
+  background: var(--surface-grey);
+}
+
+.alias-row[data-state='disabled'] .alias-row__address,
+.alias-row[data-state='disabled'] .alias-row__note {
+  color: var(--muted);
+}

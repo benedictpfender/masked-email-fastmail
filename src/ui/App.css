@@ -1,0 +1,19 @@
+.popup {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.popup__list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px var(--gutter);
+}
+
+.popup__rows {
+  display: grid;
+  gap: var(--row-gap);
+  margin: 0;
+  padding: 0;
+}
