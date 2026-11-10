@@ -4,6 +4,7 @@ import { INITIAL_CONNECTION, isSyncing, KEYS, type ConnectionState } from '../co
 import type { MaskedEmail } from '../core/types';
 import { AliasRow } from './components/AliasRow';
 import { Footer } from './components/Footer';
+import { Settings } from './components/Settings';
 import { useNow } from './hooks/useNow';
 import { useStored } from './hooks/useStored';
 import { usePlatform } from './platform';
@@ -16,7 +17,7 @@ const STALE_AFTER_MS = 60_000;
 const AUTO_RETRY_MS = 30_000;
 const JUST_SYNCED_MS = 2_500;
 
-export function App() {
+export function App({ initialView }: { initialView?: View } = {}) {
   const platform = usePlatform();
   const now = useNow();
   const { value: connection, loaded: connectionLoaded } = useStored<ConnectionState>(KEYS.connection, INITIAL_CONNECTION);
@@ -35,13 +36,13 @@ export function App() {
   useEffect(() => {
     if (!loaded || opened.current) return;
     opened.current = true;
-    setView(connection.status === 'not-set-up' ? 'settings' : 'list');
+    setView(initialView ?? (connection.status === 'not-set-up' ? 'settings' : 'list'));
     const { status, lastSyncedAt } = connection;
     const stale = lastSyncedAt === null || Date.now() - lastSyncedAt > STALE_AFTER_MS;
     if (status !== 'not-set-up' && !isSyncing(connection, Date.now()) && stale) {
       void platform.commands.sync();
     }
-  }, [loaded, connection, platform]);
+  }, [loaded, connection, platform, initialView]);
 
   // Auto-retry while a sync error is showing.
   const retrying = loaded && connection.status === 'sync-error';
@@ -88,18 +89,14 @@ export function App() {
     void platform.commands.sync();
   }, [connection, platform]);
 
+  const backToList = useCallback(() => setView('list'), []);
+
   const shown = useMemo(() => visibleAliases(aliases), [aliases]);
 
   if (!loaded || view === null) return null;
 
   if (view === 'settings') {
-    return (
-      <section className="settings-placeholder">
-        <button type="button" aria-label="Back to aliases" onClick={() => setView('list')}>
-          Back to aliases
-        </button>
-      </section>
-    );
+    return <Settings connection={connection} now={now} onBack={backToList} />;
   }
 
   return (

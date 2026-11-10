@@ -23,7 +23,3 @@
   color: var(--muted);
   text-align: center;
 }
-
-.settings-placeholder {
-  padding: 12px var(--gutter);
-}
