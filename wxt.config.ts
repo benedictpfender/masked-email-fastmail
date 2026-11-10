@@ -14,7 +14,8 @@ export default defineConfig({
     name: 'Masked Email for Fastmail',
     description: 'Create and manage Fastmail Masked Email aliases for the site you are on.',
     permissions: ['storage', 'activeTab'],
-    host_permissions: ['https://api.fastmail.com/*'],
+    // The session's apiUrl is regional (e.g. ams.api.fastmail.com); "*." also matches api.fastmail.com.
+    host_permissions: ['https://*.api.fastmail.com/*'],
     icons: { 48: 'icon.svg', 96: 'icon.svg' },
     action: {
       default_title: 'Masked Email',
