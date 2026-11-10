@@ -1,26 +1,6 @@
-import type { Clipboard, CurrentSite, KeyValueStore, Platform } from '../../core/platform';
-
-/** storage.local adapter. The popup uses it for non-secret state only; the token key is background-only. */
-const storage: KeyValueStore = {
-  async get<T>(key: string) {
-    const result = await browser.storage.local.get(key);
-    return result[key] as T | undefined;
-  },
-  async set(values) {
-    await browser.storage.local.set(values);
-  },
-  async remove(keys) {
-    await browser.storage.local.remove(keys);
-  },
-  subscribe(listener) {
-    const onChanged = (changes: Record<string, { newValue?: unknown }>, area: string) => {
-      if (area !== 'local') return;
-      listener(Object.fromEntries(Object.entries(changes).map(([k, v]) => [k, v.newValue])));
-    };
-    browser.storage.onChanged.addListener(onChanged);
-    return () => browser.storage.onChanged.removeListener(onChanged);
-  },
-};
+import type { Clipboard, ConnectionCommands, CurrentSite, Platform } from '../../core/platform';
+import { sendConnectionMessage } from './messages';
+import { createExtensionStore } from './storage';
 
 const clipboard: Clipboard = {
   writeText: (text) => navigator.clipboard.writeText(text),
@@ -42,4 +22,16 @@ const currentSite: CurrentSite = {
   },
 };
 
-export const extensionPlatform: Platform = { storage, clipboard, currentSite };
+/** The popup never talks to Fastmail: it asks the background, then reads the outcome from storage. */
+const commands: ConnectionCommands = {
+  saveToken: (token) => sendConnectionMessage({ type: 'connection/saveToken', token }),
+  clearToken: () => sendConnectionMessage({ type: 'connection/clearToken' }),
+  sync: () => sendConnectionMessage({ type: 'connection/sync' }),
+};
+
+export const extensionPlatform: Platform = {
+  storage: createExtensionStore({ hideSecrets: true }),
+  clipboard,
+  currentSite,
+  commands,
+};

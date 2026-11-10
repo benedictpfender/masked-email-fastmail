@@ -1,0 +1,266 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  CORE_CAPABILITY,
+  MASKED_EMAIL_CAPABILITY,
+  SESSION_URL,
+  createJmapClient,
+  isFastmailApiHost,
+  type FetchLike,
+  type FetchResponse,
+  type JmapSession,
+} from './client';
+import { JmapError } from './errors';
+
+interface Call {
+  url: string;
+  init: Parameters<FetchLike>[1];
+}
+
+function reply(status: number, body: unknown): FetchResponse {
+  return { status, ok: status >= 200 && status < 300, json: () => Promise.resolve(body) };
+}
+
+function fakeFetch(handler: (call: Call) => Promise<FetchResponse>): { fetch: FetchLike; calls: Call[] } {
+  const calls: Call[] = [];
+  const fetch: FetchLike = (url, init) => {
+    const call = { url, init };
+    calls.push(call);
+    return handler(call);
+  };
+  return { fetch, calls };
+}
+
+const API_URL = 'https://ams.api.fastmail.com/jmap/api/';
+
+function sessionBody(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    apiUrl: API_URL,
+    username: 'me@example.com',
+    capabilities: { [MASKED_EMAIL_CAPABILITY]: {} },
+    primaryAccounts: { [MASKED_EMAIL_CAPABILITY]: 'u123' },
+    ...overrides,
+  };
+}
+
+const session: JmapSession = { apiUrl: API_URL, accountId: 'u123', username: 'me@example.com' };
+
+async function rejection(promise: Promise<unknown>): Promise<JmapError> {
+  try {
+    await promise;
+  } catch (err) {
+    expect(err).toBeInstanceOf(JmapError);
+    return err as JmapError;
+  }
+  throw new Error('expected promise to reject');
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('isFastmailApiHost', () => {
+  it.each([
+    ['https://api.fastmail.com/jmap/api/', true],
+    ['https://ams.api.fastmail.com/jmap/api/', true],
+    ['http://api.fastmail.com/', false],
+    ['https://api.fastmail.com.evil.com/', false],
+    ['https://evilapi.fastmail.com/', false],
+    ['https://fastmail.com/', false],
+    ['not a url', false],
+  ])('%s -> %s', (url, expected) => {
+    expect(isFastmailApiHost(url)).toBe(expected);
+  });
+});
+
+describe('getSession', () => {
+  it('sends an authorised GET to the session URL and returns the session', async () => {
+    const { fetch, calls } = fakeFetch(() => Promise.resolve(reply(200, sessionBody())));
+    const result = await createJmapClient({ fetch }).getSession('tok');
+    expect(result).toEqual(session);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe(SESSION_URL);
+    expect(calls[0]?.init.method).toBe('GET');
+    expect(calls[0]?.init.headers).toEqual({ Authorization: 'Bearer tok', Accept: 'application/json' });
+    expect(calls[0]?.init.body).toBeUndefined();
+  });
+
+  it('defaults username to an empty string when the server omits it', async () => {
+    const { fetch } = fakeFetch(() => Promise.resolve(reply(200, sessionBody({ username: undefined }))));
+    expect((await createJmapClient({ fetch }).getSession('tok')).username).toBe('');
+  });
+
+  it.each([401, 403])('maps HTTP %i to unauthorized', async (status) => {
+    const { fetch } = fakeFetch(() => Promise.resolve(reply(status, {})));
+    const err = await rejection(createJmapClient({ fetch }).getSession('tok'));
+    expect(err.kind).toBe('unauthorized');
+    expect(err.httpStatus).toBe(status);
+  });
+
+  it('maps HTTP 503 to server', async () => {
+    const { fetch } = fakeFetch(() => Promise.resolve(reply(503, {})));
+    const err = await rejection(createJmapClient({ fetch }).getSession('tok'));
+    expect(err.kind).toBe('server');
+    expect(err.httpStatus).toBe(503);
+  });
+
+  it('reports no-permission when the masked email capability is missing', async () => {
+    const { fetch } = fakeFetch(() => Promise.resolve(reply(200, sessionBody({ capabilities: {} }))));
+    const err = await rejection(createJmapClient({ fetch }).getSession('tok'));
+    expect(err.kind).toBe('no-permission');
+  });
+
+  it('reports no-permission when primaryAccounts lacks the capability', async () => {
+    const { fetch } = fakeFetch(() => Promise.resolve(reply(200, sessionBody({ primaryAccounts: {} }))));
+    const err = await rejection(createJmapClient({ fetch }).getSession('tok'));
+    expect(err.kind).toBe('no-permission');
+  });
+
+  it('refuses an apiUrl outside Fastmail', async () => {
+    const { fetch } = fakeFetch(() =>
+      Promise.resolve(reply(200, sessionBody({ apiUrl: 'https://evil.example/jmap/api/' }))),
+    );
+    const err = await rejection(createJmapClient({ fetch }).getSession('tok'));
+    expect(err.kind).toBe('untrusted-host');
+  });
+
+  it('reports bad-response when json() rejects', async () => {
+    const { fetch } = fakeFetch(() =>
+      Promise.resolve({ status: 200, ok: true, json: () => Promise.reject(new SyntaxError('bad')) }),
+    );
+    const err = await rejection(createJmapClient({ fetch }).getSession('tok'));
+    expect(err.kind).toBe('bad-response');
+  });
+
+  it('reports bad-response when the body is null', async () => {
+    const { fetch } = fakeFetch(() => Promise.resolve(reply(200, null)));
+    const err = await rejection(createJmapClient({ fetch }).getSession('tok'));
+    expect(err.kind).toBe('bad-response');
+  });
+
+  it('reports network when fetch rejects', async () => {
+    const { fetch } = fakeFetch(() => Promise.reject(new TypeError('Failed to fetch')));
+    const err = await rejection(createJmapClient({ fetch }).getSession('tok'));
+    expect(err.kind).toBe('network');
+    expect(err.httpStatus).toBeNull();
+  });
+
+  it('reports timeout when the request outlives timeoutMs', async () => {
+    vi.useFakeTimers();
+    const { fetch } = fakeFetch(
+      ({ init }) =>
+        new Promise<FetchResponse>((_resolve, reject) => {
+          init.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+        }),
+    );
+    const pending = rejection(createJmapClient({ fetch, timeoutMs: 1000 }).getSession('tok'));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect((await pending).kind).toBe('timeout');
+  });
+
+  it('never puts the token in an error', async () => {
+    const { fetch } = fakeFetch(() => Promise.resolve(reply(401, {})));
+    const err = await rejection(createJmapClient({ fetch }).getSession('secret-token-123'));
+    expect(String(err)).not.toContain('secret-token-123');
+    expect(err.message).toBe('JMAP unauthorized (HTTP 401)');
+    expect(err.name).toBe('JmapError');
+  });
+});
+
+describe('getMaskedEmails', () => {
+  const full = {
+    id: 'a1',
+    email: 'a1@fastmail.com',
+    state: 'enabled',
+    forDomain: 'https://example.com',
+    description: 'Shop',
+    lastMessageAt: '2026-01-02T03:04:05Z',
+    createdAt: '2025-01-01T00:00:00Z',
+    createdBy: 'Masked Email',
+    url: 'https://example.com/x',
+  };
+
+  function ok(list: unknown[]): FetchResponse {
+    return reply(200, { methodResponses: [['MaskedEmail/get', { list }, '0']] });
+  }
+
+  it('posts the MaskedEmail/get request and normalises the list', async () => {
+    const { fetch, calls } = fakeFetch(() =>
+      Promise.resolve(
+        ok([
+          full,
+          { id: 'a2', email: 'a2@fastmail.com', state: 'enabled' },
+          { id: 'a3', email: 'a3@fastmail.com', state: 'pending', description: 7 },
+          { id: 'a4', state: 'enabled' },
+          { id: 'a5', email: 'a5@fastmail.com', state: 'bogus' },
+          { email: 'a6@fastmail.com', state: 'enabled' },
+        ]),
+      ),
+    );
+    const result = await createJmapClient({ fetch }).getMaskedEmails(session, 'tok');
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe(API_URL);
+    expect(calls[0]?.init.method).toBe('POST');
+    expect(calls[0]?.init.headers).toEqual({
+      Authorization: 'Bearer tok',
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+    });
+    expect(calls[0]?.init.body).toBe(
+      JSON.stringify({
+        using: [CORE_CAPABILITY, MASKED_EMAIL_CAPABILITY],
+        methodCalls: [['MaskedEmail/get', { accountId: 'u123', ids: null }, '0']],
+      }),
+    );
+
+    const defaults = { forDomain: '', description: '', lastMessageAt: null, createdAt: '', createdBy: '', url: null };
+    expect(result).toEqual([
+      full,
+      { ...defaults, id: 'a2', email: 'a2@fastmail.com', state: 'enabled' },
+      { ...defaults, id: 'a3', email: 'a3@fastmail.com', state: 'pending' },
+    ]);
+  });
+
+  it('maps a forbidden method error to no-permission', async () => {
+    const { fetch } = fakeFetch(() =>
+      Promise.resolve(reply(200, { methodResponses: [['error', { type: 'forbidden' }, '0']] })),
+    );
+    const err = await rejection(createJmapClient({ fetch }).getMaskedEmails(session, 'tok'));
+    expect(err.kind).toBe('no-permission');
+  });
+
+  it('maps any other method error to bad-response', async () => {
+    const { fetch } = fakeFetch(() =>
+      Promise.resolve(reply(200, { methodResponses: [['error', { type: 'serverFail' }, '0']] })),
+    );
+    const err = await rejection(createJmapClient({ fetch }).getMaskedEmails(session, 'tok'));
+    expect(err.kind).toBe('bad-response');
+  });
+
+  it.each([
+    ['no methodResponses', {}],
+    ['empty methodResponses', { methodResponses: [] }],
+    ['non-array response', { methodResponses: ['nope'] }],
+    ['list not an array', { methodResponses: [['MaskedEmail/get', { list: 'x' }, '0']] }],
+    ['unexpected method name', { methodResponses: [['Other/get', { list: [] }, '0']] }],
+  ])('reports bad-response for %s', async (_label, body) => {
+    const { fetch } = fakeFetch(() => Promise.resolve(reply(200, body)));
+    const err = await rejection(createJmapClient({ fetch }).getMaskedEmails(session, 'tok'));
+    expect(err.kind).toBe('bad-response');
+  });
+
+  it('maps HTTP 401 to unauthorized', async () => {
+    const { fetch } = fakeFetch(() => Promise.resolve(reply(401, {})));
+    const err = await rejection(createJmapClient({ fetch }).getMaskedEmails(session, 'tok'));
+    expect(err.kind).toBe('unauthorized');
+    expect(err.httpStatus).toBe(401);
+  });
+
+  it('refuses an untrusted apiUrl before making any request', async () => {
+    const { fetch, calls } = fakeFetch(() => Promise.resolve(ok([])));
+    const bad: JmapSession = { ...session, apiUrl: 'https://evil.example/jmap/api/' };
+    const err = await rejection(createJmapClient({ fetch }).getMaskedEmails(bad, 'tok'));
+    expect(err.kind).toBe('untrusted-host');
+    expect(calls).toHaveLength(0);
+  });
+});

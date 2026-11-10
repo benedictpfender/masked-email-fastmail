@@ -4,9 +4,32 @@ import '../../ui/styles/fonts.css';
 import '../../ui/styles/tokens.css';
 import '../../ui/styles/base.css';
 import { App } from '../../ui/App';
+import { PlatformProvider } from '../../ui/platform';
+import { extensionPlatform } from '../../shell/extension/platform';
+import type { Platform } from '../../core/platform';
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+/** True when running as an installed extension (the WebExtension runtime exists). */
+function inExtension(): boolean {
+  const host = globalThis as { browser?: { runtime?: { id?: unknown } } };
+  return typeof host.browser?.runtime?.id === 'string';
+}
+
+async function start(): Promise<void> {
+  let platform: Platform = extensionPlatform;
+  let initialView: 'list' | 'settings' | null = null;
+  if (!inExtension()) {
+    // Plain page (screenshots, design review): the sample-data platform lives in its own chunk,
+    // which the installed extension never loads.
+    const preview = await import('../../shell/preview/platform');
+    const options = preview.parsePreviewOptions(window.location.search);
+    platform = preview.createPreviewPlatform(options.state);
+    initialView = options.view;
+  }
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <PlatformProvider platform={platform}>{initialView ? <App initialView={initialView} /> : <App />}</PlatformProvider>
+    </StrictMode>,
+  );
+}
+
+void start();

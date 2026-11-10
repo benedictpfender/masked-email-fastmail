@@ -1,0 +1,46 @@
+import { REQUEST_TIMEOUT_MS } from '../jmap/client';
+
+export const SCHEMA_VERSION = 1;
+export const KEYS = {
+  schemaVersion: 'schemaVersion',
+  token: 'token',
+  session: 'session',
+  connection: 'connection',
+  aliases: 'aliases',
+  addressDomain: 'addressDomain',
+} as const;
+export const SECRET_KEYS: readonly string[] = [KEYS.token];
+export const DEFAULT_ADDRESS_DOMAIN = 'fastmail.com';
+
+export type ConnectionStatus =
+  | 'not-set-up'
+  | 'checking'
+  | 'connected'
+  | 'sync-error'
+  | 'invalid-token'
+  | 'no-permission';
+
+export interface ConnectionState {
+  status: ConnectionStatus;
+  /** session.username once a token has been accepted. */
+  account: string | null;
+  /** Epoch ms of the last successful MaskedEmail/get. */
+  lastSyncedAt: number | null;
+  /** Epoch ms when the running sync started; null when idle. */
+  syncingSince: number | null;
+  /** Plain-language detail for tooltips, from statusForError. Never holds the token or a URL. */
+  errorDetail: string | null;
+}
+
+export const INITIAL_CONNECTION: ConnectionState = {
+  status: 'not-set-up',
+  account: null,
+  lastSyncedAt: null,
+  syncingSince: null,
+  errorDetail: null,
+};
+
+/** A sync is "running" only if it started less than 2 × REQUEST_TIMEOUT_MS ago (a killed event page leaves syncingSince behind). */
+export function isSyncing(connection: ConnectionState, now: number): boolean {
+  return connection.syncingSince !== null && now - connection.syncingSince < 2 * REQUEST_TIMEOUT_MS;
+}

@@ -24,9 +24,17 @@ export interface CurrentSite {
   get(): Promise<{ origin: string; favIconUrl: string | null } | null>;
 }
 
+/** Operations that must run where requests survive (the background, in the extension). */
+export interface ConnectionCommands {
+  saveToken(token: string): Promise<void>;
+  clearToken(): Promise<void>;
+  sync(): Promise<void>;
+}
+
 export interface Platform {
   /** Non-secret state only (cache, sort, failures). The token never passes through here in the UI. */
   storage: KeyValueStore;
   clipboard: Clipboard;
   currentSite: CurrentSite;
+  commands: ConnectionCommands;
 }

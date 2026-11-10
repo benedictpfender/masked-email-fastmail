@@ -80,6 +80,22 @@
   --menu-item-height: 30px;
   --quiet-height: 24px;
   --quiet-padding: 8px;
+  --settings-header-height: 44px;
+  --settings-label-width: 92px;
+  --settings-row-height: 46px;
+  --field-height: 34px;
+  --status-dot: 8px;
+  --icon-button: 28px;
+  --settings-header-inset: 10px; /* gutter minus the icon button's own padding */
+  --settings-row-padding-y: 6px;
+  --settings-row-padding-x: 12px;
+  --field-actions-inset: 4px;
+  --field-actions-width: 56px; /* room for two 24px icon buttons */
+  --field-error-extra: 0.5px; /* inset shadow on top of the 1px border, 1.5px in all */
+  --list-indent: 18px;
+  --section-gap: 16px;
+  --heading-gap: 6px;
+  --dots-spacing: 2px;
 
   /* Focus */
   --focus-ring: 2px solid var(--accent);
