@@ -80,6 +80,12 @@
   --menu-item-height: 30px;
   --quiet-height: 24px;
   --quiet-padding: 8px;
+  --settings-header-height: 44px;
+  --settings-label-width: 92px;
+  --settings-row-height: 46px;
+  --field-height: 34px;
+  --status-dot: 8px;
+  --icon-button: 28px;
 
   /* Focus */
   --focus-ring: 2px solid var(--accent);

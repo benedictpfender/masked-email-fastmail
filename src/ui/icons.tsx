@@ -56,3 +56,37 @@ export function GearIcon(props: IconProps) {
     </Icon>
   );
 }
+
+export function ArrowLeftIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M13 8H3.5M7.5 3.5 3 8l4.5 4.5" />
+    </Icon>
+  );
+}
+
+export function EyeIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M1.5 8S3.8 3.5 8 3.5 14.5 8 14.5 8 12.2 12.5 8 12.5 1.5 8 1.5 8Z" />
+      <circle cx="8" cy="8" r="2" />
+    </Icon>
+  );
+}
+
+export function EyeOffIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M6.2 3.8A6.6 6.6 0 0 1 8 3.5c4.2 0 6.5 4.5 6.5 4.5s-.8 1.5-2.2 2.7M9.6 12.2c-.5.2-1 .3-1.6.3C3.8 12.5 1.5 8 1.5 8s.9-1.7 2.5-3" />
+      <path d="M2.5 2.5l11 11" />
+    </Icon>
+  );
+}
+
+export function CloseIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="m4 4 8 8M12 4l-8 8" />
+    </Icon>
+  );
+}
