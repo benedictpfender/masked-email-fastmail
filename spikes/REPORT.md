@@ -71,7 +71,7 @@ Sources: https://www.fastmail.com/dev/ (the Masked Email spec is on this page; `
 
 1. **Precedence**: the handoff wins over the prototypes; conflicts get flagged. (§1 of the handoff is updated.)
 2. **"Address domain" setting stays** (§9 row 4), as a display-only value for the Create button preview. It has no API effect, and the setup steps explain that the real domain is chosen in Fastmail.
-3. **Create with `state: "enabled"`** and `forDomain: "https://<host>"` (origin, no path). The live run made this a fact, not a choice. Still open: how to show `pending` aliases created by other clients.
+3. **Create with `state: "enabled"`** and `forDomain: "https://<host>"` (origin, no path). The live run made this a fact, not a choice. `pending` aliases created by other clients are **hidden** from the list and counts, as in Fastmail's own UI, until mail turns them enabled.
 4. **Prefix validation is lower case only** (live run: upper case is rejected). Lower-case the input as the user types, and change the message to "Lowercase letters, numbers and _ only (max 64)".
 5. **Undo restores the previous state** (enabled or disabled), replacing "back to enabled" in §16. Restore from the Deleted filter sets `enabled`.
 6. **Every request times out after about 15 s, and pending records are reconciled on every wake** (section 1). No heartbeat.
