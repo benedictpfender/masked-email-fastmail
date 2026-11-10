@@ -46,26 +46,45 @@ try:
     m.cmd("WebDriver:Navigate", {"url": f"moz-extension://{host}/popup.html"})
     time.sleep(2); shot(m, "1-first-open")
     print("status before:", text(m, '.settings [role="status"]'))
+    def js(script):
+        return m.cmd("WebDriver:ExecuteScript", {"script": script, "args": []})["value"]
+    def active():
+        return js("const a=document.activeElement; return a ? (a.tagName + ' ' + (a.getAttribute('aria-label')||'')) : null;")
+    def field():
+        return js("const i=document.querySelector('input[aria-label=\\'API token\\']'); return i ? {len: i.value.length, disabled: i.disabled, invalid: i.getAttribute('aria-invalid'), cls: i.className} : null;")
     el = m.cmd("WebDriver:FindElement", {"using": "css selector", "value": 'input[aria-label="API token"]'})["value"]
     eid = list(el.values())[0]
-    m.cmd("WebDriver:ElementSendKeys", {"id": eid, "text": "fmu1-not-a-real-token-e2e-000000000000"})
+    # 1. typing (or pasting) alone must not send the token
+    m.cmd("WebDriver:ElementSendKeys", {"id": eid, "text": "fmu1-not-a-real-token-e2e-000000000000"})
+    time.sleep(1.5)
+    print("1 typed, no Enter: status=", text(m, '.settings [role="status"]'), "field=", field())
+    # 2. Enter sends it; the text stays (as dots) while checking and after the rejection
+    m.cmd("WebDriver:ElementSendKeys", {"id": eid, "text": "\ue007"})
+    time.sleep(0.15)
+    print("2a just after Enter: status=", text(m, '.settings [role="status"]'), "field=", field())
     for i in range(20):
         time.sleep(0.5)
         st = text(m, '.settings [role="status"]')
         if st not in ("Checking token…", "Not set up"): break
-    print("status after:", st)
-    def active():
-        return m.cmd("WebDriver:ExecuteScript", {"script": "const a=document.activeElement; return a ? (a.tagName + ' ' + (a.getAttribute('aria-label')||'')) : null;", "args": []})["value"]
-    time.sleep(0.5); print("focus after invalid:", active())
-    shot(m, "2-after-bogus-token")
-    # close and reopen the popup page: sync-on-open must not erase the error
+    print("2b result: status=", st, "field=", field(), "focus=", active())
+    shot(m, "2-rejected-keeps-text")
+    # 3. any edit clears the error
+    m.cmd("WebDriver:ElementSendKeys", {"id": eid, "text": "\ue003"})
+    time.sleep(0.5)
+    print("3 after one Backspace: status=", text(m, '.settings [role="status"]'), "field=", field())
+    shot(m, "3-edited-error-cleared")
+    # 4. leaving the field with the edited token sends it again
+    js("document.querySelector('.settings__title').setAttribute('tabindex','-1'); document.querySelector('.settings__title').focus();")
+    for i in range(20):
+        time.sleep(0.5)
+        st = text(m, '.settings [role="status"]')
+        if st not in ("Checking token…", "Not set up"): break
+    print("4 after blur: status=", st, "field=", field())
+    # 5. reopen: the rejected-token error persists
     m.cmd("WebDriver:Navigate", {"url": "about:blank"}); time.sleep(1)
     m.cmd("WebDriver:Navigate", {"url": f"moz-extension://{host}/popup.html"}); time.sleep(4)
-    print("view after reopen:", m.cmd("WebDriver:ExecuteScript", {"script": "return document.querySelector('.settings') ? 'settings' : 'list';", "args": []})["value"])
-    sts = m.cmd("WebDriver:ExecuteScript", {"script": "return [...document.querySelectorAll('[role=status],[role=alert]')].map(e=>e.getAttribute('role')+':'+e.textContent.trim());", "args": []})["value"]
-    print("live regions after reopen:", sts)
-    print("focus after reopen:", active())
-    shot(m, "3-after-reopen")
+    print("5 reopen: view=", js("return document.querySelector('.settings') ? 'settings' : 'list';"),
+          "regions=", js("return [...document.querySelectorAll('[role=status],[role=alert]')].map(e=>e.getAttribute('role')+':'+e.textContent.trim());"))
     m.cmd("Marionette:Quit", {"flags": ["eForceQuit"]})
 finally:
     time.sleep(1); proc.kill()
