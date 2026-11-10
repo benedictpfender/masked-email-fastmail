@@ -89,7 +89,20 @@ export function App({ initialView }: { initialView?: View } = {}) {
     void platform.commands.sync();
   }, [connection, platform]);
 
-  const backToList = useCallback(() => setView('list'), []);
+  // Focus handoff: Back or Esc returns focus to the footer's Settings gear, where the user came from.
+  // The first render of the list never steals focus, because only backToList sets the flag.
+  const settingsButtonRef = useRef<HTMLButtonElement>(null);
+  const focusGearOnList = useRef(false);
+  const backToList = useCallback(() => {
+    focusGearOnList.current = true;
+    setView('list');
+  }, []);
+  useEffect(() => {
+    if (view === 'list' && focusGearOnList.current) {
+      focusGearOnList.current = false;
+      settingsButtonRef.current?.focus();
+    }
+  }, [view]);
 
   const shown = useMemo(() => visibleAliases(aliases), [aliases]);
 
@@ -117,6 +130,7 @@ export function App({ initialView }: { initialView?: View } = {}) {
         onSync={syncFromFooter}
         onOpenSettings={() => setView('settings')}
         justSynced={justSynced}
+        settingsButtonRef={settingsButtonRef}
       />
     </div>
   );

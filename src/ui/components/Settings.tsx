@@ -19,11 +19,17 @@ const MIN_BLUR_SUBMIT_LENGTH = 16;
 export function Settings({ connection, now, onBack }: SettingsProps) {
   const status = settingsStatus(connection);
 
-  // Esc with no field focused goes back. The field handlers stop propagation for their own Esc.
+  // Entering Settings (gear, token-error link, not-set-up click or the first-run auto-open) puts focus on Back.
+  const backRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    backRef.current?.focus();
+  }, []);
+
+  // Esc goes back, also from inside a field. A field that uses Esc for itself (cancelling an edit,
+  // discarding a typed token) calls preventDefault and stopPropagation, so only a spare Esc arrives here.
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
-      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
       onBack();
     };
     document.addEventListener('keydown', onKeyDown);
@@ -33,7 +39,7 @@ export function Settings({ connection, now, onBack }: SettingsProps) {
   return (
     <div className="settings">
       <header className="settings__header">
-        <button type="button" className="settings__icon-button" aria-label="Back to aliases" onClick={onBack}>
+        <button ref={backRef} type="button" className="settings__icon-button" aria-label="Back to aliases" onClick={onBack}>
           <ArrowLeftIcon />
         </button>
         <h1 className="settings__title">Settings</h1>
@@ -120,6 +126,9 @@ function TokenRow({ connection }: { connection: ConnectionState }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const fieldRef = useRef<HTMLDivElement>(null);
   const focusWhenOpen = useRef(false);
+  const clearRef = useRef<HTMLButtonElement>(null);
+  // Set when this page sent a token in this popup session; cleared once the check resolves.
+  const submittedHere = useRef(false);
 
   const checking = connection.status === 'checking';
   const typing = draft !== '' || focused;
@@ -140,11 +149,23 @@ function TokenRow({ connection }: { connection: ConnectionState }) {
     if (checking) setFocused(false);
   }, [checking]);
 
+  // The check that follows a submit removes the focused input (it is disabled, then replaced by dots),
+  // so put focus where the user continues: the field again if the token was rejected, otherwise the
+  // Clear token button. Runs only on a connection change, so the submit's own re-render is ignored,
+  // and only for a submit made on this page, so a background change never moves focus.
+  useEffect(() => {
+    if (!submittedHere.current || connection.status === 'checking') return;
+    submittedHere.current = false;
+    if (tokenFieldOpen(connection)) inputRef.current?.focus();
+    else clearRef.current?.focus();
+  }, [connection]);
+
   // The draft is cleared in the same handler that sends the token, so the popup keeps no copy.
   const submit = useCallback(
     (value: string) => {
       const token = value.trim();
       if (token === '') return;
+      submittedHere.current = true;
       updateDraft('');
       setRevealed(false);
       setFocused(false);
@@ -163,7 +184,8 @@ function TokenRow({ connection }: { connection: ConnectionState }) {
     if (event.key === 'Enter') {
       event.preventDefault();
       submit(draftRef.current);
-    } else if (event.key === 'Escape') {
+    } else if (event.key === 'Escape' && draftRef.current !== '') {
+      // Esc discards a typed token. With nothing typed it bubbles up and leaves Settings.
       event.preventDefault();
       event.stopPropagation();
       updateDraft('');
@@ -192,6 +214,7 @@ function TokenRow({ connection }: { connection: ConnectionState }) {
               {SAVED_TOKEN_DOTS}
             </span>
             <button
+              ref={clearRef}
               type="button"
               className="settings__icon-button settings__icon-button--small"
               aria-label="Clear token"
