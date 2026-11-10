@@ -26,6 +26,11 @@
   --on-accent: #ffffff;
   --on-accent-muted: rgb(255 255 255 / 0.82); /* §12.2: raised from 70% */
 
+  /* Interactive tints */
+  --hover-surface: #f1f3f6;
+  --chip-tint: rgb(20 23 28 / 0.06);
+  --chip-tint-hover: rgb(20 23 28 / 0.11);
+
   /* Success */
   --success-switch: #2f8f5b;
   --success-text: #146c43;
@@ -56,6 +61,7 @@
   --text-button: 12.5px;
   --text-address: 12.5px;
   --text-body: 13px;
+  --text-tile-small: 10px;
 
   /* Shape */
   --radius-row: 10px;
@@ -79,6 +85,9 @@
   --footer-height: 36px;
   --menu-item-height: 30px;
   --quiet-height: 24px;
+  --section-height: 28px;
+  --sort-chip-height: 20px;
+  --sort-chip-padding: 6px;
   --quiet-padding: 8px;
   --settings-header-height: 44px;
   --settings-label-width: 92px;
