@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Spike: favicon under activeTab",
+  "version": "0.0.1",
+  "permissions": ["activeTab", "scripting"],
+  "action": { "default_title": "favicon spike" },
+  "background": { "scripts": ["bg.js"] },
+  "browser_specific_settings": {
+    "gecko": { "id": "favicon-spike@example.org", "strict_min_version": "140.0", "data_collection_permissions": { "required": ["none"] } }
+  }
+}
