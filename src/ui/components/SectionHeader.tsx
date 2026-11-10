@@ -81,7 +81,6 @@ function SortChipButton({ text, tooltip, onOpen, buttonRef }: SortChipProps) {
       type="button"
       className="section-header__chip"
       title={tooltip}
-      aria-label={tooltip}
       onClick={onOpen}
     >
       <span className="section-header__chip-pill">

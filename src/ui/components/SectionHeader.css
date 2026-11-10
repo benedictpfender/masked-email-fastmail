@@ -16,7 +16,10 @@
   color: var(--ink);
 }
 
-/* The whole row is the toggle; the sort chip sits above it. */
+/*
+ * The whole row is the toggle; the sort chip sits above it. Relies on .section-header
+ * being the nearest positioned ancestor, so the h2 around the button must stay unpositioned.
+ */
 .section-header__toggle {
   position: absolute;
   inset: 0;
