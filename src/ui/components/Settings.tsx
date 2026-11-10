@@ -108,6 +108,13 @@ function TokenRow({ connection }: { connection: ConnectionState }) {
   const { commands } = usePlatform();
   const status = settingsStatus(connection);
   const [draft, setDraft] = useState('');
+  // Synchronous mirror of `draft`. submit() clears it before blur() fires onBlur with a stale closure,
+  // so every path reads the ref and a token can only be sent once.
+  const draftRef = useRef('');
+  const updateDraft = useCallback((value: string) => {
+    draftRef.current = value;
+    setDraft(value);
+  }, []);
   const [revealed, setRevealed] = useState(false);
   const [focused, setFocused] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -138,13 +145,13 @@ function TokenRow({ connection }: { connection: ConnectionState }) {
     (value: string) => {
       const token = value.trim();
       if (token === '') return;
-      setDraft('');
+      updateDraft('');
       setRevealed(false);
       setFocused(false);
       inputRef.current?.blur();
       void commands.saveToken(token);
     },
-    [commands],
+    [commands, updateDraft],
   );
 
   const onPaste = (event: ClipboardEvent<HTMLInputElement>) => {
@@ -155,11 +162,11 @@ function TokenRow({ connection }: { connection: ConnectionState }) {
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter') {
       event.preventDefault();
-      submit(draft);
+      submit(draftRef.current);
     } else if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
-      setDraft('');
+      updateDraft('');
     }
   };
 
@@ -167,7 +174,7 @@ function TokenRow({ connection }: { connection: ConnectionState }) {
     // Moving to the show/hide or clear buttons inside the field is not leaving the field.
     if (event.relatedTarget instanceof Node && fieldRef.current?.contains(event.relatedTarget)) return;
     setFocused(false);
-    if (draft.trim().length >= MIN_BLUR_SUBMIT_LENGTH) submit(draft);
+    if (draftRef.current.trim().length >= MIN_BLUR_SUBMIT_LENGTH) submit(draftRef.current);
   };
 
   // Keep focus in the field when a control inside it is pressed, so the blur rule does not fire early.
@@ -210,7 +217,7 @@ function TokenRow({ connection }: { connection: ConnectionState }) {
               placeholder={tokenProblem ? 'Paste a new token' : 'Paste API token'}
               disabled={checking}
               value={draft}
-              onChange={(event) => setDraft(event.target.value)}
+              onChange={(event) => updateDraft(event.target.value)}
               onPaste={onPaste}
               onKeyDown={onKeyDown}
               onFocus={() => setFocused(true)}
@@ -225,7 +232,7 @@ function TokenRow({ connection }: { connection: ConnectionState }) {
                   title="Clear typed token"
                   onMouseDown={keepFocus}
                   onClick={() => {
-                    setDraft('');
+                    updateDraft('');
                     inputRef.current?.focus();
                   }}
                 >
