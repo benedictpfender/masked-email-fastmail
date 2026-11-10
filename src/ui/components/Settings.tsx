@@ -9,7 +9,7 @@ import './Settings.css';
 interface SettingsProps {
   connection: ConnectionState;
   now: number;
-  onBack(): void;
+  onBack: () => void;
 }
 
 const SAVED_TOKEN_DOTS = '•'.repeat(12);
@@ -63,9 +63,7 @@ export function Settings({ connection, now, onBack }: SettingsProps) {
             <div className="settings__value">
               <span className={`settings__status settings__status--${status.tone}`}>
                 <span className="settings__dot" aria-hidden="true" />
-                <span role="status" title={status.tooltip ?? undefined}>
-                  {status.label}
-                </span>
+                <output title={status.tooltip ?? undefined}>{status.label}</output>
               </span>
               {status.canRetry ? <RetryButton /> : null}
             </div>
@@ -109,6 +107,11 @@ function RetryButton() {
   );
 }
 
+/** Keeps focus in the token field when a control inside it is pressed, so leaving it does not submit early. */
+function keepFocus(event: MouseEvent): void {
+  event.preventDefault();
+}
+
 /**
  * Token row (owner decision O11). With nothing submitted, the field is open: pasting or typing fills it
  * and shows the token as dots. Enter, or leaving the field, accepts and sends it. From then on the row
@@ -132,9 +135,9 @@ function TokenRow({ connection }: { connection: ConnectionState }) {
   const showDots = !open || pending;
   const rejected = connection.status === 'invalid-token' || connection.status === 'no-permission';
 
-  useEffect(() => {
-    if (!open) setPending(false);
-  }, [open]);
+  // Once the background records the check (the field is no longer open), the stored status drives
+  // the dots; drop the local flag during render rather than in an effect.
+  if (pending && !open) setPending(false);
 
   // After a submit focus moves to Clear token; after a clear, into the field that replaces the dots.
   useEffect(() => {
@@ -183,8 +186,6 @@ function TokenRow({ connection }: { connection: ConnectionState }) {
     submit();
   };
 
-  // Keep focus in the field when a control inside it is pressed, so leaving it does not submit early.
-  const keepFocus = (event: MouseEvent) => event.preventDefault();
 
   const dotsLabel = rejected ? 'Token rejected' : connection.status === 'checking' || pending ? 'Token being checked' : 'Token saved';
 
@@ -269,7 +270,9 @@ function DomainRow() {
 
   // Focus and select everything once, when the field appears.
   useEffect(() => {
-    if (editing) inputRef.current?.select();
+    if (!editing) return;
+    inputRef.current?.focus();
+    inputRef.current?.select();
   }, [editing]);
 
   useEffect(() => {
@@ -319,7 +322,6 @@ function DomainRow() {
             ref={inputRef}
             className="settings__input settings__input--domain mono"
             type="text"
-            autoFocus
             autoComplete="off"
             autoCapitalize="off"
             spellCheck={false}

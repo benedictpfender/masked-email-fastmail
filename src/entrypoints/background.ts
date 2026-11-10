@@ -39,6 +39,8 @@ export default defineBackground({
       }
     };
 
+    // Returning a promise from onMessage is the WebExtension way to reply asynchronously.
+    // oxlint-disable-next-line typescript/no-misused-promises
     browser.runtime.onMessage.addListener((message: unknown) => {
       if (!isConnectionMessage(message)) return undefined;
       return ready.then(() => dispatch(message)).then(() => undefined, () => undefined);

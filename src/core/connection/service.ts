@@ -15,6 +15,15 @@ export interface ConnectionService {
 
 const UNREACHABLE = 'Couldn’t reach Fastmail';
 
+/** Runs `body`, returning `fallback` instead of throwing: service methods never throw. */
+async function guarded<T>(fallback: T, body: () => Promise<T>): Promise<T> {
+  try {
+    return await body();
+  } catch {
+    return fallback;
+  }
+}
+
 /**
  * Owns the token check, the sync and the stored connection state.
  * No method throws: every failure is recorded in `connection`. Error details come from
@@ -196,14 +205,6 @@ export function createConnectionService(deps: {
   }
 
   /** Runs a method body so that nothing escapes; a store failure leaves the state as it was. */
-  async function guarded<T>(fallback: T, body: () => Promise<T>): Promise<T> {
-    try {
-      return await body();
-    } catch {
-      return fallback;
-    }
-  }
-
   return {
     startup: () => guarded({ needsSync: false }, startup),
     saveToken: (token) => guarded(undefined, () => saveToken(token)),

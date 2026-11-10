@@ -28,13 +28,19 @@ export interface JmapClient {
   getMaskedEmails(session: JmapSession, token: string): Promise<MaskedEmail[]>;
 }
 
-const STATES: readonly string[] = ['pending', 'enabled', 'disabled', 'deleted'] satisfies MaskedEmailState[];
-const NO_PERMISSION_METHOD_ERRORS: readonly string[] = [
+// Record keyed by the union, so adding a state to MaskedEmailState fails typecheck until it is listed here.
+const STATE_KEYS: Record<MaskedEmailState, true> = { pending: true, enabled: true, disabled: true, deleted: true };
+const STATES: ReadonlySet<string> = new Set(Object.keys(STATE_KEYS));
+
+function isMaskedEmailState(value: unknown): value is MaskedEmailState {
+  return typeof value === 'string' && STATES.has(value);
+}
+const NO_PERMISSION_METHOD_ERRORS: ReadonlySet<string> = new Set([
   'forbidden',
   'accountNotFound',
   'accountNotSupportedByMethod',
   'unknownMethod',
-];
+]);
 
 /** True only for an https URL on api.fastmail.com or one of its subdomains. */
 export function isFastmailApiHost(url: string): boolean {
@@ -64,11 +70,11 @@ function normaliseMaskedEmail(raw: unknown): MaskedEmail | null {
   if (!isRecord(raw)) return null;
   const { id, email, state } = raw;
   if (typeof id !== 'string' || typeof email !== 'string') return null;
-  if (typeof state !== 'string' || !STATES.includes(state)) return null;
+  if (!isMaskedEmailState(state)) return null;
   return {
     id,
     email,
-    state: state as MaskedEmailState,
+    state,
     forDomain: str(raw.forDomain, ''),
     description: str(raw.description, ''),
     lastMessageAt: str(raw.lastMessageAt, null),
@@ -144,7 +150,7 @@ export function createJmapClient(deps: { fetch: FetchLike; timeoutMs?: number })
       if (name === 'error') {
         const type = isRecord(args) ? args.type : undefined;
         throw new JmapError(
-          typeof type === 'string' && NO_PERMISSION_METHOD_ERRORS.includes(type) ? 'no-permission' : 'bad-response',
+          typeof type === 'string' && NO_PERMISSION_METHOD_ERRORS.has(type) ? 'no-permission' : 'bad-response',
         );
       }
       if (name === 'MaskedEmail/get' && isRecord(args) && Array.isArray(args.list)) {

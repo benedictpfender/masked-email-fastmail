@@ -45,13 +45,12 @@ function sessionBody(overrides: Record<string, unknown> = {}): Record<string, un
 const session: JmapSession = { apiUrl: API_URL, accountId: 'u123', username: 'me@example.com' };
 
 async function rejection(promise: Promise<unknown>): Promise<JmapError> {
-  try {
-    await promise;
-  } catch (err) {
-    expect(err).toBeInstanceOf(JmapError);
-    return err as JmapError;
-  }
-  throw new Error('expected promise to reject');
+  const err: unknown = await promise.then(
+    () => undefined,
+    (reason: unknown) => reason,
+  );
+  if (!(err instanceof JmapError)) throw new Error(`expected a JmapError rejection, got ${String(err)}`);
+  return err;
 }
 
 afterEach(() => {

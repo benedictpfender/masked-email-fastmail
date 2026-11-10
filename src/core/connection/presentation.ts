@@ -125,5 +125,5 @@ export function normaliseAddressDomain(input: string): string | null {
 export function visibleAliases(aliases: readonly MaskedEmail[]): MaskedEmail[] {
   return aliases
     .filter((a) => a.state !== 'pending')
-    .sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0));
+    .toSorted((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0));
 }
