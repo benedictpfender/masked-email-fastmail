@@ -6,7 +6,7 @@ Design canvas: https://claude.ai/code/artifact/e153ee48-fef6-4411-85c7-1d0511087
 
 ## 1. How to use this document
 
-The canvas holds working prototypes written in the design tool's own component format (`*.dc.html`). They are a visual and behavioural reference, not production code: do not copy their markup or script into the extension. Rebuild the UI in the stack you choose, matching the layout, tokens, copy and behaviour below. Where this document and a prototype disagree, the prototype's behaviour wins, then ask.
+The canvas holds working prototypes written in the design tool's own component format (`*.dc.html`). They are a visual and behavioural reference, not production code: do not copy their markup or script into the extension. Rebuild the UI in the stack you choose, matching the layout, tokens, copy and behaviour below. Where this document and a prototype disagree, this document wins; flag the conflict so the prototype can be updated.
 
 The canvas has five boards and five shared components:
 

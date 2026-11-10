@@ -65,13 +65,15 @@ Sources: https://www.fastmail.com/dev/ (the Masked Email spec is on this page; `
 | `forDomain` normalisation     | **None.** A bare `spike-bare.example` is stored exactly as sent. Readers must accept both bare hosts and origins (`siteHost` already does); writers send an origin.                                                                                                                       |
 | Create response               | Returns `id`, `email`, `createdAt`, `createdBy`, `lastMessageAt`, `url`, and `state` only when it was not sent. `forDomain` and `description` are not echoed back (standard JMAP), so the client must merge its own create arguments into the cached row.                                 |
 | `createdBy`                   | `"API Token: <token name>"`, so it depends on what the user names the token.                                                                                                                                                                                                                |
-| How Fastmail's own tools store `forDomain` | **Still unknown.** The account's only existing alias was created by an API token. Needs one alias made in Fastmail's web app (and, if available, one from 1Password), then a read-only re-run.                                                                                |
+| How Fastmail's own tools store `forDomain` | **Fastmail's interface cannot set it** (confirmed by the owner). Aliases made in the web app have no site and always group under "Other aliases" with the "@" tile. Only API clients set it, in either format.                                                                                       |
 
-## 4. Proposed spec changes (for review, not yet applied)
+## 4. Decisions (owner, 2026-11-10)
 
-1. **Drop the "Address domain" setting** (§9 row 4, §3 item 3). Derive the label's domain from the newest existing alias's address, falling back to `fastmail.com`. Keep Settings step 4 (choose a custom domain in Fastmail).
-2. **Create with `state: "enabled"`** and `forDomain: "https://<host>"` (origin, no path). Show `pending` aliases created elsewhere as enabled, since mail converts them, or exclude them. This needs a design decision.
-3. **Prefix validation is lower case only.** Lower-case the input as the user types instead of rejecting "GitHub", and change the message to "Lowercase letters, numbers and _ only (max 64)".
-4. **Undo should restore the previous state, not always `enabled`** (§16 says "back to enabled"). Undoing the delete of a disabled alias must not silently start delivering its mail. Restore from the Deleted filter can stay "enabled".
-5. **Request timeout of about 15 s and reconcile-on-wake** become explicit rules (section 1).
-6. **Data collection**: the manifest currently declares `required: ["authenticationInfo", "personallyIdentifyingInfo"]`. The token is authentication info, and the alias list is email addresses linked to the sites you use. Declaring `"none"` would be arguable but contradicts Mozilla's stated definition. Confirm with AMO review, or ask on Mozilla's add-ons Discourse, before submitting.
+1. **Precedence**: the handoff wins over the prototypes; conflicts get flagged. (§1 of the handoff is updated.)
+2. **"Address domain" setting stays** (§9 row 4), as a display-only value for the Create button preview. It has no API effect, and the setup steps explain that the real domain is chosen in Fastmail.
+3. **Create with `state: "enabled"`** and `forDomain: "https://<host>"` (origin, no path). The live run made this a fact, not a choice. Still open: how to show `pending` aliases created by other clients.
+4. **Prefix validation is lower case only** (live run: upper case is rejected). Lower-case the input as the user types, and change the message to "Lowercase letters, numbers and _ only (max 64)".
+5. **Undo restores the previous state** (enabled or disabled), replacing "back to enabled" in §16. Restore from the Deleted filter sets `enabled`.
+6. **Every request times out after about 15 s, and pending records are reconciled on every wake** (section 1). No heartbeat.
+7. **Data-collection declaration: deferred.** The manifest keeps the provisional `required: ["authenticationInfo", "personallyIdentifyingInfo"]` until this is followed up. It must be settled before the first AMO submission.
+8. **Extension ID: deferred.** The placeholder `masked-email@placeholder.invalid` must be replaced before the first AMO submission.
