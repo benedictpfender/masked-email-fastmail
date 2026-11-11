@@ -15,7 +15,8 @@ interface AliasRowProps {
   expanded: boolean;
   /** Stable handlers that take the row's own id or alias, so memo can skip unchanged rows. */
   onToggleExpand: (id: string) => void;
-  onCopy: (alias: MaskedEmail) => void;
+  /** The result is ignored; the handler may be async. */
+  onCopy: (alias: MaskedEmail) => unknown;
   feedback: 'copied' | 'copy-failed' | null;
   justCreated: boolean;
 }

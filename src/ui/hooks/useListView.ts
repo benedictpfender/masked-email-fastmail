@@ -25,6 +25,8 @@ export type MenuOpener = 'funnel' | 'chip';
 export interface ListViewModel {
   /** False until the sort preference and the current site have been read. */
   ready: boolean;
+  /** The current tab's origin, read once; null when there is no site. */
+  origin: string | null;
   view: ListView;
   filter: Filter;
   query: string;
@@ -34,6 +36,8 @@ export interface ListViewModel {
   expandedId: string | null;
   collapsed: { site: boolean; other: boolean };
   justCreatedId: string | null;
+  /** Bumped by showCreated; the list scrolls to the top when it changes (R88). */
+  scrollTopSeq: number;
   menuOpen: boolean;
   menuOpener: MenuOpener;
   chipRef: RefObject<HTMLButtonElement | null>;
@@ -48,7 +52,10 @@ export interface ListViewModel {
   setMenuOpen: (open: boolean) => void;
   /** Opens the menu from the sort chip, or closes it when it is already open. */
   toggleMenuFromChip: () => void;
-  copy: (alias: MaskedEmail) => void;
+  /** Resolves true when the clipboard write succeeded; false for a failure or a superseded copy. */
+  copy: (alias: MaskedEmail) => Promise<boolean>;
+  /** Pins a just-created alias under Just created (O25, R88): clears the search, keeps the filter. */
+  showCreated: (alias: MaskedEmail) => void;
 }
 
 /**
@@ -68,6 +75,7 @@ export function useListView(
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState({ site: false, other: false });
   const [justCreatedId, setJustCreatedId] = useState<string | null>(initialJustCreatedId);
+  const [scrollTopSeq, setScrollTopSeq] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuOpener, setMenuOpener] = useState<MenuOpener>('funnel');
   const [copyFeedback, setCopyFeedback] = useState<CopyFeedback | null>(null);
@@ -115,14 +123,14 @@ export function useListView(
       feedbackTimer.current = null;
       copyToken.current += 1;
       const token = copyToken.current;
-      void (async () => {
+      return (async () => {
         let kind: CopyFeedback['kind'] = 'copied';
         try {
           await clipboard.writeText(alias.email);
         } catch {
           kind = 'copy-failed';
         }
-        if (token !== copyToken.current) return;
+        if (token !== copyToken.current) return kind === 'copied';
         setCopyFeedback({ seq: token, id: alias.id, address: alias.email, kind });
         feedbackTimer.current = setTimeout(
           () => {
@@ -131,13 +139,23 @@ export function useListView(
           },
           kind === 'copied' ? COPIED_MS : COPY_FAILED_MS,
         );
+        return kind === 'copied';
       })();
     },
     [clipboard],
   );
 
+  const showCreated = useCallback((alias: MaskedEmail) => {
+    // Clear the query first and without release(): the alias is pinned right after, and a query
+    // would hide Just created (R25). The filter stays (O25).
+    setQueryState('');
+    setJustCreatedId(alias.id);
+    setScrollTopSeq((seq) => seq + 1);
+  }, []);
+
   return {
     ready: siteLoaded && sortLoaded,
+    origin,
     view,
     filter,
     query,
@@ -146,6 +164,7 @@ export function useListView(
     expandedId,
     collapsed,
     justCreatedId,
+    scrollTopSeq,
     menuOpen,
     menuOpener,
     chipRef,
@@ -188,5 +207,6 @@ export function useListView(
       setMenuOpen(!menuOpen);
     },
     copy,
+    showCreated,
   };
 }
