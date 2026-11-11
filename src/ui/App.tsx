@@ -174,16 +174,21 @@ export function App({ initialView, initialJustCreatedId }: AppProps = {}) {
           justCreatedId={list.justCreatedId}
           copyFeedback={copyFeedback}
           onCopy={list.copy}
-          onOpenSortMenu={list.openMenuFromChip}
+          onToggleSortMenu={list.toggleMenuFromChip}
           sortChipRef={list.chipRef}
         />
       </main>
       {/* Copy announcements live here, not in the rows: two persistent regions, like the footer's. */}
       <output className="visually-hidden">
-        {copyFeedback?.kind === 'copied' ? `Copied ${copyFeedback.address}` : ''}
+        {copyFeedback?.kind === 'copied' ? (
+          // Keyed by copy, so a repeat is a new node and is announced again.
+          <span key={copyFeedback.seq}>{`Copied ${copyFeedback.address}`}</span>
+        ) : null}
       </output>
       <span className="visually-hidden" role="alert">
-        {copyFeedback?.kind === 'copy-failed' ? 'Couldn’t copy' : ''}
+        {copyFeedback?.kind === 'copy-failed' ? (
+          <span key={copyFeedback.seq}>Couldn’t copy</span>
+        ) : null}
       </span>
       <Footer
         status={footerStatus(connection, now)}

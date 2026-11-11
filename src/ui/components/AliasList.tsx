@@ -21,7 +21,7 @@ interface AliasListProps {
   justCreatedId: string | null;
   copyFeedback: CopyFeedback | null;
   onCopy: (alias: MaskedEmail) => void;
-  onOpenSortMenu: () => void;
+  onToggleSortMenu: () => void;
   sortChipRef: RefObject<HTMLButtonElement | null>;
 }
 
@@ -38,7 +38,7 @@ export function AliasList({
   justCreatedId,
   copyFeedback,
   onCopy,
-  onOpenSortMenu,
+  onToggleSortMenu,
   sortChipRef,
 }: AliasListProps) {
   const baseId = useId();
@@ -73,7 +73,7 @@ export function AliasList({
                   ? {
                       text: sortChipText(sort),
                       tooltip: sortChipTooltip(sort),
-                      onOpen: onOpenSortMenu,
+                      onOpen: onToggleSortMenu,
                       buttonRef: sortChipRef,
                     }
                   : null
@@ -92,12 +92,8 @@ export function AliasList({
                       now={now}
                       query={query}
                       expanded={expandedId === alias.id}
-                      onToggleExpand={() => {
-                        onToggleExpand(alias.id);
-                      }}
-                      onCopy={() => {
-                        onCopy(alias);
-                      }}
+                      onToggleExpand={onToggleExpand}
+                      onCopy={onCopy}
                       feedback={copyFeedback?.id === alias.id ? copyFeedback.kind : null}
                       justCreated={group.id === 'just-created' && alias.id === justCreatedId}
                     />

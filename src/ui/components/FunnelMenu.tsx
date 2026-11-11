@@ -1,5 +1,5 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
-import { useRef, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { FILTERS, type Filter, type FilterCounts } from '../../core/list/filter';
 import { DEFAULT_SORT, type SortKey, type SortPrefs } from '../../core/list/sort';
 import { directionLabel, FILTER_LABEL, SORT_LABEL } from '../../core/list/wording';
@@ -86,6 +86,10 @@ export function FunnelMenu({
   const triggerRef = useRef<HTMLButtonElement>(null);
   // A click or focus move outside the menu closes it; focus must then stay where the user put it.
   const interactedOutside = useRef(false);
+  // A fresh open starts clean, so a stale flag cannot skip the next focus return.
+  useEffect(() => {
+    if (open) interactedOutside.current = false;
+  }, [open]);
   const changed = filter !== 'all' || sort.key !== DEFAULT_SORT.key || sort.reversed;
 
   return (
@@ -110,7 +114,12 @@ export function FunnelMenu({
           sideOffset={MENU_SIDE_OFFSET}
           alignOffset={MENU_ALIGN_OFFSET}
           collisionPadding={8}
-          onInteractOutside={() => {
+          onInteractOutside={(event) => {
+            // The sort chip toggles the menu itself: a pointerdown here must not close it first.
+            if (event.target instanceof Element && event.target.closest('[data-sort-chip]')) {
+              event.preventDefault();
+              return;
+            }
             interactedOutside.current = true;
           }}
           onCloseAutoFocus={(event) => {

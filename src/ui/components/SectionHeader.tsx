@@ -80,6 +80,8 @@ function SortChipButton({ text, tooltip, onOpen, buttonRef }: SortChipProps) {
       ref={buttonRef}
       type="button"
       className="section-header__chip"
+      // Marks the chip for the funnel menu, which must not treat a click here as an outside dismissal.
+      data-sort-chip
       title={tooltip}
       onClick={onOpen}
     >

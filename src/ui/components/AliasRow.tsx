@@ -1,4 +1,4 @@
-import { useId, type CSSProperties, type ReactNode } from 'react';
+import { memo, useId, type CSSProperties, type ReactNode } from 'react';
 import type { MaskedEmail } from '../../core/types';
 import { highlight } from '../../core/list/search';
 import { formatDateTime, relativeLong, relativeShort } from '../../core/relativeTime';
@@ -13,8 +13,9 @@ interface AliasRowProps {
   /** Normalised search query; highlights matches in the note (R25). */
   query: string;
   expanded: boolean;
-  onToggleExpand: () => void;
-  onCopy: () => void;
+  /** Stable handlers that take the row's own id or alias, so memo can skip unchanged rows. */
+  onToggleExpand: (id: string) => void;
+  onCopy: (alias: MaskedEmail) => void;
   feedback: 'copied' | 'copy-failed' | null;
   justCreated: boolean;
 }
@@ -45,7 +46,7 @@ function DetailLine({ icon, children }: { icon: ReactNode; children: ReactNode }
 }
 
 /** Alias row, handoff §5.1: collapsed card plus read-only details (step 5 adds editing and delete). */
-export function AliasRow({
+export const AliasRow = memo(function AliasRow({
   alias,
   now,
   query,
@@ -56,6 +57,12 @@ export function AliasRow({
   justCreated,
 }: AliasRowProps) {
   const detailsId = useId();
+  const copy = () => {
+    onCopy(alias);
+  };
+  const toggleExpand = () => {
+    onToggleExpand(alias.id);
+  };
   const enabled = alias.state === 'enabled';
   const deleted = alias.state === 'deleted';
   const muted = alias.state === 'disabled' || deleted;
@@ -87,7 +94,7 @@ export function AliasRow({
           className="alias-row__copy"
           aria-label={`Copy ${alias.email}`}
           title={copyTitle}
-          onClick={onCopy}
+          onClick={copy}
         />
         <span
           className="alias-row__tile"
@@ -111,7 +118,7 @@ export function AliasRow({
             )}
             {/* The copy button above is the keyboard path; this click only widens the pointer target. */}
             {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- the span only forwards pointer clicks; keyboard users use the copy button */}
-            <span className="alias-row__age" title={mailTitle} onClick={onCopy}>
+            <span className="alias-row__age" title={mailTitle} onClick={copy}>
               <MailIcon size={12} />
               {relativeShort(lastMail, now)}
             </span>
@@ -139,7 +146,7 @@ export function AliasRow({
           aria-expanded={expanded}
           aria-controls={detailsId}
           aria-label={expanded ? 'Hide details' : 'Show details'}
-          onClick={onToggleExpand}
+          onClick={toggleExpand}
         >
           <ChevronDownIcon />
         </button>
@@ -188,4 +195,4 @@ export function AliasRow({
       </div>
     </li>
   );
-}
+});

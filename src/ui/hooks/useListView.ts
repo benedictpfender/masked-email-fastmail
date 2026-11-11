@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { Filter } from '../../core/list/filter';
 import { normaliseQuery } from '../../core/list/search';
 import { chooseSort, reverseSort, type SortKey, type SortPrefs } from '../../core/list/sort';
@@ -12,6 +12,8 @@ const COPIED_MS = 1_500;
 const COPY_FAILED_MS = 3_000;
 
 export interface CopyFeedback {
+  /** Counts copies, so a repeated result is a new value and its live region announces it again. */
+  seq: number;
   id: string;
   address: string;
   kind: 'copied' | 'copy-failed';
@@ -40,10 +42,12 @@ export interface ListViewModel {
   setQuery: (query: string) => void;
   chooseSortKey: (key: SortKey) => void;
   reverse: () => void;
+  // The row and group handlers are stable, so memoised rows do not rerender on unrelated changes.
   toggleExpand: (id: string) => void;
   toggleCollapse: (group: 'site' | 'other') => void;
   setMenuOpen: (open: boolean) => void;
-  openMenuFromChip: () => void;
+  /** Opens the menu from the sort chip, or closes it when it is already open. */
+  toggleMenuFromChip: () => void;
   copy: (alias: MaskedEmail) => void;
 }
 
@@ -74,6 +78,13 @@ export function useListView(
     [aliases, origin, filter, sort, query, justCreatedId],
   );
 
+  // The latest sort, including a choice whose storage write has not come back yet, so two quick
+  // reverses compose instead of both starting from the same stored value.
+  const latestSort = useRef(sort);
+  useEffect(() => {
+    latestSort.current = sort;
+  }, [sort]);
+
   // Copy feedback timer and the latest-copy token. A late clipboard result from an older copy,
   // or from after unmount, must not show.
   const feedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -86,17 +97,44 @@ export function useListView(
     [],
   );
 
-  function release() {
+  const release = useCallback(() => {
     setJustCreatedId(null);
-  }
+  }, []);
 
-  function showFeedback(next: CopyFeedback, ms: number) {
-    setCopyFeedback(next);
-    feedbackTimer.current = setTimeout(() => {
+  const toggleExpand = useCallback((id: string) => {
+    setExpandedId((current) => (current === id ? null : id));
+  }, []);
+
+  const toggleCollapse = useCallback((group: 'site' | 'other') => {
+    setCollapsed((current) => ({ ...current, [group]: !current[group] }));
+  }, []);
+
+  const copy = useCallback(
+    (alias: MaskedEmail) => {
+      if (feedbackTimer.current !== null) clearTimeout(feedbackTimer.current);
       feedbackTimer.current = null;
-      setCopyFeedback(null);
-    }, ms);
-  }
+      copyToken.current += 1;
+      const token = copyToken.current;
+      void (async () => {
+        let kind: CopyFeedback['kind'] = 'copied';
+        try {
+          await clipboard.writeText(alias.email);
+        } catch {
+          kind = 'copy-failed';
+        }
+        if (token !== copyToken.current) return;
+        setCopyFeedback({ seq: token, id: alias.id, address: alias.email, kind });
+        feedbackTimer.current = setTimeout(
+          () => {
+            feedbackTimer.current = null;
+            setCopyFeedback(null);
+          },
+          kind === 'copied' ? COPIED_MS : COPY_FAILED_MS,
+        );
+      })();
+    },
+    [clipboard],
+  );
 
   return {
     ready: siteLoaded && sortLoaded,
@@ -124,45 +162,29 @@ export function useListView(
       release();
     },
     chooseSortKey(key) {
-      setPrefs(chooseSort(key));
+      const next = chooseSort(key);
+      latestSort.current = next;
+      setPrefs(next);
       release();
     },
     reverse() {
-      setPrefs(reverseSort(sort));
+      const next = reverseSort(latestSort.current);
+      latestSort.current = next;
+      setPrefs(next);
       release();
     },
-    toggleExpand(id) {
-      setExpandedId((current) => (current === id ? null : id));
-    },
-    toggleCollapse(group) {
-      setCollapsed((current) => ({ ...current, [group]: !current[group] }));
-    },
+    toggleExpand,
+    toggleCollapse,
     setMenuOpen(open) {
-      // Radix reports opens from the funnel trigger only; the chip goes through openMenuFromChip.
+      // Radix reports opens from the funnel trigger only; the chip goes through toggleMenuFromChip.
       if (open) setMenuOpener('funnel');
       setMenuOpen(open);
     },
-    openMenuFromChip() {
+    toggleMenuFromChip() {
+      // Either way focus ends on the chip: the menu returns it there on close.
       setMenuOpener('chip');
-      setMenuOpen(true);
+      setMenuOpen(!menuOpen);
     },
-    copy(alias) {
-      if (feedbackTimer.current !== null) clearTimeout(feedbackTimer.current);
-      feedbackTimer.current = null;
-      copyToken.current += 1;
-      const token = copyToken.current;
-      const base = { id: alias.id, address: alias.email };
-      void (async () => {
-        let kind: CopyFeedback['kind'] = 'copied';
-        try {
-          await clipboard.writeText(alias.email);
-        } catch {
-          kind = 'copy-failed';
-        }
-        if (token === copyToken.current) {
-          showFeedback({ ...base, kind }, kind === 'copied' ? COPIED_MS : COPY_FAILED_MS);
-        }
-      })();
-    },
+    copy,
   };
 }
