@@ -1,7 +1,7 @@
 """Real-extension check of the alias list (headless Firefox over Marionette). Installs the built
 extension, seeds storage.local from the extension page (no token, so nothing reaches Fastmail),
 and drives the list UI: grouping, sorting, the funnel menu, search, the ':' commands, copy, expand
-and the open-to-paint time. The current-site group is checked in the real browser-action popup on
+and the open-to-paint time (measured in the real popup, and for comparison on the extension page as a tab). The current-site group is checked in the real browser-action popup on
 a tab whose host is github.com (served locally through network.dns.localDomains).
 
 It prints one PASS / FAIL / SKIP line per check and exits non-zero if anything failed. Screenshots
@@ -229,6 +229,7 @@ def reopen():
 
 # ---------- chrome-context helpers (the real action popup) ----------
 FRAME_SCRIPT = r"""
+if (!this.__e2eLoaded) { this.__e2eLoaded = true;
 addMessageListener('e2e:eval', async (msg) => {
   let value, error = null;
   try {
@@ -239,6 +240,7 @@ addMessageListener('e2e:eval', async (msg) => {
   } catch (e) { error = String(e); }
   sendAsyncMessage('e2e:result', {id: msg.data.id, value: value === undefined ? null : value, error});
 });
+}
 """
 FIND_POPUP = "const b = [...document.querySelectorAll('browser')].find(b => b.currentURI && b.currentURI.spec.endsWith('popup.html'));"
 def chrome(script, *args):
@@ -260,6 +262,22 @@ def popup_eval(code):
     if r["error"]: raise RuntimeError(r["error"])
     return r["value"]
 
+def open_popup():
+    """Triggers the browser action on the current tab. Returns the epoch ms just before the trigger, or None."""
+    t_epoch = chrome("""
+        const { ExtensionParent } = ChromeUtils.importESModule('resource://gre/modules/ExtensionParent.sys.mjs');
+        const ext = ExtensionParent.GlobalManager.getExtension(arguments[0]);
+        const t = Date.now();
+        ExtensionParent.apiManager.global.browserActionFor(ext).triggerAction(window);
+        return t;
+    """, addon)
+    if not wait_for(lambda: chrome(FIND_POPUP + "return !!b;"), 8): return None
+    chrome(FIND_POPUP + "b.messageManager.loadFrameScript('data:,' + encodeURIComponent(arguments[0]), false);", FRAME_SCRIPT)
+    return t_epoch
+def close_popup():
+    chrome(FIND_POPUP + "if (b) b.closest('panel').hidePopup();")
+    wait_for(lambda: not chrome(FIND_POPUP + "return !!b;"), 3)
+
 try:
     m = M(); m.cmd("WebDriver:NewSession", {"capabilities": {}})
     addon = m.cmd("Addon:Install", {"path": str(ext), "temporary": True})["value"]
@@ -277,15 +295,9 @@ try:
         m.cmd("WebDriver:Navigate", {"url": f"http://login.github.com:{server_port}/"}); time.sleep(0.5)
         url = m.cmd("WebDriver:GetCurrentURL")["value"]
         check("site tab: loaded a github.com page", url.startswith("http://login.github.com:"), url)
-        chrome("""
-            const { ExtensionParent } = ChromeUtils.importESModule('resource://gre/modules/ExtensionParent.sys.mjs');
-            const ext = ExtensionParent.GlobalManager.getExtension(arguments[0]);
-            ExtensionParent.apiManager.global.browserActionFor(ext).triggerAction(window);
-        """, addon)
-        ok = wait_for(lambda: chrome(FIND_POPUP + "return !!b;"), 8)
-        check("site popup: the real action popup opened on the tab", bool(ok))
+        ok = open_popup() is not None
+        check("site popup: the real action popup opened on the tab", ok)
         if not ok: return
-        chrome(FIND_POPUP + "b.messageManager.loadFrameScript('data:,' + encodeURIComponent(arguments[0]), false);", FRAME_SCRIPT)
         wait_for(lambda: popup_eval("return !!document.querySelector('.alias-row')"), 8)
         state = popup_eval(SNAPSHOT)
         g = state["groups"]
@@ -463,13 +475,14 @@ try:
     def copy():
         # The second row, scrolled to the top, so the screenshot shows the feedback.
         e = js("for (const el of document.querySelectorAll('.alias-list, .popup__main')) el.scrollTop = 0; return document.querySelectorAll('.alias-row')[1].querySelector('.alias-row__address').textContent;")
-        row = f"[aria-label='Copy {e}']"
-        before = js("const r = [...document.querySelectorAll('.alias-row')].find(r => r.querySelector('.alias-row__address').textContent === arguments[0]); return [r.querySelector('.alias-row__address').textContent, r.querySelector('.alias-row__note').textContent];", e)
-        click(row)
-        t0 = time.time()
-        read = ("const r = [...document.querySelectorAll('.alias-row')].find(r => r.querySelector('.alias-row__address').textContent === arguments[0]);"
+        # Both reads find the row by position, so the address comparison is not circular.
+        read = ("const r = document.querySelectorAll('.alias-row')[1];"
                 "return [r.querySelector('.alias-row__address').textContent, r.querySelector('.alias-row__note').textContent, r.querySelector('.alias-row__note').dataset.feedback || null];")
-        seen = wait_for(lambda: (lambda v: v if v[2] else None)(js(read, e)), 2.0, 0.02)
+        before = js(read)
+        check("copy: the second row's address is the one chosen", before[0] == e, (e, before[0]))
+        click(f"[aria-label='Copy {e}']")
+        t0 = time.time()
+        seen = wait_for(lambda: (lambda v: v if v[2] else None)(js(read)), 2.0, 0.02)
         shot("6-copied")
         if not seen:
             check("copy: the row shows feedback after a click", False, "no feedback within 2 s")
@@ -479,10 +492,10 @@ try:
             check("copy: the note is replaced by '✓ Copied'", seen[1] == "✓ Copied", seen[1])
         else:
             record("FAIL", "copy: the note is replaced by '✓ Copied'", f"clipboard write was refused; the row showed {seen[1]!r} instead")
-        check("copy: the address text is unchanged", seen[0] == before[0], (before[0], seen[0]))
-        gone = wait_for(lambda: js(read, e)[2] is None, 5.0, 0.02)
+        check("copy: the address text is unchanged", seen[0] == before[0] == e, (e, before[0], seen[0]))
+        gone = wait_for(lambda: js(read)[2] is None, 5.0, 0.02)
         elapsed = time.time() - t0
-        back = js(read, e)
+        back = js(read)
         check("copy: the note comes back", bool(gone) and back[1] == before[1], (before[1], back[1]))
         want = 1.5 if seen[2] == "copied" else 3.0
         check(f"copy: feedback lasts about {want} s", want - 0.35 < elapsed < want + 0.6, f"{elapsed:.2f} s from click")
@@ -497,17 +510,28 @@ try:
         s = snap()
         row = s["groups"][0]["rows"][0]
         check("expand: the chevron expands the deleted row", row["expanded"] == "true", row)
-        text = js("return document.querySelector('.alias-row[data-expanded=true] .alias-row__details').textContent.replace(/\\s+/g,' ').trim()")
-        check("expand: details say 'Deleted · mail bounces'", "Deleted · mail bounces" in text, text)
+        vis = js("""const el = document.querySelector('.alias-row[data-expanded=true] .alias-row__details');
+            return {hidden: el.hidden, offsetParent: el.offsetParent !== null, height: el.getBoundingClientRect().height,
+                    text: el.innerText.replace(/\\s+/g, ' ').trim()};""")
+        check("expand: the details are actually visible", vis["hidden"] is False and vis["offsetParent"] and vis["height"] > 0, vis)
+        check("expand: details say 'Deleted · mail bounces'", "Deleted · mail bounces" in vis["text"], vis["text"])
         badge = js("return document.querySelector('.alias-row[data-expanded=true] .alias-row__badge')?.textContent")
         check("expand: the row has a 'Deleted' badge instead of a switch", badge == "Deleted", badge)
         shot("5-deleted-expanded")
         click(".alias-row__chevron"); time.sleep(0.3)
         check("expand: the chevron collapses it again", snap()["groups"][0]["rows"][0]["expanded"] == "false")
+        gone = js("""const el = document.querySelector('.alias-row .alias-row__details');
+            return {hidden: el.hidden, offsetParent: el.offsetParent !== null, height: el.getBoundingClientRect().height};""")
+        check("expand: the details are hidden again after collapsing", gone["hidden"] is True and not gone["offsetParent"] and gone["height"] == 0, gone)
     run("expand", expanded)
 
     # ================= open-to-paint with 500 aliases =================
-    def measure(label):
+    # Two measures, both first-contentful-paint (the App renders nothing until storage is read, so the
+    # first painted content is the list):
+    #   popup: the real action popup. From just before the browser action is triggered to the popup
+    #          document's first paint (includes panel creation); also its own navigation-start figure.
+    #   tab:   the extension page opened as a tab. From navigation start; excludes panel creation.
+    def measure_tab(label):
         runs = []
         for i in range(3):
             touch_connection()
@@ -522,38 +546,78 @@ try:
                         rows: document.querySelectorAll('.alias-row').length};
             """)
             runs.append(t)
-            print(f"  {label} run {i+1}: first-contentful-paint {t['fcp']} ms, DOMContentLoaded {t['dcl']:.0f} ms, load {t['load']:.0f} ms, rows {t['rows']}", flush=True)
+            print(f"  tab {label} run {i+1}: FCP {t['fcp']} ms from navigation start, DOMContentLoaded {t['dcl']:.0f} ms, rows {t['rows']}", flush=True)
         return [r["fcp"] for r in runs if r["fcp"] is not None]
+    def measure_popup(label):
+        touch_connection()
+        m.cmd("WebDriver:Navigate", {"url": f"http://login.github.com:{server_port}/"}); time.sleep(0.5)
+        from_trigger, from_nav = [], []
+        for i in range(3):
+            t_epoch = open_popup()
+            if t_epoch is None: raise RuntimeError("the action popup did not open")
+            def ready():
+                r = popup_eval("""const fcp = performance.getEntriesByType('paint').find(p => p.name === 'first-contentful-paint');
+                    return {origin: performance.timeOrigin, fcp: fcp ? fcp.startTime : null, rows: document.querySelectorAll('.alias-row').length};""")
+                return r if r["rows"] > 0 and r["fcp"] is not None and r["origin"] >= t_epoch else None
+            r = wait_for(ready, 10, 0.1)
+            if not r: raise RuntimeError("the popup showed no first paint within 10 s")
+            from_trigger.append(r["origin"] + r["fcp"] - t_epoch); from_nav.append(r["fcp"])
+            print(f"  popup {label} run {i+1}: first paint {from_trigger[-1]:.0f} ms after the trigger ({r['fcp']:.0f} ms after the popup document's navigation start), rows {r['rows']}", flush=True)
+            if label.startswith("500") and i == 0:
+                try:
+                    m.cmd("Marionette:SetContext", {"value": "chrome"})
+                    url = m.cmd("WebDriver:ExecuteAsyncScript", {"script": FIND_POPUP + """
+                        const done = arguments[arguments.length - 1];
+                        const r = b.getBoundingClientRect();
+                        b.drawSnapshot(0, 0, r.width, r.height, 1, 'white').then((bmp) => {
+                            const c = document.createElementNS('http://www.w3.org/1999/xhtml', 'canvas');
+                            c.width = bmp.width; c.height = bmp.height; c.getContext('2d').drawImage(bmp, 0, 0);
+                            done(c.toDataURL('image/png'));
+                        }, (e) => done('ERR ' + e));
+                    """, "args": []})["value"]
+                    if not url.startswith("ERR"): (work / "7b-timing-500-popup.png").write_bytes(base64.b64decode(url.split(",", 1)[1])); print("  shot 7b-timing-500-popup", flush=True)
+                finally: m.cmd("Marionette:SetContext", {"value": "content"})
+            close_popup()
+        return from_trigger, from_nav
     def timing():
         # Baseline first: the same page with 14 aliases, to separate the fixed cost of opening the
         # page (script load, storage reads) from the cost of rendering 500 rows.
         forget_sort(); seed(FIXTURE); reopen()
-        base = measure("baseline 14 aliases")
-        if base: record("INFO", "timing baseline: median first paint with 14 aliases", f"{statistics.median(base):.0f} ms, runs {base}")
+        base_tab = measure_tab("14 aliases")
+        base_popup, base_popup_nav = measure_popup("14 aliases")
+        record("INFO", "timing baseline, 14 aliases: median first paint in the real popup, after the trigger", f"{statistics.median(base_popup):.0f} ms, runs {[round(x) for x in base_popup]}; from the popup document's navigation start {statistics.median(base_popup_nav):.0f} ms")
+        if base_tab: record("INFO", "timing baseline, 14 aliases: median FCP, extension page in a tab, from navigation start; excludes panel creation", f"{statistics.median(base_tab):.0f} ms, runs {base_tab}")
+        open_popup_page(wait_rows=False); time.sleep(0.5)
         forget_sort(); seed(big_fixture(500))
         reopen(); time.sleep(0.3)
         n = js("return document.querySelectorAll('.alias-row').length")
         check("timing: 500 aliases seeded; 450 non-deleted rows listed", n == 450, n)
-        fcps = measure("500 aliases")
-        if not fcps:
-            skip("timing: open-to-paint", "no first-contentful-paint entry in headless Firefox")
-        else:
-            med = statistics.median(fcps)
-            check(f"timing: median open-to-first-paint with 500 aliases is {med:.0f} ms (target < 100 ms)", med < 100, f"runs {fcps}")
+        tab = measure_tab("500 aliases")
         shot("7-timing-500")
+        popup, popup_nav = measure_popup("500 aliases")
+        med = statistics.median(popup)
+        check(f"timing: median first paint of the real popup with 500 aliases is {med:.0f} ms after the browser action is triggered (target < 100 ms)", med < 100,
+              f"runs {[round(x) for x in popup]}; from the popup document's navigation start {statistics.median(popup_nav):.0f} ms")
+        if tab:
+            record("INFO", "timing, 500 aliases: median FCP, extension page in a tab, from navigation start; excludes panel creation", f"{statistics.median(tab):.0f} ms, runs {tab}")
+        else:
+            skip("timing: extension page in a tab", "no first-contentful-paint entry")
     run("timing", timing)
 
     skip("site group: keyboard and menu behaviour inside the real popup panel", "only DOM state and one toggle click were driven there; the keyboard checks ran in the extension page as a tab")
     skip("copy: system clipboard contents", "the copy check wrote to the real system pasteboard, but its contents are not read back")
-    m.cmd("Marionette:Quit", {"flags": ["eForceQuit"]})
 except Exception:
     traceback.print_exc()
     record("FAIL", "script aborted", "see traceback")
 finally:
-    time.sleep(1)
-    try: proc.kill()
+    # Ask Firefox to quit, then make sure it is gone: nothing of this run may outlive it.
+    try:
+        if m is not None: m.cmd("Marionette:Quit", {"flags": ["eForceQuit"]})
     except Exception: pass
-    server.shutdown()
+    try: proc.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        proc.kill(); proc.wait(timeout=10)
+    server.shutdown(); server.server_close()
 
 passed = sum(1 for r in results if r[0] == "PASS"); failed = sum(1 for r in results if r[0] == "FAIL"); skipped = sum(1 for r in results if r[0] == "SKIP")
 print(f"\n{passed} PASS, {failed} FAIL, {skipped} SKIP")
