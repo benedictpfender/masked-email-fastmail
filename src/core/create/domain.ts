@@ -6,17 +6,32 @@ import { siteHost, siteKey } from '../site';
  */
 
 const IPV4 = /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/;
-const BRACKETED_IPV6 = /^\[[0-9a-f:.]+\]$/;
-const BRACKETED_IPV6_WITH_PORT = /^(\[[0-9a-f:.]+\])(:\d+)?$/;
+const BRACKETED_IPV6 = /^\[[0-9a-f:.]*:[0-9a-f:.]*\]$/;
+const BRACKETED_IPV6_WITH_PORT = /^(\[[0-9a-f:.]*:[0-9a-f:.]*\])(:\d+)?$/;
 const LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const URL_CHARACTERS = /[/:?#@]/;
+const NON_ASCII = /[\u0080-\uffff]/;
 const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//;
 
 const MAX_HOST_LENGTH = 253;
 const MAX_PREFIX_LENGTH = 64;
 
+/** The hostname the URL parser gives for `https://<authority>`, or null when it refuses. */
+function urlHostname(authority: string): string | null {
+  try {
+    return new URL(`https://${authority}`).hostname;
+  } catch {
+    return null;
+  }
+}
+
+/** A bracketed IPv6 literal the URL parser accepts unchanged, so `[dead]`, `[:::]` and `[1]` fail. */
+function isBracketedIpv6(host: string): boolean {
+  return BRACKETED_IPV6.test(host) && urlHostname(host) === host;
+}
+
 function isIpLiteral(host: string): boolean {
-  return IPV4.test(host) || BRACKETED_IPV6.test(host);
+  return IPV4.test(host) || isBracketedIpv6(host);
 }
 
 /**
@@ -29,16 +44,25 @@ export function normaliseDomain(raw: string): { host: string; trimmed: boolean }
   if (text === '') return { host: '', trimmed: false };
 
   const ipv6 = BRACKETED_IPV6_WITH_PORT.exec(text);
-  if (ipv6) return { host: ipv6[1] ?? text, trimmed: ipv6[2] !== undefined };
+  if (ipv6) {
+    const hostname = urlHostname(text);
+    // An unparsable literal (`[dead]`) falls through and comes back as typed below.
+    if (hostname !== null && isBracketedIpv6(hostname)) {
+      return { host: hostname, trimmed: ipv6[2] !== undefined };
+    }
+  }
 
-  if (!URL_CHARACTERS.test(text)) {
+  // Non-ASCII text goes through the URL parser too, which converts it to punycode. That alone is
+  // not "trimmed": only dropping a scheme, path, query, port or credentials is.
+  const hasUrlParts = URL_CHARACTERS.test(text);
+  if (!hasUrlParts && !NON_ASCII.test(text)) {
     return { host: text.replace(/^www\./, ''), trimmed: false };
   }
 
   try {
     const hostname = new URL(SCHEME.test(text) ? text : `https://${text}`).hostname;
     if (hostname === '') return { host: text, trimmed: false };
-    return { host: hostname.replace(/^www\./, ''), trimmed: true };
+    return { host: hostname.replace(/^www\./, ''), trimmed: hasUrlParts };
   } catch {
     return { host: text, trimmed: false };
   }
@@ -55,13 +79,14 @@ export function isLegalHost(host: string): boolean {
 }
 
 /**
- * R73: empty is valid (no site). Otherwise a legal host that has a dot, is `localhost` or an IP
- * literal, or equals the tab's own host.
+ * R73: empty is valid (no site). The tab's own host is always valid, whatever its shape, because
+ * the default from the tab must never be invalid. Otherwise a legal host that has a dot, is
+ * `localhost` or is an IP literal.
  */
 export function isValidDomain(host: string, tabHost: string | null): boolean {
-  if (host === '') return true;
+  if (host === '' || host === tabHost) return true;
   if (!isLegalHost(host)) return false;
-  return host.includes('.') || host === 'localhost' || isIpLiteral(host) || host === tabHost;
+  return host.includes('.') || host === 'localhost' || isIpLiteral(host);
 }
 
 /** O24: the tab's full host with a leading "www." stripped, or '' for no site. */

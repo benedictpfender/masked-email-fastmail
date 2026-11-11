@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { siteHost } from '../site';
 import { autoPrefix, defaultDomain, isLegalHost, isValidDomain, normaliseDomain } from './domain';
 
 describe('normaliseDomain (R73)', () => {
@@ -21,6 +22,12 @@ describe('normaliseDomain (R73)', () => {
     ['https://[::1]:3000/x', '[::1]', true],
     ['', '', false],
     ['   ', '', false],
+    ['bücher.de', 'xn--bcher-kva.de', false],
+    ['Bücher.DE', 'xn--bcher-kva.de', false],
+    ['www.bücher.de', 'xn--bcher-kva.de', false],
+    ['https://bücher.de/x', 'xn--bcher-kva.de', true],
+    ['bücher.de/x', 'xn--bcher-kva.de', true],
+    ['[0:0:0:0:0:0:0:1]', '[::1]', false],
   ])('%j → %j (trimmed %s)', (raw, host, trimmed) => {
     expect(normaliseDomain(raw)).toEqual({ host, trimmed });
   });
@@ -31,6 +38,25 @@ describe('normaliseDomain (R73)', () => {
       trimmed: false,
     });
     expect(normaliseDomain('https://')).toEqual({ host: 'https://', trimmed: false });
+  });
+});
+
+describe('normaliseDomain edge cases (pinned behaviour)', () => {
+  it('turns a bare "www." into the empty host (no site)', () => {
+    expect(normaliseDomain('www.')).toEqual({ host: '', trimmed: false });
+  });
+
+  it('returns a malformed bracketed literal as typed', () => {
+    expect(normaliseDomain('[dead]')).toEqual({ host: '[dead]', trimmed: false });
+    expect(normaliseDomain('[:::]')).toEqual({ host: '[:::]', trimmed: false });
+  });
+
+  it('keeps an out-of-range IPv4 as typed: it is only checked by label shape', () => {
+    // 256.0.0.1 has no URL characters, so it is not parsed. It is a legal label-shaped host with
+    // a dot, so it is valid; Fastmail, not this field, is the judge of a typo like this.
+    expect(normaliseDomain('256.0.0.1')).toEqual({ host: '256.0.0.1', trimmed: false });
+    expect(isLegalHost('256.0.0.1')).toBe(true);
+    expect(isValidDomain('256.0.0.1', null)).toBe(true);
   });
 });
 
@@ -64,6 +90,12 @@ describe('isLegalHost', () => {
     `${'a'.repeat(64)}.com`,
     'a_b.com',
     'exa$mple.com',
+    '[dead]',
+    '[:::]',
+    '[1]',
+    '[.]',
+    '[]',
+    '[::1',
     Array.from({ length: 64 }, () => 'abcd').join('.'),
   ])('%j is not legal', (host) => {
     expect(isLegalHost(host)).toBe(false);
@@ -102,12 +134,34 @@ describe('isValidDomain (R73)', () => {
   });
 
   it.each(['a b.com', '-a.com', 'a-.com', 'a..com', 'github.com.', `${'a'.repeat(64)}.com`])(
-    '%j is invalid even as the tab host',
+    '%j is invalid',
     (host) => {
       expect(isValidDomain(host, null)).toBe(false);
-      expect(isValidDomain(host, host)).toBe(false);
+      expect(isValidDomain(host, 'example.com')).toBe(false);
     },
   );
+});
+
+describe('the tab host is always valid (R73)', () => {
+  it.each([
+    'https://a_b.example.com',
+    'https://example.com.',
+    'http://intranet',
+    'http://localhost:3000',
+    'http://127.0.0.1:8080',
+    'https://www.github.com',
+    'http://[::1]:3000',
+  ])('the default for %s is valid', (origin) => {
+    const host = defaultDomain(origin);
+    expect(host).not.toBe('');
+    expect(siteHost(origin)).toBe(host);
+    expect(isValidDomain(host, host)).toBe(true);
+  });
+
+  it('does not make a different illegal host valid', () => {
+    expect(isValidDomain('a_b.com', 'example.com')).toBe(false);
+    expect(isValidDomain('example.com.', 'example.com')).toBe(false);
+  });
 });
 
 describe('defaultDomain (O24)', () => {
@@ -119,6 +173,7 @@ describe('defaultDomain (O24)', () => {
     [null, ''],
     ['', ''],
     ['   ', ''],
+    ['about:blank', ''],
   ])('%s → %j', (origin, expected) => {
     expect(defaultDomain(origin)).toBe(expected);
   });
@@ -138,6 +193,8 @@ describe('autoPrefix (R72)', () => {
     ['[::1]', ''],
     ['localhost', 'localhost'],
     ['', ''],
+    ['co.uk', 'co'],
+    ['[dead]', ''],
   ])('%j → %j', (host, expected) => {
     expect(autoPrefix(host)).toBe(expected);
   });
