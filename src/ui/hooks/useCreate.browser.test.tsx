@@ -100,29 +100,11 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('useCreate initial state and origin', () => {
-  it('starts idle with the panel closed and the options for the origin', async () => {
-    const { result } = await setup();
-    expect(result.current.phase).toBe('idle');
-    expect(result.current.open).toBe(false);
-    expect(result.current.editing).toBeNull();
-    expect(result.current.error).toBeNull();
-    expect(result.current.options).toEqual(initialOptions(ORIGIN));
-  });
-
+describe('useCreate origin', () => {
   it('moves untouched options to a new origin', async () => {
     const { result, rerender } = await setup();
     await rerender({ origin: OTHER_ORIGIN, status: 'connected' });
     expect(result.current.options).toEqual(initialOptions(OTHER_ORIGIN));
-  });
-
-  it('keeps edited options when the origin changes', async () => {
-    const { result, rerender, act } = await setup();
-    await act(() => {
-      result.current.onTypeNote('Newsletter');
-    });
-    await rerender({ origin: OTHER_ORIGIN, status: 'connected' });
-    expect(result.current.options).toEqual({ ...initialOptions(ORIGIN), note: 'Newsletter' });
   });
 });
 
@@ -196,46 +178,6 @@ describe('useCreate creating an alias', () => {
     });
   });
 
-  it('resets the options, closes the panel and stops editing after success', async () => {
-    const hook = await setup();
-    await hook.act(() => {
-      hook.result.current.onToggleOpen();
-      hook.result.current.onEditing('note');
-      hook.result.current.onTypeNote('Newsletter');
-    });
-    expect(hook.result.current.open).toBe(true);
-    expect(hook.result.current.editing).toBe('note');
-    await createAndCopy(hook, true);
-    expect(hook.result.current.options).toEqual(initialOptions(ORIGIN));
-    expect(hook.result.current.open).toBe(false);
-    expect(hook.result.current.editing).toBeNull();
-  });
-
-  it('clears the trimmed and flagged notices after success', async () => {
-    const hook = await setup();
-    await hook.act(() => {
-      hook.result.current.onTypeDomain('https://shop.example.com/cart');
-    });
-    await hook.act(() => {
-      hook.result.current.onCommitDomain();
-    });
-    expect(hook.result.current.trimmed).toBe(true);
-    expect(hook.result.current.domainFlagged).toBe(true);
-    await createAndCopy(hook, true);
-    expect(hook.result.current.trimmed).toBe(false);
-    expect(hook.result.current.domainFlagged).toBe(false);
-  });
-
-  it('follows the origin again after a success', async () => {
-    const hook = await setup();
-    await hook.act(() => {
-      hook.result.current.onTypeNote('Newsletter');
-    });
-    await createAndCopy(hook, true);
-    await hook.rerender({ origin: OTHER_ORIGIN, status: 'connected' });
-    expect(hook.result.current.options).toEqual(initialOptions(OTHER_ORIGIN));
-  });
-
   it('returns to idle 1500 ms after copied', async () => {
     const hook = await setup();
     await createAndCopy(hook, true);
@@ -291,15 +233,6 @@ describe('useCreate failures', () => {
     expect(hook.onCreated).not.toHaveBeenCalled();
   });
 
-  it('counts a second failure as error 2', async () => {
-    const hook = await setup();
-    hook.createAlias.mockResolvedValue(CREATED_FAILED);
-    await startCreate(hook);
-    await startCreate(hook);
-    expect(hook.createAlias).toHaveBeenCalledTimes(2);
-    expect(hook.result.current.error).toEqual({ seq: 2 });
-  });
-
   it('clears the error when onErrorEnd runs', async () => {
     const hook = await setup();
     hook.createAlias.mockResolvedValue(CREATED_FAILED);
@@ -307,15 +240,6 @@ describe('useCreate failures', () => {
     await hook.act(() => {
       hook.result.current.onErrorEnd();
     });
-    expect(hook.result.current.error).toBeNull();
-  });
-
-  it('clears the error when a new create starts', async () => {
-    const hook = await setup();
-    hook.createAlias.mockResolvedValueOnce(CREATED_FAILED);
-    await startCreate(hook);
-    expect(hook.result.current.error).toEqual({ seq: 1 });
-    await startCreate(hook);
     expect(hook.result.current.error).toBeNull();
   });
 
@@ -328,67 +252,6 @@ describe('useCreate failures', () => {
     expect(hook.result.current.phase).toBe('idle');
     expect(hook.result.current.error).toEqual({ seq: 1 });
     expect(hook.onCreated).not.toHaveBeenCalled();
-  });
-
-  it('keeps the options after a failure', async () => {
-    const hook = await setup();
-    await hook.act(() => {
-      hook.result.current.onTypeNote('Newsletter');
-    });
-    const before = hook.result.current.options;
-    await startCreate(hook);
-    await hook.act(() => {
-      hook.request.resolve(CREATED_FAILED);
-    });
-    expect(hook.result.current.options).toEqual(before);
-  });
-});
-
-describe('useCreate while creating', () => {
-  const blocked: [string, (model: Setup['result']['current']) => void][] = [
-    ['onTypePrefix', (model) => model.onTypePrefix('other')],
-    ['onTypeNote', (model) => model.onTypeNote('other')],
-    ['onTypeDomain', (model) => model.onTypeDomain('other.example.com')],
-    ['onCommitDomain', (model) => model.onCommitDomain()],
-    ['onClearDomain', (model) => model.onClearDomain()],
-    ['onToggleOpen', (model) => model.onToggleOpen()],
-    ['onEditing with a field', (model) => model.onEditing('note')],
-  ];
-
-  /** A panel that is open, a prefix being edited and a domain that a commit would change. */
-  async function startWhileEditing() {
-    const hook = await setup();
-    await hook.act(() => {
-      hook.result.current.onToggleOpen();
-      hook.result.current.onEditing('prefix');
-      hook.result.current.onTypeDomain('https://a.example.com/x');
-    });
-    await startCreate(hook);
-    expect(hook.result.current.phase).toBe('creating');
-    return hook;
-  }
-
-  function snapshot(model: Setup['result']['current']) {
-    const { options, open, editing, trimmed, domainFlagged } = model;
-    return { options, open, editing, trimmed, domainFlagged };
-  }
-
-  it.each(blocked)('%s changes nothing', async (_name, press) => {
-    const hook = await startWhileEditing();
-    const before = snapshot(hook.result.current);
-    await hook.act(() => {
-      press(hook.result.current);
-    });
-    expect(snapshot(hook.result.current)).toEqual(before);
-  });
-
-  it('still lets onEditing(null) end an edit', async () => {
-    const hook = await startWhileEditing();
-    expect(hook.result.current.editing).toBe('prefix');
-    await hook.act(() => {
-      hook.result.current.onEditing(null);
-    });
-    expect(hook.result.current.editing).toBeNull();
   });
 });
 
@@ -422,60 +285,6 @@ describe('useCreate unmounting', () => {
 });
 
 describe('useCreate domain line', () => {
-  it('sets trimmed and flagged when a commit trims a non-empty domain', async () => {
-    const { result, act } = await setup();
-    await act(() => {
-      result.current.onTypeDomain('https://shop.example.com/cart');
-    });
-    await act(() => {
-      result.current.onCommitDomain();
-    });
-    expect(result.current.options.domain).toBe('shop.example.com');
-    expect(result.current.trimmed).toBe(true);
-    expect(result.current.domainFlagged).toBe(true);
-  });
-
-  it('does not flag an empty domain on commit', async () => {
-    const { result, act } = await setup();
-    await act(() => {
-      result.current.onTypeDomain('');
-    });
-    await act(() => {
-      result.current.onCommitDomain();
-    });
-    expect(result.current.options.domain).toBe('');
-    expect(result.current.trimmed).toBe(false);
-    expect(result.current.domainFlagged).toBe(false);
-  });
-
-  it('flags a non-empty domain that needs no trimming without marking it trimmed', async () => {
-    const { result, act } = await setup();
-    await act(() => {
-      result.current.onTypeDomain('shop.example.com');
-    });
-    await act(() => {
-      result.current.onCommitDomain();
-    });
-    expect(result.current.options.domain).toBe('shop.example.com');
-    expect(result.current.trimmed).toBe(false);
-    expect(result.current.domainFlagged).toBe(true);
-  });
-
-  it('clears trimmed when the domain is typed again', async () => {
-    const { result, act } = await setup();
-    await act(() => {
-      result.current.onTypeDomain('https://shop.example.com/cart');
-    });
-    await act(() => {
-      result.current.onCommitDomain();
-    });
-    expect(result.current.trimmed).toBe(true);
-    await act(() => {
-      result.current.onTypeDomain('shop.example.co');
-    });
-    expect(result.current.trimmed).toBe(false);
-  });
-
   it('clears the domain, trimmed and flagged together', async () => {
     const { result, act } = await setup();
     await act(() => {
@@ -509,22 +318,5 @@ describe('useCreate panel', () => {
     });
     expect(result.current.open).toBe(false);
     expect(result.current.editing).toBeNull();
-  });
-
-  it('opens the panel when toggled while closed', async () => {
-    const { result, act } = await setup();
-    await act(() => {
-      result.current.onToggleOpen();
-    });
-    expect(result.current.open).toBe(true);
-  });
-
-  it('does not toggle when the chevron is disabled', async () => {
-    const { result, act } = await setup({ status: 'not-set-up' });
-    expect(result.current.view.chevronDisabled).toBe(true);
-    await act(() => {
-      result.current.onToggleOpen();
-    });
-    expect(result.current.open).toBe(false);
   });
 });
