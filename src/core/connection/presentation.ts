@@ -1,5 +1,4 @@
 import { relativeLong } from '../relativeTime';
-import type { MaskedEmail } from '../types';
 import { DEFAULT_ADDRESS_DOMAIN, isSyncing, type ConnectionState } from './state';
 
 export type FooterKind =
@@ -130,11 +129,4 @@ export function normaliseAddressDomain(input: string): string | null {
   const domain = input.trim().toLowerCase();
   if (domain === '') return DEFAULT_ADDRESS_DOMAIN;
   return DOMAIN_PATTERN.test(domain) ? domain : null;
-}
-
-/** Aliases the lists show: pending ones hidden, newest first. Returns a new array. */
-export function visibleAliases(aliases: readonly MaskedEmail[]): MaskedEmail[] {
-  return aliases
-    .filter((a) => a.state !== 'pending')
-    .toSorted((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0));
 }

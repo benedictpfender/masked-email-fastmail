@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { footerStatus, visibleAliases } from '../core/connection/presentation';
+import { footerStatus } from '../core/connection/presentation';
 import {
   INITIAL_CONNECTION,
   isSyncing,
@@ -7,9 +7,12 @@ import {
   type ConnectionState,
 } from '../core/connection/state';
 import type { MaskedEmail } from '../core/types';
-import { AliasRow } from './components/AliasRow';
+import { AliasList } from './components/AliasList';
 import { Footer } from './components/Footer';
+import { FunnelMenu } from './components/FunnelMenu';
+import { SearchField } from './components/SearchField';
 import { Settings } from './components/Settings';
+import { useListView } from './hooks/useListView';
 import { useNow } from './hooks/useNow';
 import { useStored } from './hooks/useStored';
 import { usePlatform } from './platform';
@@ -22,7 +25,13 @@ const STALE_AFTER_MS = 60_000;
 const AUTO_RETRY_MS = 30_000;
 const JUST_SYNCED_MS = 2_500;
 
-export function App({ initialView }: { initialView?: View } = {}) {
+interface AppProps {
+  initialView?: View;
+  /** Preview only (like initialView): start with this alias in the Just created group. */
+  initialJustCreatedId?: string;
+}
+
+export function App({ initialView, initialJustCreatedId }: AppProps = {}) {
   const platform = usePlatform();
   const now = useNow();
   const { value: connection, loaded: connectionLoaded } = useStored<ConnectionState>(
@@ -33,8 +42,10 @@ export function App({ initialView }: { initialView?: View } = {}) {
     KEYS.aliases,
     NO_ALIASES,
   );
-  // Wait for both, so the list never flashes "No aliases yet" over a populated cache.
-  const loaded = connectionLoaded && aliasesLoaded;
+  const list = useListView(aliases, initialJustCreatedId ?? null);
+  // Wait for everything the first paint depends on, so the list never flashes "No aliases yet"
+  // over a populated cache, shows the default sort and then jumps, or switches to the site groups.
+  const loaded = connectionLoaded && aliasesLoaded && list.ready;
   const [view, setView] = useState<View | null>(null);
   const [justSynced, setJustSynced] = useState(false);
 
@@ -115,7 +126,7 @@ export function App({ initialView }: { initialView?: View } = {}) {
     }
   }, [view]);
 
-  const shown = useMemo(() => visibleAliases(aliases), [aliases]);
+  const nowDate = useMemo(() => new Date(now), [now]);
 
   if (!loaded || view === null) return null;
 
@@ -123,19 +134,62 @@ export function App({ initialView }: { initialView?: View } = {}) {
     return <Settings connection={connection} now={now} onBack={backToList} />;
   }
 
+  const { copyFeedback } = list;
   return (
     <div className="popup">
-      <main className="popup__list">
-        {shown.length === 0 ? (
-          <p className="popup__empty">No aliases yet</p>
-        ) : (
-          <ul className="popup__rows">
-            {shown.map((alias) => (
-              <AliasRow key={alias.id} alias={alias} now={new Date(now)} />
-            ))}
-          </ul>
-        )}
+      <header className="popup__header">
+        <SearchField
+          query={list.query}
+          onQuery={list.setQuery}
+          filter={list.filter}
+          onFilter={list.setFilter}
+          counts={list.view.counts}
+          placeholder={list.view.placeholder}
+          label={list.view.searchLabel}
+          funnel={
+            <FunnelMenu
+              open={list.menuOpen}
+              onOpenChange={list.setMenuOpen}
+              returnFocusTo={list.menuOpener === 'chip' ? list.chipRef : null}
+              filter={list.filter}
+              onFilter={list.setFilter}
+              counts={list.view.counts}
+              sort={list.sort}
+              onSort={list.chooseSortKey}
+              onReverse={list.reverse}
+            />
+          }
+        />
+      </header>
+      <main className="popup__main">
+        <AliasList
+          view={list.view}
+          sort={list.sort}
+          now={nowDate}
+          query={list.highlightQuery}
+          expandedId={list.expandedId}
+          onToggleExpand={list.toggleExpand}
+          collapsed={list.collapsed}
+          onToggleCollapse={list.toggleCollapse}
+          justCreatedId={list.justCreatedId}
+          copyFeedback={copyFeedback}
+          onCopy={list.copy}
+          onToggleSortMenu={list.toggleMenuFromChip}
+          sortChipRef={list.chipRef}
+        />
       </main>
+      {/* Copy announcements live here, not in the rows: two persistent regions, like the footer's. */}
+      <output className="visually-hidden">
+        {copyFeedback?.kind === 'copied' ? (
+          // Keyed by copy, so a repeat is a new node and is announced again.
+          <span key={copyFeedback.seq}>{`Copied ${copyFeedback.address}`}</span>
+        ) : null}
+      </output>
+      <span className="visually-hidden" role="alert">
+        {copyFeedback?.kind === 'copy-failed' ? (
+          <span key={copyFeedback.seq}>Couldn’t copy</span>
+        ) : null}
+      </span>
       <Footer
         status={footerStatus(connection, now)}
         onSync={syncFromFooter}

@@ -1,0 +1,36 @@
+/* Handoff §4: padding 0 16 12, 6 px between rows. The header above stays put; this scrolls. */
+.alias-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--group-gap);
+  min-height: 0;
+  padding: 0 var(--gutter) var(--list-pad);
+  overflow-y: auto;
+}
+
+.alias-list__group {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--row-gap);
+}
+
+.alias-list__body[hidden] {
+  display: none;
+}
+
+.alias-list__rows {
+  display: grid;
+  gap: var(--row-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.alias-list__empty {
+  margin: 0;
+  padding: var(--row-gap) 2px 4px;
+  font-size: var(--text-small);
+  color: var(--text-faint);
+}

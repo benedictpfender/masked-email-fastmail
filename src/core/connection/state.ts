@@ -8,6 +8,7 @@ export const KEYS = {
   connection: 'connection',
   aliases: 'aliases',
   addressDomain: 'addressDomain',
+  listSort: 'listSort',
 } as const;
 export const SECRET_KEYS: readonly string[] = [KEYS.token];
 export const DEFAULT_ADDRESS_DOMAIN = 'fastmail.com';

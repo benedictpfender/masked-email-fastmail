@@ -1,0 +1,186 @@
+/* The root is the containing block and stacking context for the command list. */
+.search-field {
+  position: relative;
+  z-index: var(--z-header);
+}
+
+.search-field__box {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: var(--search-height);
+  padding: 0 var(--field-actions-inset) 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-field);
+  background: var(--surface);
+}
+
+.search-field__box:hover {
+  border-color: var(--faint);
+}
+
+.search-field__box:focus-within {
+  border-color: var(--accent);
+  box-shadow: var(--focus-glow);
+}
+
+.search-field__icon {
+  display: flex;
+  flex: none;
+  color: var(--muted);
+}
+
+.search-field__input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0; /* the box shows the focus ring through :focus-within */
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+}
+
+.search-field__input::placeholder {
+  color: var(--text-faint);
+  opacity: 1;
+}
+
+.search-field__chip {
+  display: flex;
+  flex: none;
+  gap: 5px;
+  align-items: center;
+  height: var(--search-chip-height);
+  padding: 0 3px 0 8px;
+  border-radius: var(--radius-chip);
+  background: var(--accent-tint);
+  color: var(--accent);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+
+.search-field__chip-icon {
+  display: flex;
+}
+
+.search-field__chip-clear {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--search-chip-x);
+  height: var(--search-chip-x);
+  border-radius: 50%;
+  color: var(--accent);
+}
+
+.search-field__chip-clear:hover {
+  background: var(--accent-tint-hover);
+}
+
+.search-field__clear {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--search-button);
+  height: var(--search-button);
+  border-radius: var(--radius-quiet);
+  color: var(--muted);
+}
+
+.search-field__clear:hover,
+.search-field__clear:focus-visible {
+  background: var(--chip-tint);
+  color: var(--ink);
+}
+
+.search-field__kbd {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--kbd-size);
+  height: var(--kbd-size);
+  padding: 0 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+/* Pulls the funnel button in towards the divider, as in the prototype. */
+.search-field__divider {
+  flex: none;
+  width: 1px;
+  height: var(--divider-height);
+  margin: 0 -3px 0 3px;
+  background: var(--border);
+}
+
+.command-list {
+  position: absolute;
+  z-index: var(--z-command-list);
+  top: calc(var(--search-height) + 4px);
+  right: 0;
+  left: 0;
+  padding: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-row);
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+}
+
+.command-list__option {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: var(--command-height);
+  padding: 0 10px 0 8px;
+  border-radius: var(--radius-quiet);
+  font-size: var(--text-body);
+  cursor: pointer;
+}
+
+.command-list__option:hover {
+  background: var(--hover-surface);
+}
+
+.command-list__option[aria-selected='true'] {
+  background: var(--accent-tint);
+}
+
+.command-list__icon {
+  display: flex;
+  justify-content: center;
+  width: 15px;
+  color: var(--muted);
+}
+
+.command-list__name {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--text-address);
+  font-weight: 500;
+}
+
+.command-list__description {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-small);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.command-list__count {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--text-small);
+}

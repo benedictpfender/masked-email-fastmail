@@ -16,7 +16,7 @@ WXT 0.21 (Vite), TypeScript, React 19, Radix primitives (the funnel menu only), 
 - The background is stateless. Write pending changes to storage before sending them, and reconcile them on wake.
 - The API token lives only in the background script and in `storage.local`. Never use `storage.sync`, never echo the token back to the popup or into the DOM, and never put it in a log, an error string or a URL. The popup only learns whether a token exists.
 - Permissions stay at `storage`, `activeTab` and `https://*.api.fastmail.com/*`. The session's `apiUrl` is regional (for example `ams.api.fastmail.com`). Before sending the token, check that the host is `api.fastmail.com` or ends in `.api.fastmail.com`. Any new permission needs a reason.
-- Keep dependencies minimal, pin exact versions, and use only versions at least two weeks old. Commit `package-lock.json`.
+- Keep dependencies minimal, pin exact versions, and use only versions at least two weeks old. Commit `pnpm-lock.yaml`.
 
 ## Commands
 
@@ -27,7 +27,7 @@ pnpm install          # install (runs `wxt prepare`)
 pnpm dev              # WXT dev server; launches Firefox with hot reload
 pnpm build            # production build to .output/firefox-mv3
 pnpm start            # web-ext run on the built extension
-pnpm check            # typecheck + lint + format check + tests: run before every commit
+pnpm check            # typecheck + lint + format check + tests; the git pre-commit hook (`.githooks/`, set up by `pnpm install`) runs it on every commit
 pnpm lint             # oxlint, type-aware, warnings fail
 pnpm format           # oxfmt (Prettier-compatible) writes in place
 pnpm test             # Vitest (core unit tests)
@@ -36,5 +36,7 @@ pnpm zip              # extension zip plus sources zip for AMO review
 ```
 
 Inline `oxlint-disable` comments need a reason after `--`.
+
+A Claude Code Stop hook (`.claude/settings.json`) runs oxfmt and oxlint on the whole repo whenever Claude finishes a turn. Don't bypass the git pre-commit hook with `--no-verify`.
 
 Add unit tests for every core module. Work in small commits.

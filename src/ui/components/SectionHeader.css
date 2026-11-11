@@ -1,0 +1,134 @@
+.section-header {
+  position: relative;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: var(--section-height);
+  padding: 0 2px;
+  border-radius: var(--radius-quiet);
+}
+
+.section-header[data-collapsible='true']:hover {
+  background: var(--hover-surface);
+}
+
+.section-header[data-collapsible='true']:hover .section-header__chevron {
+  color: var(--ink);
+}
+
+/*
+ * The whole row is the toggle; the sort chip sits above it. Relies on .section-header
+ * being the nearest positioned ancestor, so the h2 around the button must stay unpositioned.
+ */
+.section-header__toggle {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-quiet);
+  pointer-events: auto; /* the heading is click-through, and this button sits inside it */
+}
+
+.section-header__toggle:focus-visible {
+  outline-offset: -1px;
+}
+
+.section-header__tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--tile-small);
+  height: var(--tile-small);
+  border-radius: var(--radius-tile-small);
+  color: var(--on-accent);
+  font-weight: 700;
+  font-size: var(--text-tile-small);
+  pointer-events: none;
+}
+
+.section-header__heading {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  align-items: baseline;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-small);
+  pointer-events: none;
+}
+
+.section-header__label {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.section-header__count {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  color: var(--muted);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+/* --muted, not the prototype's #9AA1AB, which is below 4.5:1 (§12.2). */
+.section-header__separator {
+  color: var(--muted);
+}
+
+/* A 28px hit area around the 20px pill, above the toggle. */
+.section-header__chip {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: var(--section-height);
+}
+
+.section-header__chip:focus-visible {
+  outline: none;
+}
+
+.section-header__chip-pill {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  height: var(--sort-chip-height);
+  padding: 0 var(--sort-chip-padding);
+  border-radius: var(--radius-quiet);
+  background: var(--chip-tint);
+  color: var(--ink-2);
+  font-size: var(--text-small);
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color var(--t-quick);
+}
+
+.section-header__chip:hover .section-header__chip-pill {
+  background: var(--chip-tint-hover);
+}
+
+.section-header__chip:focus-visible .section-header__chip-pill {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.section-header__chevron {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--quiet-height);
+  height: var(--quiet-height);
+  color: var(--muted);
+  pointer-events: none;
+  transition:
+    transform var(--t-quick),
+    color var(--t-quick);
+}
+
+.section-header__chevron[data-collapsed='true'] {
+  transform: rotate(-90deg);
+}

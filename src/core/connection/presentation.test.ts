@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { MaskedEmail } from '../types';
 import {
   footerStatus,
   normaliseAddressDomain,
   settingsFooterText,
   settingsStatus,
   tokenFieldOpen,
-  visibleAliases,
 } from './presentation';
 import { INITIAL_CONNECTION, type ConnectionState, type ConnectionStatus } from './state';
 
@@ -215,52 +213,5 @@ describe('normaliseAddressDomain', () => {
   });
   it('rejects a domain over 253 characters', () => {
     expect(normaliseAddressDomain(`${'a.'.repeat(130)}com`)).toBeNull();
-  });
-});
-
-describe('visibleAliases', () => {
-  function alias(id: string, state: MaskedEmail['state'], createdAt: string): MaskedEmail {
-    return {
-      id,
-      email: `${id}@example.com`,
-      state,
-      forDomain: '',
-      description: '',
-      lastMessageAt: null,
-      createdAt,
-      createdBy: '',
-      url: null,
-    };
-  }
-
-  it('drops pending aliases and sorts newest first', () => {
-    const input = [
-      alias('old', 'enabled', '2025-01-01T00:00:00Z'),
-      alias('pend', 'pending', '2026-01-01T00:00:00Z'),
-      alias('new', 'disabled', '2026-03-01T00:00:00Z'),
-      alias('mid', 'deleted', '2025-06-01T00:00:00Z'),
-    ];
-    expect(visibleAliases(input).map((a) => a.id)).toEqual(['new', 'mid', 'old']);
-  });
-
-  it('puts empty createdAt last and keeps input order for ties', () => {
-    const input = [
-      alias('blank', 'enabled', ''),
-      alias('a', 'enabled', '2025-01-01T00:00:00Z'),
-      alias('b', 'enabled', '2025-01-01T00:00:00Z'),
-    ];
-    expect(visibleAliases(input).map((a) => a.id)).toEqual(['a', 'b', 'blank']);
-  });
-
-  it('does not mutate its input and returns a new array', () => {
-    const input = [
-      alias('a', 'enabled', '2025-01-01T00:00:00Z'),
-      alias('b', 'enabled', '2026-01-01T00:00:00Z'),
-    ];
-    const snapshot = [...input];
-    const out = visibleAliases(input);
-    expect(input).toEqual(snapshot);
-    expect(input.map((a) => a.id)).toEqual(['a', 'b']);
-    expect(out).not.toBe(input);
   });
 });

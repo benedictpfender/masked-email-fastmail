@@ -15,7 +15,18 @@ export type PreviewView = 'list' | 'settings';
 export interface PreviewOptions {
   state: PreviewState;
   view: PreviewView | null;
+  /** `?site=<host>`: the current tab's host, or null for no site. */
+  site: string | null;
+  /** `?aliases=<n>`: replace the sample list with n generated aliases (1 to 2000). */
+  aliases: number | null;
+  /** `?justCreated=<id>`: an alias id to show in the Just created group. */
+  justCreated: string | null;
+  /** `?copy=fail`: make the clipboard reject, to see the failure feedback. */
+  copyFails: boolean;
 }
+
+const MAX_GENERATED = 2000;
+const HOST_PATTERN = /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i;
 
 const STATES: readonly PreviewState[] = [
   'not-set-up',
@@ -29,23 +40,35 @@ export function parsePreviewOptions(search: string): PreviewOptions {
   const params = new URLSearchParams(search);
   const state = params.get('state');
   const view = params.get('view');
+  const site = params.get('site');
+  const count = Number(params.get('aliases'));
+  const justCreated = params.get('justCreated');
   return {
     state: STATES.find((s) => s === state) ?? 'connected',
     view: view === 'list' || view === 'settings' ? view : null,
+    site: site !== null && HOST_PATTERN.test(site) ? site : null,
+    aliases:
+      params.has('aliases') && Number.isInteger(count) && count > 0
+        ? Math.min(count, MAX_GENERATED)
+        : null,
+    justCreated: justCreated === '' ? null : justCreated,
+    copyFails: params.get('copy') === 'fail',
   };
 }
 
-function sampleAliases(now: number): MaskedEmail[] {
-  const day = 86_400_000;
-  const make = (
-    id: string,
-    email: string,
-    state: MaskedEmail['state'],
-    forDomain: string,
-    description: string,
-    createdAgo: number,
-    lastMailAgo: number | null,
-  ): MaskedEmail => ({
+const DAY = 86_400_000;
+
+function makeAlias(
+  now: number,
+  id: string,
+  email: string,
+  state: MaskedEmail['state'],
+  forDomain: string,
+  description: string,
+  createdAgo: number,
+  lastMailAgo: number | null,
+): MaskedEmail {
+  return {
     id,
     email,
     state,
@@ -55,7 +78,79 @@ function sampleAliases(now: number): MaskedEmail[] {
     lastMessageAt: lastMailAgo === null ? null : new Date(now - lastMailAgo).toISOString(),
     createdBy: 'Masked Email for Fastmail',
     url: null,
+  };
+}
+
+const ADJECTIVES = ['quick', 'calm', 'dusty', 'bold', 'quiet', 'amber', 'lucky', 'misty'];
+const NOUNS = ['otter', 'maple', 'fern', 'falcon', 'river', 'comet', 'willow', 'heron'];
+const SITES = [
+  'github.com',
+  'example.com',
+  'news.example.org',
+  'amazon.com',
+  'shop.example.co.uk',
+  'netflix.com',
+  'spotify.com',
+  'dropbox.com',
+  'figma.com',
+  'notion.so',
+  'linear.app',
+  'stripe.com',
+  'gitlab.com',
+  'reddit.com',
+  'wikipedia.org',
+  'nytimes.com',
+  'theguardian.com',
+  'booking.com',
+  'airbnb.com',
+  'uber.com',
+  'paypal.com',
+  'ebay.com',
+  'etsy.com',
+  'twitch.tv',
+  'zoom.us',
+  'slack.com',
+  'asana.com',
+  'medium.com',
+  'bandcamp.com',
+  'codeberg.org',
+];
+const NOTES = ['', 'Receipts', 'Newsletter', 'Account', 'Shopping', 'Work', 'Trial', 'Forum login'];
+
+/** A fixed pseudo-random value in [0, 1) from an index and a salt: the same inputs always agree. */
+function unit(index: number, salt: number): number {
+  // A murmur-style finaliser, so values for different salts are not linear in each other.
+  let h = Math.imul(index ^ Math.imul(salt, 0x9e3779b1), 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
+  return (h >>> 0) / 2 ** 32;
+}
+
+/** n aliases from index arithmetic alone, so the same n always gives the same list (stable screenshots). */
+function generatedAliases(now: number, n: number): MaskedEmail[] {
+  return Array.from({ length: n }, (_, i) => {
+    const adjective = ADJECTIVES[i % ADJECTIVES.length];
+    const noun = NOUNS[Math.floor(i / ADJECTIVES.length) % NOUNS.length];
+    const email = `${adjective}.${noun}.${String(1000 + ((i * 7919) % 9000))}@fastmail.com`;
+    // About one in 12 has no site; the rest spread over the sites.
+    const forDomain =
+      unit(i, 1) < 1 / 12 ? '' : `https://${SITES[Math.floor(unit(i, 2) * SITES.length)]}`;
+    const stateRoll = unit(i, 3);
+    const state = stateRoll < 0.12 ? 'disabled' : stateRoll < 0.18 ? 'deleted' : 'enabled';
+    // One in five has never had mail; the rest were last mailed within about 200 days.
+    const lastMailAgo = unit(i, 4) < 0.2 ? null : unit(i, 5) * 200 * DAY + 60_000;
+    const note = NOTES[Math.floor(unit(i, 6) * NOTES.length)] ?? '';
+    // Created before its last mail, by a different amount per alias.
+    const createdAgo = (lastMailAgo ?? 0) + (1 + unit(i, 7) * 100) * DAY;
+    return makeAlias(now, `g${i}`, email, state, forDomain, note, createdAgo, lastMailAgo);
   });
+}
+
+function sampleAliases(now: number): MaskedEmail[] {
+  const make = (
+    ...args: [string, string, MaskedEmail['state'], string, string, number, number | null]
+  ) => makeAlias(now, ...args);
   return [
     make(
       'm1',
@@ -63,7 +158,7 @@ function sampleAliases(now: number): MaskedEmail[] {
       'enabled',
       'https://github.com',
       'GitHub',
-      2 * day,
+      2 * DAY,
       3_600_000,
     ),
     make(
@@ -72,8 +167,8 @@ function sampleAliases(now: number): MaskedEmail[] {
       'enabled',
       'https://www.example.com',
       'Example shop',
-      9 * day,
-      3 * day,
+      9 * DAY,
+      3 * DAY,
     ),
     make(
       'm3',
@@ -81,13 +176,42 @@ function sampleAliases(now: number): MaskedEmail[] {
       'disabled',
       'https://news.example.org',
       'Newsletter',
-      30 * day,
+      30 * DAY,
       null,
+    ),
+    make(
+      'm4',
+      'bold.falcon.3306@fastmail.com',
+      'enabled',
+      'https://login.github.com',
+      'GitHub work account',
+      40 * DAY,
+      5 * DAY,
+    ),
+    make(
+      'm5',
+      'misty.river.9148@fastmail.com',
+      'deleted',
+      'https://shop.example.com',
+      'Old shop',
+      200 * DAY,
+      120 * DAY,
+    ),
+    make('m6', 'lucky.comet.2057@fastmail.com', 'enabled', '', '', 12 * DAY, null),
+    make(
+      'm7',
+      'quiet.willow.6612.with-a-really-long-address-part@fastmail.com',
+      'enabled',
+      'https://very-long-subdomain-name.example-company.co.uk',
+      'A very long note that goes on and on to show how the row truncates text that does not fit in a single line of the popup',
+      60 * DAY,
+      21 * DAY,
     ),
   ];
 }
 
-function seed(state: PreviewState, now: number): Record<string, unknown> {
+function seed(options: PreviewOptions, now: number): Record<string, unknown> {
+  const { state } = options;
   if (state === 'not-set-up') {
     return { [KEYS.connection]: INITIAL_CONNECTION, [KEYS.aliases]: [] };
   }
@@ -112,14 +236,24 @@ function seed(state: PreviewState, now: number): Record<string, unknown> {
             errorDetail: 'Fastmail didn’t respond (HTTP 503)',
           }
         : { ...base, status: 'invalid-token', errorDetail: 'Fastmail returned HTTP 401' };
-  return { [KEYS.connection]: connection, [KEYS.aliases]: sampleAliases(now) };
+  return {
+    [KEYS.connection]: connection,
+    [KEYS.aliases]:
+      options.aliases === null ? sampleAliases(now) : generatedAliases(now, options.aliases),
+  };
 }
 
-export function createPreviewPlatform(state: PreviewState): Platform {
+export function createPreviewPlatform(options: PreviewOptions): Platform {
+  const { site, copyFails } = options;
   return {
-    storage: createMemoryStore(seed(state, Date.now())),
-    clipboard: { writeText: () => Promise.resolve() },
-    currentSite: { get: () => Promise.resolve(null) },
+    storage: createMemoryStore(seed(options, Date.now())),
+    clipboard: {
+      writeText: () => (copyFails ? Promise.reject(new Error('preview')) : Promise.resolve()),
+    },
+    currentSite: {
+      get: () =>
+        Promise.resolve(site === null ? null : { origin: `https://${site}`, favIconUrl: null }),
+    },
     commands: {
       saveToken: () => Promise.resolve(),
       clearToken: () => Promise.resolve(),

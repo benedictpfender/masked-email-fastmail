@@ -1,5 +1,18 @@
 {
   "enabledPlugins": {
     "typescript-lsp@claude-plugins-official": true
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && { node_modules/.bin/oxfmt && node_modules/.bin/oxlint --type-aware --deny-warnings; } 1>&2 || exit 2",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
   }
 }

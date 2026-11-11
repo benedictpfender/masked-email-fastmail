@@ -26,6 +26,24 @@ export function formatDate(date: Date): string {
   return `${day} ${month} ${year}`;
 }
 
+const dateTimeFormat = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+/** "12 Mar 2025, 14:05" (24-hour). Built from parts for the same reason as formatDate. */
+export function formatDateTime(date: Date): string {
+  const parts = dateTimeFormat.formatToParts(date);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((p) => p.type === type)?.value ?? '';
+  const month = part('month').slice(0, 3);
+  return `${part('day')} ${month} ${part('year')}, ${part('hour')}:${part('minute')}`;
+}
+
 function plural(n: number, unit: string): string {
   return `${n} ${unit}${n === 1 ? '' : 's'} ago`;
 }

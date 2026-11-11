@@ -19,12 +19,20 @@
   --surface: #ffffff;
   --surface-grey: #f8f9fa; /* disabled and deleted rows */
   --surface-grey-2: #f5f6f8; /* Settings page background */
+  --tile-muted-surface: #e9ecef; /* tile of a disabled, deleted or no-site alias; --muted letter gives 5.06:1 (R39) */
+  --badge-surface: #eceef1;
 
   /* Accent */
   --accent: #2450d3;
   --accent-tint: #eef2fd;
   --on-accent: #ffffff;
   --on-accent-muted: rgb(255 255 255 / 0.82); /* §12.2: raised from 70% */
+
+  /* Interactive tints */
+  --hover-surface: #f1f3f6;
+  --chip-tint: rgb(20 23 28 / 0.06);
+  --chip-tint-hover: rgb(20 23 28 / 0.11);
+  --accent-tint-hover: rgb(36 80 211 / 0.16);
 
   /* Success */
   --success-switch: #2f8f5b;
@@ -56,6 +64,7 @@
   --text-button: 12.5px;
   --text-address: 12.5px;
   --text-body: 13px;
+  --text-tile-small: 10px;
 
   /* Shape */
   --radius-row: 10px;
@@ -65,6 +74,7 @@
   --radius-tile: 7px;
   --radius-tile-small: 5px;
   --radius-quiet: 6px;
+  --radius-mark: 2px;
 
   /* Size and spacing */
   --popup-width: 380px;
@@ -74,11 +84,18 @@
   --row-height: 50px;
   --tile: 28px;
   --tile-small: 18px;
+  --badge-height: 20px;
+  --details-padding: 10px 12px 8px;
+  --details-gap: 6px;
+  --details-icon: 14px;
   --header-height: 36px;
   --create-height: 40px;
   --footer-height: 36px;
   --menu-item-height: 30px;
   --quiet-height: 24px;
+  --section-height: 28px;
+  --sort-chip-height: 20px;
+  --sort-chip-padding: 6px;
   --quiet-padding: 8px;
   --settings-header-height: 44px;
   --settings-label-width: 92px;
@@ -93,8 +110,30 @@
   --field-actions-width: 56px; /* room for two 24px icon buttons */
   --list-indent: 18px;
   --section-gap: 16px;
+  --group-gap: 10px; /* between list groups */
+  --list-pad: 12px; /* above the search field, and below the last row */
   --heading-gap: 6px;
   --dots-spacing: 2px;
+  --search-height: 36px;
+  --search-button: 26px;
+  --search-chip-height: 24px;
+  --search-chip-x: 18px;
+  --kbd-size: 18px;
+  --divider-height: 18px;
+  --command-height: 30px;
+  --menu-width: 256px;
+  --menu-padding: 6px;
+  --menu-check-column: 14px;
+  --menu-icon-column: 15px;
+
+  /* Stacking: the header sits above the list so the command list can overlay it */
+  --z-header: 10;
+  --z-command-list: 1;
+  --z-menu: 20; /* the menu is portalled to body, above the header */
+
+  /* Shadow */
+  --shadow-popover: 0 8px 24px rgb(20 23 28 / 0.14);
+  --focus-glow: 0 0 0 3px rgb(36 80 211 / 0.15);
 
   /* Focus */
   --focus-ring: 2px solid var(--accent);

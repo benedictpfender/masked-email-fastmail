@@ -1,0 +1,192 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import type { Filter } from '../../core/list/filter';
+import { normaliseQuery } from '../../core/list/search';
+import { chooseSort, reverseSort, type SortKey, type SortPrefs } from '../../core/list/sort';
+import { buildListView, type ListView } from '../../core/list/view';
+import type { MaskedEmail } from '../../core/types';
+import { usePlatform } from '../platform';
+import { useCurrentSite } from './useCurrentSite';
+import { useSortPrefs } from './useSortPrefs';
+
+const COPIED_MS = 1_500;
+const COPY_FAILED_MS = 3_000;
+
+export interface CopyFeedback {
+  /** Counts copies, so a repeated result is a new value and its live region announces it again. */
+  seq: number;
+  id: string;
+  address: string;
+  kind: 'copied' | 'copy-failed';
+}
+
+/** Which control opened the funnel menu, so focus can return to it on close (R35). */
+export type MenuOpener = 'funnel' | 'chip';
+
+export interface ListViewModel {
+  /** False until the sort preference and the current site have been read. */
+  ready: boolean;
+  view: ListView;
+  filter: Filter;
+  query: string;
+  /** For row highlighting. `buildListView` takes the raw query. */
+  highlightQuery: string;
+  sort: SortPrefs;
+  expandedId: string | null;
+  collapsed: { site: boolean; other: boolean };
+  justCreatedId: string | null;
+  menuOpen: boolean;
+  menuOpener: MenuOpener;
+  chipRef: RefObject<HTMLButtonElement | null>;
+  copyFeedback: CopyFeedback | null;
+  setFilter: (filter: Filter) => void;
+  setQuery: (query: string) => void;
+  chooseSortKey: (key: SortKey) => void;
+  reverse: () => void;
+  // The row and group handlers are stable, so memoised rows do not rerender on unrelated changes.
+  toggleExpand: (id: string) => void;
+  toggleCollapse: (group: 'site' | 'other') => void;
+  setMenuOpen: (open: boolean) => void;
+  /** Opens the menu from the sort chip, or closes it when it is already open. */
+  toggleMenuFromChip: () => void;
+  copy: (alias: MaskedEmail) => void;
+}
+
+/**
+ * The list view's state and handlers (handoff §4, §5.3, §6). Filter, search, expansion, collapse
+ * and "Just created" are per open and live only in memory (§19); the sort persists.
+ */
+export function useListView(
+  aliases: readonly MaskedEmail[],
+  initialJustCreatedId: string | null,
+): ListViewModel {
+  const { clipboard } = usePlatform();
+  const { origin, loaded: siteLoaded } = useCurrentSite();
+  const { prefs: sort, setPrefs, loaded: sortLoaded } = useSortPrefs();
+
+  const [filter, setFilterState] = useState<Filter>('all');
+  const [query, setQueryState] = useState('');
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [collapsed, setCollapsed] = useState({ site: false, other: false });
+  const [justCreatedId, setJustCreatedId] = useState<string | null>(initialJustCreatedId);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuOpener, setMenuOpener] = useState<MenuOpener>('funnel');
+  const [copyFeedback, setCopyFeedback] = useState<CopyFeedback | null>(null);
+  const chipRef = useRef<HTMLButtonElement>(null);
+
+  const view = useMemo(
+    () => buildListView({ aliases, currentSite: origin, filter, sort, query, justCreatedId }),
+    [aliases, origin, filter, sort, query, justCreatedId],
+  );
+
+  // The latest sort, including a choice whose storage write has not come back yet, so two quick
+  // reverses compose instead of both starting from the same stored value.
+  const latestSort = useRef(sort);
+  useEffect(() => {
+    latestSort.current = sort;
+  }, [sort]);
+
+  // Copy feedback timer and the latest-copy token. A late clipboard result from an older copy,
+  // or from after unmount, must not show.
+  const feedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copyToken = useRef(0);
+  useEffect(
+    () => () => {
+      copyToken.current += 1;
+      if (feedbackTimer.current !== null) clearTimeout(feedbackTimer.current);
+    },
+    [],
+  );
+
+  const release = useCallback(() => {
+    setJustCreatedId(null);
+  }, []);
+
+  const toggleExpand = useCallback((id: string) => {
+    setExpandedId((current) => (current === id ? null : id));
+  }, []);
+
+  const toggleCollapse = useCallback((group: 'site' | 'other') => {
+    setCollapsed((current) => ({ ...current, [group]: !current[group] }));
+  }, []);
+
+  const copy = useCallback(
+    (alias: MaskedEmail) => {
+      if (feedbackTimer.current !== null) clearTimeout(feedbackTimer.current);
+      feedbackTimer.current = null;
+      copyToken.current += 1;
+      const token = copyToken.current;
+      void (async () => {
+        let kind: CopyFeedback['kind'] = 'copied';
+        try {
+          await clipboard.writeText(alias.email);
+        } catch {
+          kind = 'copy-failed';
+        }
+        if (token !== copyToken.current) return;
+        setCopyFeedback({ seq: token, id: alias.id, address: alias.email, kind });
+        feedbackTimer.current = setTimeout(
+          () => {
+            feedbackTimer.current = null;
+            setCopyFeedback(null);
+          },
+          kind === 'copied' ? COPIED_MS : COPY_FAILED_MS,
+        );
+      })();
+    },
+    [clipboard],
+  );
+
+  return {
+    ready: siteLoaded && sortLoaded,
+    view,
+    filter,
+    query,
+    highlightQuery: normaliseQuery(query),
+    sort,
+    expandedId,
+    collapsed,
+    justCreatedId,
+    menuOpen,
+    menuOpener,
+    chipRef,
+    copyFeedback,
+    setFilter(next) {
+      // R71: re-choosing the current filter changes nothing, so it keeps the expanded row.
+      if (next === filter) return;
+      setFilterState(next);
+      setExpandedId(null);
+      release();
+    },
+    setQuery(next) {
+      // The search field reports command text as '' too; only a real change releases.
+      if (next === query) return;
+      setQueryState(next);
+      release();
+    },
+    chooseSortKey(key) {
+      const next = chooseSort(key);
+      latestSort.current = next;
+      setPrefs(next);
+      release();
+    },
+    reverse() {
+      const next = reverseSort(latestSort.current);
+      latestSort.current = next;
+      setPrefs(next);
+      release();
+    },
+    toggleExpand,
+    toggleCollapse,
+    setMenuOpen(open) {
+      // Radix reports opens from the funnel trigger only; the chip goes through toggleMenuFromChip.
+      if (open) setMenuOpener('funnel');
+      setMenuOpen(open);
+    },
+    toggleMenuFromChip() {
+      // Either way focus ends on the chip: the menu returns it there on close.
+      setMenuOpener('chip');
+      setMenuOpen(!menuOpen);
+    },
+    copy,
+  };
+}

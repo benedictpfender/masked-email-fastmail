@@ -19,14 +19,35 @@
         "allow": ["**/*.css"]
       }
     ],
-    "typescript/consistent-return": "off"
+    "typescript/consistent-return": "off",
+    "react/exhaustive-effect-dependencies": "off"
   },
   "ignorePatterns": [".output/**", ".wxt/**", "design/**", "spikes/**"],
   "overrides": [
     {
-      "files": ["**/*.test.ts"],
+      "files": ["**/*.test.ts", "**/*.test.tsx"],
       "rules": {
         "unicorn/consistent-function-scoping": "off"
+      }
+    },
+    {
+      "files": ["src/core/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["react", "react/**", "react-dom", "react-dom/**"],
+                "message": "src/core must not import React (CLAUDE.md architecture rules)."
+              },
+              {
+                "group": ["wxt", "wxt/**", "#imports", "webextension-polyfill"],
+                "message": "src/core must not import WXT or extension APIs; use src/core/platform.ts."
+              }
+            ]
+          }
+        ]
       }
     }
   ]

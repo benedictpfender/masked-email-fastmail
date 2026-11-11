@@ -241,6 +241,20 @@ These are not yet applied to the prototypes. Fix them in the implementation, and
 5. **Create panel lines shift on edit.** A 30 px text line becomes a 34 px field, so the panel jumps about 8 px, and the note placeholder differs between the line ("Add a note") and the field ("Add a note (optional)"). Fix the height and use one string.
 6. **Smaller items:** the funnel menu has eight options; the search placeholder says "128 aliases" while All is Active plus Disabled; notes and long addresses truncate with no full-text tooltip; the empty-state copy refers to "New alias", which the button does not show; Disabled versus Deleted is not explained until a row is expanded.
 
+### Open conflicts from step 3 (for the designer)
+
+The step 3 build departs from the handoff or the prototype in these places. Each is a ruling in `docs/decisions.md`, awaiting the designer's agreement.
+
+- R22: the sort chip sits on the first sorted header (this site, else Other), not on Just created; §4 says "the first list header".
+- R23: section headers are 28 px tall (§5.4 says 26), the title and chevron are one toggle, and the chip is a 28 px target around a 20 px pill.
+- R38, R39: the letter-tile palette (eight colours, no red) and the grey tile for disabled and deleted aliases.
+- R60: on grey cards (disabled, deleted), faint text uses `--muted`, because `--text-faint` fails AA there.
+- R58: the Deleted badge can be wider than the switch column, so deleted addresses truncate sooner.
+- R65: the funnel button tints accent while the filter or sort is not the default.
+- O19: one sort wording everywhere: Last mail, Created, Address.
+- O20: "✓ Copied" replaces the note text on the row's second line.
+- O22: the funnel menu keeps all eight items in the prototype's design, with no filter explanations (P7).
+
 ## 13. Suggested build order
 
 1. Project scaffold with WXT: manifest, popup, background/event page, `web-ext run`, bundled fonts, tokens as CSS variables, and the core / UI / shell folder split from section 17.
