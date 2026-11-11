@@ -107,10 +107,18 @@ P8 (popup size and cold open), R70 (Esc by hand in the real popup), P6 (real Mas
 
 The tasks were run by subagents, strictly in sequence, in this order: 1 domain helpers, 2 options and wording, 3 JMAP create, 4 service and sync merge, 5 shell wiring, 6 CreateBar, 7 useCreate and App, 8 e2e, 9 docs. The original plan's task 6 (UI) was split into 6 (presentational) and 7 (hook and integration) for reviewability, so the remaining plan items shifted by one.
 
-The e2e result: `spikes/e2e_popup_create.py` 134 PASS, 0 FAIL, 1 SKIP (the real Esc, P15); `spikes/e2e_popup_list.py` 67 PASS, 0 FAIL, 2 SKIP, unchanged.
+The e2e result: `spikes/e2e_popup_create.py` 149 PASS, 0 FAIL, 1 SKIP (the real Esc, P15) after task 10; `spikes/e2e_popup_list.py` 66 PASS, 1 FAIL, 2 SKIP after task 10 (the 500-alias first-paint median, 105 ms against the 100 ms target, P8: borderline, deferred by the owner).
 
-The owner's live check (original task 9) is still to do, as is the by-hand Esc check in a headed Firefox (P15). Rulings added during the build are R89–R93; the fix wave added R94–R95.
+The owner's live check (original task 9) is still to do, as is the by-hand Esc check in a headed Firefox (P15). Rulings added during the build are R89–R93; the fix wave added R94–R95; task 10 added O27, R96 and R97.
 
 Renames against the plan: `CreateReply` became `CreateResult` (`core/create/service.ts`); the host-shape helpers, including `isLegalHost`, live in `core/create/host.ts` (not `domain.ts`, which imports them); `CreateArgs` is in `core/types.ts`.
 
 The final fix wave (after the whole-branch review) did the following. The host helpers moved to `host.ts` so the background no longer reaches `tldts` (R94, guarded by `src/shell/background-imports.test.ts`); the failed-create sync runs after the reply and Create waits only for startup (R95, `shell/extension/failure-sync.ts`); the JMAP create request lets `state: 'enabled'` win over a stray `state`; the note cut no longer leaves a lone surrogate or trailing whitespace; the popup waits for the address domain before its first paint; and the `[::1]` guard case, the `copy` JSDoc and the decisions and plan text were corrected. Measured popup size: P8.
+
+Task 10 (owner follow-ups, 2026-11-11): O27. An alias created while no popup was waiting is pinned under Just created on the next open (the background writes `unseenCreateId` with the aliases, R96; `useUnseenCreate` pins and removes it; R97: no expiry), and edits to the Create panel are blocked while a create runs (R84 amended; `disabled` on `EditableLine`, no-op handlers in `useCreate`). The e2e now covers both; the create e2e reads storage through the popup in the closed-popup group, because `popup.html` opened as a tab is a full popup and would consume the marker itself.
+
+### Known limitations
+
+- A create that timed out but reached Fastmail can leave a duplicate; there is no refetch-and-match (O26, P13, handoff §16). The owner accepted this.
+- If the popup closed before the create finished, the alias is pinned under Just created on the next open, not copied (O27, supersedes R81 in part).
+- Whether the clipboard write still has user activation after a slow create is unverified (R81, R83); the e2e fake answers instantly or within a few seconds.

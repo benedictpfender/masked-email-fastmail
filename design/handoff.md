@@ -121,6 +121,7 @@ Behaviour:
 - Creating is not optimistic, because the address is only known when Fastmail answers: the button shows a spinner and "Creating…", then "Copied" with a check for 1.5 s, and the options reset.
 - On failure a red footer attached to the panel says "Couldn’t create the alias. Try again." (no codes, no Retry button: press Create again). It keeps the options and fades out after about 6 s.
 - The new alias appears under "Just created" (only one at a time) and the list scrolls to it. It stays there with no timer until another is created, the view changes (filter, sort, order or search) or the popup reopens. Then it sits in its normal group.
+- While a create is running the three lines and the × are inert: no field opens and nothing changes (O27, R84). If the popup closes before the create finishes, the new alias is pinned under "Just created" the next time the popup opens, and it is not copied (O27, R96).
 - With a token problem the button is greyed and its tooltip says "Fix the Fastmail token in settings to create aliases".
 - Defaults (step 4): the prefix is the first label of the site's registrable domain (R72); the linked domain is the tab's host without `www.` (O24); a successful create clears an active search (O25).
 
@@ -386,6 +387,7 @@ Three different things can "close", and each behaves differently.
 - Timers that look like they "run" in the popup must be derived from timestamps: "Synced 1 min ago" comes from the stored last-synced time; the 9 s failure bar works out how long it has already been shown; the create-failure fade is local and simply restarts.
 - The 6 s Undo bar is the one case where closing matters. The delete is already sent (section 16), so if the popup closes during the window, Undo is gone and the alias is in the Deleted filter, where Restore still works.
 - Requests must never start from popup code, because they die with it (section 16).
+- A create that finishes after the popup closed leaves its alias id in storage; the next popup pins it under Just created and removes the marker (O27, R96). It is not copied: the clipboard needs the popup's own user gesture.
 
 **The background script goes idle.** In Firefox MV3 the background is an event page (not a service worker). It is suspended when idle, losing everything in memory, and woken by messages, alarms and other events. I believe the idle timeout is on the order of 30 seconds; verify in current Firefox documentation.
 
