@@ -1,0 +1,6 @@
+#!/bin/sh
+# Run the UI tests (Vitest browser mode on Playwright's Firefox) before every push.
+pnpm test:ui || {
+  echo "If Firefox is missing, run: pnpm browsers:install"
+  exit 1
+}
