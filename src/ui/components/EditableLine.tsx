@@ -88,6 +88,8 @@ export function EditableLine({
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== 'Enter' && event.key !== 'Escape') return;
+    // Enter or Esc that confirms or cancels an IME composition belongs to the IME, not to the field.
+    if (event.nativeEvent.isComposing) return;
     // Not R70's popup-closing Esc: the first Esc only ends the edit.
     event.preventDefault();
     event.stopPropagation();

@@ -4,6 +4,7 @@ import {
   ADDRESS_SUFFIX,
   COPIED,
   CREATE_FAILED,
+  CREATE_VERB,
   CREATED,
   CREATING,
   CREATING_ANNOUNCE,
@@ -16,6 +17,7 @@ import {
   LABEL_NOTE_FIELD,
   LABEL_OPTIONS,
   LABEL_PREFIX_FIELD,
+  lineButtonName,
   MAX_NOTE,
   MAX_PREFIX,
   NEW_ALIAS,
@@ -90,7 +92,7 @@ function MainLabel({
   if (label.kind === 'address') {
     return (
       <span className="create__label">
-        Create <span className="mono create__address">{label.prefix}</span>
+        {CREATE_VERB} <span className="mono create__address">{label.prefix}</span>
         <span className="mono create__address create__address--suffix">
           {ADDRESS_SUFFIX}
           {label.domain}
@@ -143,6 +145,11 @@ export function CreateBar({
   const domainShown = domainFlagged ? view.domainProblem : null;
   const prefixText = options.prefix;
   const hasDomain = options.domain !== '';
+  // The text of each line button, built once: it is both what is shown and (verbatim) part of the button's name.
+  const prefixSuffix = `${ADDRESS_SUFFIX}${addressDomain}`;
+  const prefixVisible = prefixText === '' ? PREFIX_EMPTY : `${prefixText}${prefixSuffix}`;
+  const noteVisible = options.note === '' ? NOTE_PLACEHOLDER : options.note;
+  const domainVisible = hasDomain ? options.domain : DOMAIN_PLACEHOLDER;
 
   const rootClass = [
     'create',
@@ -157,7 +164,7 @@ export function CreateBar({
       <div className="create__bar">
         <button
           type="button"
-          className={`create__button create__main${phase === 'creating' ? ' create__button--busy' : ''}`}
+          className={`create__button create__main${phase === 'idle' ? '' : ' create__button--inert'}${phase === 'creating' ? ' create__button--busy' : ''}`}
           aria-disabled={off}
           aria-describedby={describedBy}
           title={view.disabledReason ?? undefined}
@@ -170,7 +177,7 @@ export function CreateBar({
         </button>
         <button
           type="button"
-          className="create__button create__chevron"
+          className={`create__button create__chevron${phase === 'creating' ? ' create__button--inert' : ''}`}
           aria-label={LABEL_OPTIONS}
           aria-expanded={panelShown}
           aria-controls={panelShown ? panelId : undefined}
@@ -205,7 +212,7 @@ export function CreateBar({
               onStopEditing={() => {
                 onEditing(null);
               }}
-              textLabel={LABEL_EDIT_PREFIX}
+              textLabel={lineButtonName(LABEL_EDIT_PREFIX, prefixVisible)}
               text={
                 prefixText === '' ? (
                   <span className="create-line__label create-line__label--faint">
@@ -218,10 +225,7 @@ export function CreateBar({
                     >
                       {prefixText}
                     </span>
-                    <span className="mono create-line__suffix">
-                      {ADDRESS_SUFFIX}
-                      {addressDomain}
-                    </span>
+                    <span className="mono create-line__suffix">{prefixSuffix}</span>
                   </>
                 )
               }
@@ -234,10 +238,7 @@ export function CreateBar({
               {...(prefixText === '' ? {} : { widthCh: prefixText.length + 0.5 })}
               after={
                 prefixText === '' ? null : (
-                  <span className="create-line__suffix">
-                    {ADDRESS_SUFFIX}
-                    {addressDomain}
-                  </span>
+                  <span className="create-line__suffix">{prefixSuffix}</span>
                 )
               }
               problem={view.prefixProblem !== null}
@@ -258,12 +259,12 @@ export function CreateBar({
             onStopEditing={() => {
               onEditing(null);
             }}
-            textLabel={LABEL_EDIT_NOTE}
+            textLabel={lineButtonName(LABEL_EDIT_NOTE, noteVisible)}
             text={
               <span
                 className={`create-line__label${options.note === '' ? ' create-line__label--faint' : ''}`}
               >
-                {options.note === '' ? NOTE_PLACEHOLDER : options.note}
+                {noteVisible}
               </span>
             }
             fieldLabel={LABEL_NOTE_FIELD}
@@ -285,7 +286,7 @@ export function CreateBar({
                 onEditing(null);
               }}
               onCommit={onCommitDomain}
-              textLabel={LABEL_EDIT_DOMAIN}
+              textLabel={lineButtonName(LABEL_EDIT_DOMAIN, domainVisible)}
               text={
                 <span
                   className={`mono create-line__label${
@@ -296,7 +297,7 @@ export function CreateBar({
                       : ' create-line__label--faint'
                   }`}
                 >
-                  {hasDomain ? options.domain : DOMAIN_PLACEHOLDER}
+                  {domainVisible}
                 </span>
               }
               fieldLabel={LABEL_DOMAIN_FIELD}

@@ -17,7 +17,7 @@
   font-weight: 600;
 }
 
-.create__button:hover:not([aria-disabled='true'], .create__button--busy) {
+.create__button:hover:not([aria-disabled='true'], .create__button--inert) {
   filter: brightness(var(--hover-brightness));
 }
 
@@ -31,6 +31,11 @@
   background: var(--disabled-surface);
   color: var(--muted);
   cursor: not-allowed;
+}
+
+/* A press does nothing (creating, copied, created): no hover brightening. */
+.create__button--inert {
+  cursor: default;
 }
 
 .create__button--busy {
@@ -142,12 +147,12 @@
 }
 
 .create-line--field {
-  border-color: var(--border-strong);
+  border-color: var(--faint); /* 3.15:1, the non-text boundary of a field (§12.2) */
   background: var(--surface);
 }
 
 .create-line--field:hover {
-  border-color: var(--faint);
+  border-color: var(--muted);
 }
 
 .create-line--field:focus-within {

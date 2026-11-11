@@ -33,3 +33,13 @@ export const LABEL_DOMAIN_FIELD = 'Linked domain';
 
 export const MAX_NOTE = 200;
 export const MAX_PREFIX = 64;
+
+export const CREATE_VERB = 'Create';
+
+/**
+ * Accessible name of a text-line button: the action, then the visible text verbatim, so the name
+ * contains what is shown (WCAG 2.5.3) and assistive technology still hears the value (R55).
+ */
+export function lineButtonName(action: string, visibleText: string): string {
+  return `${action}: ${visibleText}`;
+}
