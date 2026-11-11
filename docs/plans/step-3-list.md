@@ -1,6 +1,6 @@
 # Plan: Step 3: the list
 
-> **Status: approved by the owner (2026-11-10); implementing with subagent-driven development on `step-3-list`.** Owner decisions are O16–O23 and rulings R22–R51 in `docs/decisions.md`.
+> **Status: Implemented on `step-3-list` (2026-11-11); not yet merged.** Owner decisions are O16–O23 and rulings R22–R68 in `docs/decisions.md`.
 
 Spec: `design/handoff.md` §4, §5.1, §5.3, §5.4, §6, §8, §10–§12, §13 step 3, §20 ("Very large accounts", "Registrable-domain matching", "Pages with no domain", "Clipboard"). Owner decisions O1–O23 and rulings R1–R21 in `docs/decisions.md`. Repo rules: `CLAUDE.md`. Prototype reference: the Popup, Popup header, Section label and Alias row components (unpacked for reading only; nothing is copied).
 
