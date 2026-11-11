@@ -119,10 +119,15 @@
   --kbd-size: 18px;
   --divider-height: 18px;
   --command-height: 30px;
+  --menu-width: 256px;
+  --menu-padding: 6px;
+  --menu-check-column: 14px;
+  --menu-icon-column: 15px;
 
   /* Stacking: the header sits above the list so the command list can overlay it */
   --z-header: 10;
   --z-command-list: 1;
+  --z-menu: 20; /* the menu is portalled to body, above the header */
 
   /* Shadow */
   --shadow-popover: 0 8px 24px rgb(20 23 28 / 0.14);

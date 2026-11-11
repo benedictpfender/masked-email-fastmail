@@ -26,11 +26,15 @@ const CHIP_ICON: Record<Filter, ReactNode> = {
   deleted: <DeletedIcon size={14} />,
 };
 
-/** True when a `/` keystroke belongs to the field that has focus rather than to the shortcut. */
+/**
+ * True when a `/` keystroke belongs to what has focus rather than to the shortcut: a text field,
+ * or an open menu (the funnel menu is portalled out of the header; `/` is a typeahead key there).
+ */
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   return (
     target.isContentEditable ||
+    target.closest('[role="menu"]') !== null ||
     target instanceof HTMLInputElement ||
     target instanceof HTMLTextAreaElement ||
     target instanceof HTMLSelectElement
