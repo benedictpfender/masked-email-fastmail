@@ -1,8 +1,8 @@
 # Plan: Step 4: the create flow
 
-> **Status: Proposed (2026-11-11), awaiting owner approval. Nothing is built.** Owner decisions are O24–O26 and rulings R72–R88 in `docs/decisions.md`; known gaps P13–P14.
+> **Status: Implemented on `step-4-create` (2026-11-11); not yet merged.** Owner decisions are O24–O26 and rulings R72–R93 in `docs/decisions.md`; known gaps P13–P15.
 
-Spec: `design/handoff.md` §4, §5.2, §6, §7, §10–§12 (item 5), §13 step 4, §14, §16, §19, §20. Owner decisions O1–O26 and rulings R1–R88. Repo rules: `CLAUDE.md`. Prototype reference: the Create bar component (unpacked for reading only; nothing is copied).
+Spec: `design/handoff.md` §4, §5.2, §6, §7, §10–§12 (item 5), §13 step 4, §14, §16, §19, §20. Owner decisions O1–O26 and rulings R1–R93. Repo rules: `CLAUDE.md`. Prototype reference: the Create bar component (unpacked for reading only; nothing is copied).
 
 ## Goal
 
@@ -102,3 +102,11 @@ Each task is one commit (or a few small ones) on branch `step-4-create`. The pre
 ## Open items carried (not for this step)
 
 P8 (popup size and cold open), R70 (Esc by hand in the real popup), P6 (real Masked-Email-only token; task 9 can close it), P4/O18 (UI test harness before step 5), O8/O9 (data-collection declaration and extension ID before AMO), designer sign-off on the §12 "Open conflicts".
+
+## As built
+
+The tasks were run by subagents, strictly in sequence, in this order: 1 domain helpers, 2 options and wording, 3 JMAP create, 4 service and sync merge, 5 shell wiring, 6 CreateBar, 7 useCreate and App, 8 e2e, 9 docs. The original plan's task 6 (UI) was split into 6 (presentational) and 7 (hook and integration) for reviewability, so the remaining plan items shifted by one.
+
+The e2e result: `spikes/e2e_popup_create.py` 134 PASS, 0 FAIL, 1 SKIP (the real Esc, P15); `spikes/e2e_popup_list.py` 67 PASS, 0 FAIL, 2 SKIP, unchanged.
+
+The owner's live check (original task 9) is still to do, as is the by-hand Esc check in a headed Firefox (P15). Rulings added during the build are R89–R93.

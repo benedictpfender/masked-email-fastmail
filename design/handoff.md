@@ -122,6 +122,7 @@ Behaviour:
 - On failure a red footer attached to the panel says "Couldn’t create the alias. Try again." (no codes, no Retry button: press Create again). It keeps the options and fades out after about 6 s.
 - The new alias appears under "Just created" (only one at a time) and the list scrolls to it. It stays there with no timer until another is created, the view changes (filter, sort, order or search) or the popup reopens. Then it sits in its normal group.
 - With a token problem the button is greyed and its tooltip says "Fix the Fastmail token in settings to create aliases".
+- Defaults (step 4): the prefix is the first label of the site's registrable domain (R72); the linked domain is the tab's host without `www.` (O24); a successful create clears an active search (O25).
 
 ### 5.3 Header: search, filter, sort
 
@@ -238,12 +239,12 @@ These are not yet applied to the prototypes. Fix them in the implementation, and
 2. **Low-contrast greys.** `#8A929C` on white is 3.15:1 and fails for text. Use `#5B6470` (6.0:1) or at least `#6B7480` (about 4.6:1) for the `.xxxxx@domain` suffix, "Add a note", "No site", deleted-row addresses and placeholders. Keep `#8A929C` for non-text only, and darken the dashed underline and field borders to reach 3:1. The white suffix at 70% on the blue button is 4.08:1, so raise it to 80 to 85%. The disabled tile letter (white at 45% opacity) is 2.9:1.
 3. **Sort wording is inconsistent.** The chip says "Newest mail", the menu says "Recent mail", and the hint says "Newest mail first". Use one name everywhere, and make clear what the chip changes.
 4. **Header controls are small and numerous.** Title, sort chip (99 x 20) and chevron (24 x 24) are three tab stops for one header. Merge the title and chevron into one toggle and make the chip at least 28 px tall.
-5. **Create panel lines shift on edit.** A 30 px text line becomes a 34 px field, so the panel jumps about 8 px, and the note placeholder differs between the line ("Add a note") and the field ("Add a note (optional)"). Fix the height and use one string.
+5. **Create panel lines shift on edit.** A 30 px text line becomes a 34 px field, so the panel jumps about 8 px, and the note placeholder differs between the line ("Add a note") and the field ("Add a note (optional)"). Fix the height and use one string. Fixed in step 4 (R86).
 6. **Smaller items:** the funnel menu has eight options; the search placeholder says "128 aliases" while All is Active plus Disabled; notes and long addresses truncate with no full-text tooltip; the empty-state copy refers to "New alias", which the button does not show; Disabled versus Deleted is not explained until a row is expanded.
 
-### Open conflicts from step 3 (for the designer)
+### Open conflicts from steps 3 and 4 (for the designer)
 
-The step 3 build departs from the handoff or the prototype in these places. Each is a ruling in `docs/decisions.md`, awaiting the designer's agreement.
+The step 3 and step 4 builds depart from the handoff or the prototype in these places. Each is a ruling in `docs/decisions.md`, awaiting the designer's agreement.
 
 - R22: the sort chip sits on the first sorted header (this site, else Other), not on Just created; §4 says "the first list header".
 - R23: section headers are 28 px tall (§5.4 says 26), the title and chevron are one toggle, and the chip is a 28 px target around a 20 px pill.
@@ -254,6 +255,12 @@ The step 3 build departs from the handoff or the prototype in these places. Each
 - O19: one sort wording everywhere: Last mail, Created, Address.
 - O20: "✓ Copied" replaces the note text on the row's second line.
 - O22: the funnel menu keeps all eight items in the prototype's design, with no filter explanations (P7).
+- R72: the automatic prefix comes from the registrable domain (`login.github.com` gives `github`), not the first label of the typed host as in the prototype.
+- R73: valid domains include `localhost`, IP addresses and punycode TLDs, which the prototype's regex rejects.
+- R75: the prefix message reads "Letters, numbers and _ only (max 64)", without "lowercase".
+- R77: the chevron greys only for token problems; invalid options grey the main button only.
+- R78: the button's suffix is white at 85%, and the focus ring on the blue button is `--ink`.
+- R90: each panel line button's accessible name is "<action>: <visible text>" (for example "Edit note: Receipts").
 
 ## 13. Suggested build order
 
@@ -305,7 +312,7 @@ Rules, kept deliberately small:
 
 - One request in flight per alias; if the user changes the same alias again, the latest change wins. Setting a state is idempotent, so a duplicate or out-of-order retry does no harm.
 - A sync that lands while a change is pending must not flicker the row back; apply pending changes over the fresh list.
-- Create is not optimistic. If a create request times out, refetch the list and look for a new alias matching the same site and note before offering Create again, so a retry cannot make a duplicate.
+- Create is not optimistic. A create is decided by Fastmail's response alone (O26): a `created` answer is success, and a `notCreated` answer, a 4xx or a method error is a definite failure. After a timeout or network error there is no refetch-and-match; the user sees the failure footer and can press Create again, so a timed-out create that did reach Fastmail can leave a duplicate (O26, P13). After any failure the background runs the ordinary sync (R80).
 - Undo and Restore are state changes back to enabled; delete is optimistic and may be sent straight away (see the verification note in section 3).
 - The request batching and `ifInState` concurrency checks that JMAP offers are worth adding only if problems show up. After a failure, a resync covers the case where the list changed in the Fastmail web app.
 - Do not add a data-fetching library such as TanStack Query: its persisted and paused mutations run in the popup, which is the part that dies, and its cache would duplicate the one the background script already holds.
@@ -385,7 +392,7 @@ Three different things can "close", and each behaves differently.
 - Treat the background script as stateless. Keep the token, cache, pending changes and failure records in storage, and reload them whenever it wakes.
 - Write a pending change to storage before sending its request. If the page is suspended mid-request, the next wake finds the pending record, resyncs, and either clears it (the change landed) or retries it. Retrying a state change is safe because setting a state is idempotent.
 - Keep requests short, with a timeout. It is not certain that Firefox keeps an event page alive while a request is in flight, so do a short spike early: send a request, close the popup, and check that the change lands and the failure path works.
-- Never retry a create automatically. Resync and look for a matching new alias first (section 16).
+- Never retry a create automatically. A create is decided by the response alone, with no check for a matching alias (O26, section 16).
 - Optional background refresh: use the `alarms` API at a low frequency (for example every 15 to 30 minutes), and always sync when the popup opens if the cache is stale.
 - Cache the session resource (API URL, account id) in storage. Refetch it on a 401 or an unexpected state error.
 
@@ -440,18 +447,20 @@ A checklist of things the design and the sections above do not fully settle. Ite
 | Telemetry | None. No analytics, and no remote logging.                                                                                                                                              |
 | Release   | Version with semantic versioning, keep a changelog, and sign through addons.mozilla.org (listed or self-distributed).                                                                   |
 
-**Open questions after step 3**
+**Open questions after step 4**
 
 Each item points to its record in `docs/decisions.md`.
 
 | Item | Note | Record |
 | --- | --- | --- |
 | Popup size and first open | The popup's JavaScript grew from 238 KB to 476 KB in step 3 (tldts and Radix). With 500 aliases the real popup paints in 93 ms (median), but the first open after a trigger took 116–125 ms, over the 100 ms target. Decide: accept, switch to `tldts-icann` (about −45 KB, same behaviour with private domains ignored), or optimise. | P8, O23, R63 |
-| Esc in the real popup | The first Esc in the search field should only leave the field; the second closes the popup. This is reasoned from the code but not tested in the real toolbar popup. Check it by hand. | R70 |
+| Esc in the real popup | The first Esc in the search field should only leave the field; the second closes the popup. The same applies to a panel field in the Create panel (Esc returns to the text line). This is reasoned from the code but not tested in the real toolbar popup: under headless Firefox 159 a real Esc closed the popup before the page saw it. Check both by hand in a headed Firefox. | P15, R70, R85 |
 | Real Masked-Email-only token | The extension has not yet been run with a real token that has Masked Email access only (accepted-token path, account address, alias list). | P6 |
+| Live create check | The owner runs one real create from the built extension against Fastmail with a real token: check the copied address, the stored `forDomain` and the grouping. It may also close P6. | P6, P14, O24 |
+| Duplicate after a timed-out create | A create that timed out but reached Fastmail can leave a duplicate, because there is no refetch-and-match (the owner accepted this). | O26, P13 |
 | UI test harness | Due before step 5 (optimistic updates): Vitest browser mode on Playwright's Firefox. | P4, O18 |
-| Designer sign-off | The step 3 departures from the handoff and the prototype, listed in §12 "Open conflicts from step 3". | R22, R23, R38, R39, R58, R60, R65, O19, O20, O22 |
+| Designer sign-off | The step 3 and step 4 departures from the handoff and the prototype, listed in §12 "Open conflicts from steps 3 and 4". | R22, R23, R38, R39, R58, R60, R65, R72, R73, R75, R77, R78, R90, O19, O20, O22 |
 | Disabled vs Deleted | Only an expanded row and the `:deleted` command explain the difference; the funnel menu doesn't, by owner decision. Revisit if users confuse the two. | P7, O22 |
 | Menu over the sort chip | At 380 px the open funnel menu covers the site group's sort chip. | P11 |
 | Highlight under the ellipsis | A search match late in a long note can be hidden by the note's ellipsis. | P12 |
-| e2e coverage | Keyboard behaviour inside the real toolbar popup, the Address sort, the Just created group, collapsing Other aliases, the "Couldn’t copy" path and the footer are not e2e-tested. The script relies on Firefox internals (written against 159.0.1) and writes an alias address to the system clipboard on every run. | P9, P10 |
+| e2e coverage | Keyboard behaviour inside the real toolbar popup (including a real Esc), the Address sort, collapsing Other aliases and the "Couldn’t copy" path are not e2e-tested. The create flow, the Just created group and the footer failure path are, by `spikes/e2e_popup_create.py` against a fake Fastmail. The scripts rely on Firefox internals (written against 159.0.1) and write an alias address to the system clipboard on every run. | P9, P10 |
