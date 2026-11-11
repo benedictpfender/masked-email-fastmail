@@ -6,6 +6,7 @@ import {
   isCreateMessage,
   type ConnectionMessage,
 } from '../shell/extension/messages';
+import { failureSync } from '../shell/extension/failure-sync';
 import { createExtensionStore } from '../shell/extension/storage';
 
 // Event page (MV3, non-persistent). Treat as stateless: it is suspended when idle and
@@ -28,12 +29,17 @@ export default defineBackground({
         }),
     });
     const service = createConnectionService({ store, client, now: () => Date.now() });
-    // A failed create runs the ordinary sync (R80).
-    const createService = createCreateService({ store, client, onFailure: () => service.sync() });
+    // A failed create runs the ordinary sync (R80), after the reply and not awaited by it (R95).
+    const createService = createCreateService({
+      store,
+      client,
+      onFailure: failureSync(() => service.sync()),
+    });
 
-    const ready = service
-      .startup()
-      .then(({ needsSync }) => (needsSync ? service.sync() : undefined));
+    // Create waits only for startup (O26: available at once); the connection messages also
+    // wait for the follow-up sync.
+    const started = service.startup();
+    const ready = started.then(({ needsSync }) => (needsSync ? service.sync() : undefined));
 
     const dispatch = (message: ConnectionMessage): Promise<void> => {
       switch (message.type) {
@@ -50,7 +56,7 @@ export default defineBackground({
     // oxlint-disable-next-line typescript/no-misused-promises
     browser.runtime.onMessage.addListener((message: unknown) => {
       if (isCreateMessage(message)) {
-        return ready
+        return started
           .then(() => createService.create(message.options))
           .catch(() => ({ ok: false }) as const);
       }
