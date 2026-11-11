@@ -1,6 +1,11 @@
 import { createConnectionService } from '../core/connection/service';
+import { createCreateService } from '../core/create/service';
 import { createJmapClient } from '../core/jmap/client';
-import { isConnectionMessage, type ConnectionMessage } from '../shell/extension/messages';
+import {
+  isConnectionMessage,
+  isCreateMessage,
+  type ConnectionMessage,
+} from '../shell/extension/messages';
 import { createExtensionStore } from '../shell/extension/storage';
 
 // Event page (MV3, non-persistent). Treat as stateless: it is suspended when idle and
@@ -10,21 +15,21 @@ import { createExtensionStore } from '../shell/extension/storage';
 export default defineBackground({
   type: 'module',
   main() {
-    const service = createConnectionService({
-      store: createExtensionStore({ hideSecrets: false }),
-      // Only these options are passed on, so the default redirect handling (which strips
-      // Authorization on a cross-origin redirect) stays in force.
-      client: createJmapClient({
-        fetch: (url, init) =>
-          fetch(url, {
-            method: init.method,
-            headers: init.headers,
-            ...(init.body !== undefined ? { body: init.body } : {}),
-            signal: init.signal,
-          }),
-      }),
-      now: () => Date.now(),
+    const store = createExtensionStore({ hideSecrets: false });
+    // Only these options are passed on, so the default redirect handling (which strips
+    // Authorization on a cross-origin redirect) stays in force.
+    const client = createJmapClient({
+      fetch: (url, init) =>
+        fetch(url, {
+          method: init.method,
+          headers: init.headers,
+          ...(init.body !== undefined ? { body: init.body } : {}),
+          signal: init.signal,
+        }),
     });
+    const service = createConnectionService({ store, client, now: () => Date.now() });
+    // A failed create runs the ordinary sync (R80).
+    const createService = createCreateService({ store, client, onFailure: () => service.sync() });
 
     const ready = service
       .startup()
@@ -44,6 +49,11 @@ export default defineBackground({
     // Returning a promise from onMessage is the WebExtension way to reply asynchronously.
     // oxlint-disable-next-line typescript/no-misused-promises
     browser.runtime.onMessage.addListener((message: unknown) => {
+      if (isCreateMessage(message)) {
+        return ready
+          .then(() => createService.create(message.options))
+          .catch(() => ({ ok: false }) as const);
+      }
       if (!isConnectionMessage(message)) return undefined;
       return ready
         .then(() => dispatch(message))

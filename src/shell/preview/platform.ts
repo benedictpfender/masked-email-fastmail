@@ -23,6 +23,8 @@ export interface PreviewOptions {
   justCreated: string | null;
   /** `?copy=fail`: make the clipboard reject, to see the failure feedback. */
   copyFails: boolean;
+  /** `?createFail=1`: make Create fail after its delay, to see the failure feedback. */
+  createFails: boolean;
 }
 
 const MAX_GENERATED = 2000;
@@ -53,6 +55,7 @@ export function parsePreviewOptions(search: string): PreviewOptions {
         : null,
     justCreated: justCreated === '' ? null : justCreated,
     copyFails: params.get('copy') === 'fail',
+    createFails: params.get('createFail') === '1',
   };
 }
 
@@ -243,10 +246,35 @@ function seed(options: PreviewOptions, now: number): Record<string, unknown> {
   };
 }
 
+const CREATE_DELAY_MS = 900;
+const DEFAULT_PREFIX = 'quiet.heron';
+
+function randomLetters(n: number): string {
+  return Array.from({ length: n }, () =>
+    String.fromCharCode(97 + Math.floor(Math.random() * 26)),
+  ).join('');
+}
+
 export function createPreviewPlatform(options: PreviewOptions): Platform {
-  const { site, copyFails } = options;
+  const { site, copyFails, createFails } = options;
+  const storage = createMemoryStore(seed(options, Date.now()));
+  let created = 0;
+  // Appends are read-modify-write on the store, so run them one at a time.
+  let appending: Promise<unknown> = Promise.resolve();
+
+  const append = (alias: MaskedEmail): Promise<void> => {
+    const run = async (): Promise<void> => {
+      await appending;
+      const current = await storage.get<MaskedEmail[]>(KEYS.aliases);
+      await storage.set({ [KEYS.aliases]: [...(current ?? []), alias] });
+    };
+    const next = run();
+    appending = next.catch(() => undefined);
+    return next;
+  };
+
   return {
-    storage: createMemoryStore(seed(options, Date.now())),
+    storage,
     clipboard: {
       writeText: () => (copyFails ? Promise.reject(new Error('preview')) : Promise.resolve()),
     },
@@ -258,6 +286,26 @@ export function createPreviewPlatform(options: PreviewOptions): Platform {
       saveToken: () => Promise.resolve(),
       clearToken: () => Promise.resolve(),
       sync: () => Promise.resolve(),
+    },
+    aliases: {
+      async create(args) {
+        await new Promise((resolve) => setTimeout(resolve, CREATE_DELAY_MS));
+        if (createFails) return { ok: false };
+        created += 1;
+        const alias: MaskedEmail = {
+          id: `preview-${created}`,
+          email: `${args.emailPrefix ?? DEFAULT_PREFIX}.${randomLetters(5)}@fastmail.com`,
+          state: 'enabled',
+          forDomain: args.forDomain ?? '',
+          description: args.description ?? '',
+          createdAt: new Date().toISOString(),
+          lastMessageAt: null,
+          createdBy: 'Masked Email for Fastmail',
+          url: null,
+        };
+        await append(alias);
+        return { ok: true, alias };
+      },
     },
   };
 }
