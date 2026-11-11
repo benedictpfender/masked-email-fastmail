@@ -1,4 +1,7 @@
+import { createRequire } from 'node:module';
 import { defineConfig } from 'wxt';
+
+const require = createRequire(import.meta.url);
 
 // Firefox-only, Manifest V3, event-page background. Spec: design/handoff.md.
 export default defineConfig({
@@ -7,6 +10,14 @@ export default defineConfig({
   manifestVersion: 3,
   browser: 'firefox',
   targetBrowsers: ['firefox'],
+  vite: () => ({
+    resolve: {
+      alias: [
+        // Bundle size: tldts's ES source bundles to a 506 KB popup chunk, its prebuilt minified build to 367 KB.
+        { find: /^tldts$/, replacement: require.resolve('tldts/dist/index.esm.min.js') },
+      ],
+    },
+  }),
   // Bundles are minified so the popup opens fast; `npm run zip` also produces the
   // sources zip AMO reviewers need (handoff §20 "Add-on review").
   zip: { sourcesRoot: '.', excludeSources: ['design/**', 'spikes/**'] },
