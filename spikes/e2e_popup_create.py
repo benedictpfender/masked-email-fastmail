@@ -684,6 +684,8 @@ try:
         check("5 create: the cache holds the merged row (state, forDomain https://github.com, description, email)",
               len(cached) == 1 and cached[0]["forDomain"] == SITE and cached[0]["description"] == "e2e note" and cached[0]["state"] == "enabled"
               and cached[0]["email"] == new["email"], cached)
+        check("5 create: no unseenCreateId is left in storage.local (the popup that pinned it dropped the marker, R96)",
+              storage_get_ui("unseenCreateId") is None, storage_get_ui("unseenCreateId"))
         # a second create with no note: nothing empty is sent
         FAKE.create_delay = 0
         wait_for(lambda: main_label() == CREATE_LABEL, 3)
@@ -779,10 +781,29 @@ try:
         check("7 hang: while the request hangs the button reads 'Creating…'", main_label() == "Creating…", main_label())
         press_create(); time.sleep(0.4)
         check("7 hang: a second press while it runs sends nothing more", len(FAKE.creates) == 1, len(FAKE.creates))
+        # edits are blocked while the create runs (R84, O27): inert, never the disabled attribute (R11)
+        before_lines = [line_text(n) for n in range(3)]
+        before_label = main_label()
+        for n in range(3): click(LINE_SELECTORS[n] + " .create-line__text")
+        click(LINE_SELECTORS[2] + " .create-line__clear")
+        time.sleep(0.3)
+        check("7 hang: clicking each of the three lines opens no field", not any(exists(sel + " .create-line__input") for sel in LINE_SELECTORS), [exists(sel + " .create-line__input") for sel in LINE_SELECTORS])
+        check("7 hang: ... and the × clears nothing, so the options are unchanged",
+              [line_text(n) for n in range(3)] == before_lines and exists(LINE_SELECTORS[2] + " .create-line__clear") and main_label() == before_label == "Creating…",
+              ([line_text(n) for n in range(3)], before_lines, main_label()))
+        inert = ev("return [...document.querySelectorAll('.create__panel .create-line__text, .create__panel .create-line__clear')].map(b => [b.getAttribute('aria-disabled'), b.disabled]);")
+        check("7 hang: the three text buttons and the × are aria-disabled='true' and not disabled (R11)", len(inert) == 4 and all(i == ["true", False] for i in inert), inert)
+        check("7 hang: still only the one request", len(FAKE.creates) == 1, len(FAKE.creates))
         shown = wait_for(lambda: exists(".create__failure"), 16, 0.1)
         t_fail = time.time() - t0
         check("7 hang: after the client's 12 s timeout the same red footer appears", bool(shown) and text_of(".create__failure") == CREATE_FAILED and 11.0 < t_fail < 14.5, f"{t_fail:.1f} s, {text_of('.create__failure')}")
         check("7 hang: panel and options kept, no row added", exists(".create__panel") and line_text(1) == "slow one" and snap()["groups"][0]["label"] != "Just created", line_text(1))
+        check("7 hang: after the failure the lines are editable again (aria-disabled gone) and the options are unchanged",
+              ev("return [...document.querySelectorAll('.create__panel .create-line__text, .create__panel .create-line__clear')].every(b => !b.hasAttribute('aria-disabled'));")
+              and [line_text(n) for n in range(3)] == before_lines, [line_text(n) for n in range(3)])
+        edit_line(1)
+        check("7 hang: ... a click on the note line opens its field, holding the unchanged note", exists(LINE_SELECTORS[1] + " .create-line__input") and field_value(1) == "slow one", field_value(1))
+        keys(ENTER)
         FAKE.create_mode = "created"; FAKE.create_delay = 0
         press_create()
         wait_for(lambda: len(FAKE.creates) == 2, 3)
@@ -813,6 +834,8 @@ try:
 
     # ================= R81 / P13: the popup closes while the create is running =================
     def closed_popup():
+        # Nothing here may load popup.html as a tab (to_ext_page) before the popup is reopened: that page is a
+        # full popup too and would take the marker itself. Storage is read through the popup instead.
         set_clipboard("e2e-sentinel")
         fresh(site=True, fake={"create_delay": 2.0})
         open_panel(); press_create()
@@ -820,16 +843,48 @@ try:
         close_popup()
         time.sleep(3.5)
         new = FAKE.aliases[-1]
-        to_ext_page()
-        cached = [a for a in storage_get("aliases") if a["id"] == new["id"]]
+        open_popup(); wait_for(lambda: exists(".alias-row"), 8); time.sleep(0.5)
+        cached = [a for a in storage_get_ui("aliases") if a["id"] == new["id"]]
         check("R81: a create that finishes after the popup closed is still cached by the background", len(cached) == 1 and cached[0]["forDomain"] == SITE, cached)
-        check("R81: ... but it was not copied (the clipboard still holds the sentinel)", clipboard_text() == "e2e-sentinel", clipboard_text())
-        m.cmd("WebDriver:Navigate", {"url": f"http://github.com:{page_port}/"}); time.sleep(0.4)
-        open_popup(); wait_for(lambda: exists(".alias-row"), 8); time.sleep(0.3)
         s = snap()
-        check("R81: ... and when the popup is opened again the alias is listed, not pinned under Just created",
-              s["groups"][0]["label"] == "github.com" and new["email"] in s["groups"][0]["rows"], [(g["label"], g["count"]) for g in s["groups"]])
+        check("O27: when the popup is opened again the new alias is pinned alone under Just created at the top",
+              s["groups"][0]["label"] == "Just created" and s["groups"][0]["rows"] == [new["email"]], [(g["label"], g["count"]) for g in s["groups"]])
+        check("R81/O27: ... it was not copied (the clipboard still holds the sentinel)", clipboard_text() == "e2e-sentinel", clipboard_text())
+        gone = wait_for(lambda: storage_get_ui("unseenCreateId") is None, 3)
+        check("O27: ... and the marker is gone afterwards (R96)", bool(gone), storage_get_ui("unseenCreateId"))
+        # a marker that names an alias that is not cached must not break the popup, and stays until consumed (R97)
+        popup_eval("return window.browser.storage.local.set({unseenCreateId: 'no-such-alias'}).then(() => 'ok');")
+        time.sleep(0.4)
+        check("O27: a marker naming an alias that is not cached, arriving while the popup is open, pins nothing and breaks nothing",
+              snap()["groups"][0]["rows"] == [new["email"]] and exists(".alias-row"), snap()["groups"][0])
+        close_popup()
+        open_popup(); ok = wait_for(lambda: exists(".alias-row"), 8); time.sleep(0.4)
+        s = snap()
+        check("O27: ... and one already stored at open does not break the popup (rows listed, nothing pinned)",
+              bool(ok) and s["groups"][0]["label"] != "Just created" and len(all_rows()) > 10, [(g["label"], g["count"]) for g in s["groups"]])
+        check("R97: ... and the marker stays (no expiry)", storage_get_ui("unseenCreateId") == "no-such-alias", storage_get_ui("unseenCreateId"))
+        popup_eval("return window.browser.storage.local.remove('unseenCreateId').then(() => 'ok');")
     run("closed-popup", closed_popup)
+
+    # ================= O27: the popup is closed and reopened while the create is still running =================
+    def reopened_popup():
+        # The marker then arrives through storage.onChanged while the new popup is open.
+        set_clipboard("e2e-sentinel")
+        fresh(site=True, fake={"create_delay": 3.0})
+        open_panel(); press_create()
+        wait_for(lambda: len(FAKE.creates) == 1, 3)
+        close_popup()
+        open_popup(); wait_for(lambda: exists(".alias-row"), 8)
+        check("O27 reopen: the new popup shows no Just created group before the create finishes", snap()["groups"][0]["label"] != "Just created", snap()["groups"][0]["label"])
+        pinned = wait_for(lambda: snap()["groups"][0]["label"] == "Just created", 8, 0.1)
+        new = FAKE.aliases[-1]
+        s = snap()
+        check("O27 reopen: when the create finishes the popup that is open pins the alias at the top",
+              bool(pinned) and s["groups"][0]["rows"] == [new["email"]], [(g["label"], g["count"]) for g in s["groups"]])
+        check("O27 reopen: ... without copying it", clipboard_text() == "e2e-sentinel", clipboard_text())
+        gone = wait_for(lambda: storage_get_ui("unseenCreateId") is None, 3)
+        check("O27 reopen: ... and the marker is gone", bool(gone), storage_get_ui("unseenCreateId"))
+    run("reopened-popup", reopened_popup)
 
 except Exception:
     traceback.print_exc()
