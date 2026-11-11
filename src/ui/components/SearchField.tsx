@@ -56,20 +56,15 @@ export function SearchField({
   const [knownQuery, setKnownQuery] = useState(query);
   const [focused, setFocused] = useState(false);
   const [highlighted, setHighlighted] = useState(0);
-  // Esc closes the command list and keeps the text, which then counts as an ordinary query.
-  const [commandClosed, setCommandClosed] = useState(false);
 
-  const commandMode = isCommandInput(value) && !commandClosed;
+  const commandMode = isCommandInput(value);
   const options = commandMode ? commandOptions(value, filter, counts) : [];
   const listOpen = focused && options.length > 0;
   const active = options[Math.min(highlighted, options.length - 1)];
 
   if (query !== knownQuery) {
     setKnownQuery(query);
-    if (!commandMode) {
-      setValue(query);
-      setCommandClosed(false);
-    }
+    if (!commandMode) setValue(query);
   }
 
   useEffect(() => {
@@ -88,7 +83,6 @@ export function SearchField({
   function edit(next: string) {
     const passedUp = isCommandInput(next) ? '' : next;
     setValue(next);
-    setCommandClosed(false);
     setHighlighted(0);
     setKnownQuery(passedUp);
     onQuery(passedUp);
@@ -97,11 +91,17 @@ export function SearchField({
   function accept(id: Filter) {
     onFilter(id);
     setValue('');
-    setCommandClosed(false);
     setHighlighted(0);
     setKnownQuery('');
     onQuery('');
     inputRef.current?.focus();
+  }
+
+  /** Command text is never a query, so leaving command mode (Esc, blur) drops it. */
+  function dropCommandText() {
+    if (value === '' || !commandMode) return;
+    setValue('');
+    setHighlighted(0);
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -119,15 +119,12 @@ export function SearchField({
       }
       if (result.type === 'close') {
         event.preventDefault();
-        setCommandClosed(true);
-        // The text stays and now counts as a query.
-        setKnownQuery(value);
-        onQuery(value);
+        dropCommandText();
         return;
       }
     }
     if (event.key === 'Escape') {
-      inputRef.current?.blur();
+      inputRef.current?.blur(); // the blur handler drops any command text
     } else if (event.key === 'Backspace' && value === '' && filter !== 'all') {
       onFilter('all');
     }
@@ -158,7 +155,12 @@ export function SearchField({
             <button
               type="button"
               className="search-field__chip-clear"
-              aria-label="Clear filter"
+              aria-label={`Clear ${FILTER_LABEL[filter]} filter`}
+              title={`Clear ${FILTER_LABEL[filter]} filter`}
+              // Keeps focus in the input, so command text is not dropped by the blur.
+              onMouseDown={(event) => {
+                event.preventDefault();
+              }}
               onClick={clearFilter}
             >
               <CloseIcon size={10} />
@@ -188,6 +190,7 @@ export function SearchField({
           }}
           onBlur={() => {
             setFocused(false);
+            dropCommandText();
           }}
         />
         {value !== '' && (
@@ -195,6 +198,10 @@ export function SearchField({
             type="button"
             className="search-field__clear"
             aria-label="Clear search"
+            // Keeps focus in the input: a blur would drop command text and unmount this button.
+            onMouseDown={(event) => {
+              event.preventDefault();
+            }}
             onClick={clearSearch}
           >
             <CloseIcon size={14} />
