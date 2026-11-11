@@ -72,7 +72,8 @@ export function createCreateService(deps: {
     const next = existing.some((item) => item.id === alias.id)
       ? existing.map((item) => (item.id === alias.id ? alias : item))
       : [...existing, alias];
-    await store.set({ [KEYS.aliases]: next });
+    // One write, so a popup never sees the alias without the marker or the marker without the alias (R96).
+    await store.set({ [KEYS.aliases]: next, [KEYS.unseenCreateId]: alias.id });
     return { ok: true, alias };
   }
 

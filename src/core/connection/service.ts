@@ -147,7 +147,7 @@ export function createConnectionService(deps: {
   }
 
   async function clearToken(): Promise<void> {
-    await store.remove([KEYS.token, KEYS.session, KEYS.aliases]);
+    await store.remove([KEYS.token, KEYS.session, KEYS.aliases, KEYS.unseenCreateId]);
     await store.set({ [KEYS.connection]: INITIAL_CONNECTION });
   }
 

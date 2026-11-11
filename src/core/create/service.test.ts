@@ -98,6 +98,34 @@ describe('create', () => {
     expect(onFailure).not.toHaveBeenCalled();
   });
 
+  it('writes the unseen marker in the same store write as the aliases (R96)', async () => {
+    const memory = createMemoryStore(seed());
+    const writes: Record<string, unknown>[] = [];
+    const store: KeyValueStore = {
+      ...memory,
+      set: (values) => {
+        writes.push(values);
+        return memory.set(values);
+      },
+    };
+    const service = createCreateService({ store, client: fakeClient() });
+    await service.create(ARGS);
+    const aliasWrites = writes.filter((values) => KEYS.aliases in values);
+    expect(aliasWrites).toHaveLength(1);
+    expect(aliasWrites[0]).toEqual({
+      [KEYS.aliases]: [mergeCreated(ARGS, FIELDS)],
+      [KEYS.unseenCreateId]: 'new1',
+    });
+    expect(await memory.get(KEYS.unseenCreateId)).toBe('new1');
+    expect(writes.filter((values) => KEYS.unseenCreateId in values)).toHaveLength(1);
+  });
+
+  it('overwrites an older unseen marker with the newest alias', async () => {
+    const { store, service } = setup(seed({ [KEYS.unseenCreateId]: 'older' }));
+    await service.create(ARGS);
+    expect(await store.get(KEYS.unseenCreateId)).toBe('new1');
+  });
+
   it('appends after existing aliases', async () => {
     const { store, service } = setup(seed({ [KEYS.aliases]: [alias('a'), alias('b')] }));
     await service.create(ARGS);
@@ -143,6 +171,7 @@ describe('create', () => {
     expect(await service.create(ARGS)).toEqual({ ok: false });
     expect(onFailure).toHaveBeenCalledOnce();
     expect(await store.get(KEYS.aliases)).toBeUndefined();
+    expect(await store.get(KEYS.unseenCreateId)).toBeUndefined();
   });
 
   it.each<JmapErrorKind>(['network', 'timeout', 'server', 'bad-response', 'no-permission'])(
@@ -154,6 +183,7 @@ describe('create', () => {
       expect(client.createMaskedEmail).toHaveBeenCalledOnce();
       expect(onFailure).toHaveBeenCalledOnce();
       expect(await store.get(KEYS.aliases)).toBeUndefined();
+      expect(await store.get(KEYS.unseenCreateId)).toBeUndefined();
     },
   );
 
@@ -202,6 +232,7 @@ describe('create', () => {
     });
     expect(await service.create(ARGS)).toEqual({ ok: false });
     expect(await store.get(KEYS.aliases)).toBeUndefined();
+    expect(await store.get(KEYS.unseenCreateId)).toBeUndefined();
   });
 
   it('does not write the cache when the token was replaced during the request', async () => {
@@ -212,6 +243,7 @@ describe('create', () => {
     });
     expect(await service.create(ARGS)).toEqual({ ok: false });
     expect(await store.get(KEYS.aliases)).toEqual([alias('a')]);
+    expect(await store.get(KEYS.unseenCreateId)).toBeUndefined();
   });
 
   it('does not store a fresh session after the token was cleared', async () => {

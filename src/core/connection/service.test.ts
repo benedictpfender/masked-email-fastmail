@@ -211,6 +211,20 @@ describe('clearToken', () => {
   });
 });
 
+describe('clearToken and the unseen-create marker', () => {
+  it('removes the unseen-create marker with the aliases (handoff §18)', async () => {
+    const { store, service } = setup({
+      [KEYS.token]: TOKEN,
+      [KEYS.session]: SESSION,
+      [KEYS.aliases]: OLD_ALIASES,
+      [KEYS.unseenCreateId]: 'a1',
+      [KEYS.connection]: connected(),
+    });
+    await service.clearToken();
+    expect(store.dump()).toEqual({ [KEYS.connection]: INITIAL_CONNECTION });
+  });
+});
+
 describe('sync', () => {
   it.each(['connected', 'checking', 'sync-error'] as const)(
     'without a token makes no client calls and resets a %s connection to the initial one',
