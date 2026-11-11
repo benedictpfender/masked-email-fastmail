@@ -77,16 +77,6 @@
   text-overflow: ellipsis;
 }
 
-.alias-row__note[data-feedback='copied'] {
-  color: var(--success-text);
-  font-weight: 600;
-}
-
-.alias-row__note[data-feedback='copy-failed'] {
-  color: var(--danger);
-  font-weight: 600;
-}
-
 .alias-row__note mark,
 .alias-row__line-text mark {
   background: var(--warning-match);
@@ -100,6 +90,7 @@
   gap: 3px;
   align-items: center;
   color: var(--muted);
+  position: relative; /* above the copy target, so its tooltip and click are reachable */
   cursor: pointer;
   pointer-events: auto;
 }
@@ -182,8 +173,17 @@
   background: var(--surface-grey);
 }
 
+.alias-row[data-state='disabled'] {
+  background: var(--surface-grey);
+}
+
+/* Faint text on grey cards uses --muted: --text-faint is 4.46:1 on --surface-grey (§12.2). */
 .alias-row[data-state='disabled'] .alias-row__address,
-.alias-row[data-state='disabled'] .alias-row__note {
+.alias-row[data-state='disabled'] .alias-row__note,
+.alias-row[data-state='disabled'] .alias-row__empty,
+.alias-row[data-state='deleted'] .alias-row__address,
+.alias-row[data-state='deleted'] .alias-row__note,
+.alias-row[data-state='deleted'] .alias-row__empty {
   color: var(--muted);
 }
 
@@ -191,18 +191,25 @@
   background: var(--surface-grey);
 }
 
-.alias-row[data-state='deleted'] .alias-row__address,
-.alias-row[data-state='deleted'] .alias-row__note {
-  color: var(--text-faint);
+.alias-row[data-expanded='true'] {
+  border-color: var(--border-strong);
 }
 
+/* After the expanded rule: a just-created row keeps its success border when expanded. */
 .alias-row[data-just-created='true'] {
   background: var(--success-surface);
   border-color: var(--success-border);
 }
 
-.alias-row[data-expanded='true'] {
-  border-color: var(--border-strong);
+/* Copy feedback wins in every state (specificity 0,4,0 beats the grey-card note colours). */
+.alias-row[data-state] .alias-row__note[data-feedback='copied'] {
+  color: var(--success-text);
+  font-weight: 600;
+}
+
+.alias-row[data-state] .alias-row__note[data-feedback='copy-failed'] {
+  color: var(--danger);
+  font-weight: 600;
 }
 
 /* Read-only details (step 3); editing and Delete arrive in step 5. */
@@ -218,7 +225,7 @@
 
 .alias-row__line {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
   min-width: 0;
 }
@@ -228,6 +235,7 @@
   place-items: center;
   flex: none;
   width: var(--details-icon);
+  height: 1lh; /* centres the icon on the first text line */
   color: var(--muted);
 }
 

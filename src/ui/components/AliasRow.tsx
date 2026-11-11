@@ -105,7 +105,7 @@ export function AliasRow({
                 <Highlighted text={alias.description} query={query} />
               </span>
             ) : (
-              <span className="alias-row__note" data-feedback={feedback} aria-hidden="true">
+              <span className="alias-row__note" data-feedback={feedback}>
                 {feedbackText}
               </span>
             )}
@@ -116,7 +116,6 @@ export function AliasRow({
               {relativeShort(lastMail, now)}
             </span>
           </span>
-          <output className="visually-hidden">{feedbackText}</output>
         </span>
         {deleted ? (
           <span className="alias-row__badge">Deleted</span>
@@ -167,7 +166,7 @@ export function AliasRow({
             <span className="alias-row__line-text">No mail yet</span>
           ) : (
             <span className="alias-row__line-text" title={formatDateTime(lastMail)}>
-              Last mail {relativeLong(lastMail, now)}
+              Last mail {lowerFirst(relativeLong(lastMail, now))}
             </span>
           )}
         </DetailLine>
