@@ -110,6 +110,8 @@
   --field-actions-width: 56px; /* room for two 24px icon buttons */
   --list-indent: 18px;
   --section-gap: 16px;
+  --group-gap: 10px; /* between list groups */
+  --list-pad: 12px; /* above the search field, and below the last row */
   --heading-gap: 6px;
   --dots-spacing: 2px;
   --search-height: 36px;
