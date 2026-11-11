@@ -17,6 +17,7 @@ import './App.css';
 
 type View = 'list' | 'settings';
 
+const noop = () => {};
 const NO_ALIASES: MaskedEmail[] = [];
 const STALE_AFTER_MS = 60_000;
 const AUTO_RETRY_MS = 30_000;
@@ -131,7 +132,17 @@ export function App({ initialView }: { initialView?: View } = {}) {
         ) : (
           <ul className="popup__rows">
             {shown.map((alias) => (
-              <AliasRow key={alias.id} alias={alias} now={new Date(now)} />
+              <AliasRow
+                key={alias.id}
+                alias={alias}
+                now={new Date(now)}
+                query=""
+                expanded={false}
+                onToggleExpand={noop}
+                onCopy={noop}
+                feedback={null}
+                justCreated={false}
+              />
             ))}
           </ul>
         )}

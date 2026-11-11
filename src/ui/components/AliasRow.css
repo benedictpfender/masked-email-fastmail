@@ -1,11 +1,4 @@
 .alias-row {
-  position: relative;
-  display: grid;
-  grid-template-columns: var(--tile) minmax(0, 1fr) 38px 28px;
-  align-items: center;
-  column-gap: 10px;
-  height: var(--row-height);
-  padding: 0 6px 0 10px;
   list-style: none;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -13,7 +6,17 @@
   transition: border-color var(--t-quick);
 }
 
-/* The whole card is the copy target; switch and chevron sit above it. */
+.alias-row__head {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--tile) minmax(0, 1fr) auto var(--icon-button);
+  align-items: center;
+  column-gap: 10px;
+  height: calc(var(--row-height) - 2px); /* the card's own 1px borders */
+  padding: 0 6px 0 10px;
+}
+
+/* The head is the copy target; switch and chevron sit above it. */
 .alias-row__copy {
   position: absolute;
   inset: 0;
@@ -30,11 +33,17 @@
   width: var(--tile);
   height: var(--tile);
   border-radius: var(--radius-tile);
-  background: #4b5bd6; /* PLACEHOLDER until the domain-hash palette lands */
-  color: var(--on-accent);
+  background: var(--tile-muted-surface);
+  color: var(--muted);
   font-weight: 700;
   font-size: var(--text-body);
   pointer-events: none;
+}
+
+/* Hash-coloured tile (enabled aliases with a site); --tile-bg is set inline from the palette. */
+.alias-row__tile[data-coloured='true'] {
+  background: var(--tile-bg);
+  color: var(--on-accent);
 }
 
 .alias-row__text {
@@ -62,9 +71,27 @@
 
 .alias-row__note {
   flex: 1;
+  min-height: 1lh;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.alias-row__note[data-feedback='copied'] {
+  color: var(--success-text);
+  font-weight: 600;
+}
+
+.alias-row__note[data-feedback='copy-failed'] {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.alias-row__note mark,
+.alias-row__line-text mark {
+  background: var(--warning-match);
+  color: var(--ink);
+  border-radius: var(--radius-mark);
 }
 
 .alias-row__age {
@@ -73,6 +100,7 @@
   gap: 3px;
   align-items: center;
   color: var(--muted);
+  cursor: pointer;
   pointer-events: auto;
 }
 
@@ -90,8 +118,30 @@
 }
 
 .alias-row__chevron {
-  width: 28px;
+  width: var(--icon-button);
   color: var(--muted);
+}
+
+.alias-row__chevron svg {
+  transition: transform var(--t-quick);
+}
+
+.alias-row[data-expanded='true'] .alias-row__chevron svg {
+  transform: rotate(180deg);
+}
+
+.alias-row__badge {
+  position: relative; /* above the copy target */
+  display: inline-flex;
+  align-items: center;
+  height: var(--badge-height);
+  padding: 0 var(--quiet-padding);
+  border-radius: var(--radius-chip);
+  background: var(--badge-surface);
+  color: var(--muted);
+  font-size: var(--text-badge);
+  font-weight: 600;
+  pointer-events: none;
 }
 
 .switch__track {
@@ -135,4 +185,71 @@
 .alias-row[data-state='disabled'] .alias-row__address,
 .alias-row[data-state='disabled'] .alias-row__note {
   color: var(--muted);
+}
+
+.alias-row[data-state='deleted'] {
+  background: var(--surface-grey);
+}
+
+.alias-row[data-state='deleted'] .alias-row__address,
+.alias-row[data-state='deleted'] .alias-row__note {
+  color: var(--text-faint);
+}
+
+.alias-row[data-just-created='true'] {
+  background: var(--success-surface);
+  border-color: var(--success-border);
+}
+
+.alias-row[data-expanded='true'] {
+  border-color: var(--border-strong);
+}
+
+/* Read-only details (step 3); editing and Delete arrive in step 5. */
+.alias-row__details:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--details-gap);
+  padding: var(--details-padding);
+  border-top: 1px solid var(--border);
+  color: var(--ink-2);
+  font-size: var(--text-small);
+}
+
+.alias-row__line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.alias-row__line-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--details-icon);
+  color: var(--muted);
+}
+
+.alias-row__line-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.alias-row__line-text.mono {
+  font-size: var(--text-small);
+}
+
+.alias-row__line-text--danger {
+  color: var(--danger);
+  font-weight: 500;
+}
+
+.alias-row__empty {
+  color: var(--text-faint);
+}
+
+.alias-row__created {
+  color: var(--muted);
+  font-size: var(--text-badge);
 }

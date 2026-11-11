@@ -19,6 +19,8 @@
   --surface: #ffffff;
   --surface-grey: #f8f9fa; /* disabled and deleted rows */
   --surface-grey-2: #f5f6f8; /* Settings page background */
+  --tile-muted-surface: #e9ecef; /* tile of a disabled, deleted or no-site alias; --muted letter gives 5.06:1 (R39) */
+  --badge-surface: #eceef1;
 
   /* Accent */
   --accent: #2450d3;
@@ -71,6 +73,7 @@
   --radius-tile: 7px;
   --radius-tile-small: 5px;
   --radius-quiet: 6px;
+  --radius-mark: 2px;
 
   /* Size and spacing */
   --popup-width: 380px;
@@ -80,6 +83,10 @@
   --row-height: 50px;
   --tile: 28px;
   --tile-small: 18px;
+  --badge-height: 20px;
+  --details-padding: 10px 12px 8px;
+  --details-gap: 6px;
+  --details-icon: 14px;
   --header-height: 36px;
   --create-height: 40px;
   --footer-height: 36px;
