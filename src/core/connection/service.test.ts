@@ -36,6 +36,9 @@ function fakeClient() {
   return {
     getSession: vi.fn<JmapClient['getSession']>(() => Promise.resolve(SESSION)),
     getMaskedEmails: vi.fn<JmapClient['getMaskedEmails']>(() => Promise.resolve(NEW_ALIASES)),
+    createMaskedEmail: vi.fn<JmapClient['createMaskedEmail']>(() =>
+      Promise.reject(new Error('createMaskedEmail is not used by the connection service')),
+    ),
   };
 }
 

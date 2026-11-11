@@ -1,4 +1,4 @@
-import type { MaskedEmail, MaskedEmailState } from '../types';
+import type { CreateArgs, MaskedEmail, MaskedEmailState } from '../types';
 import { JmapError } from './errors';
 
 export const SESSION_URL = 'https://api.fastmail.com/jmap/session';
@@ -28,9 +28,22 @@ export interface JmapSession {
   username: string;
 }
 
+/** What Fastmail returns for a created row. forDomain and description are not echoed back. */
+export interface CreatedFields {
+  id: string;
+  email: string;
+  createdAt: string;
+  createdBy: string;
+  lastMessageAt: string | null;
+  url: string | null;
+}
+
+export type CreateOutcome = { kind: 'created'; fields: CreatedFields } | { kind: 'rejected' };
+
 export interface JmapClient {
   getSession(token: string): Promise<JmapSession>;
   getMaskedEmails(session: JmapSession, token: string): Promise<MaskedEmail[]>;
+  createMaskedEmail(session: JmapSession, token: string, args: CreateArgs): Promise<CreateOutcome>;
 }
 
 // Record keyed by the union, so adding a state to MaskedEmailState fails typecheck until it is listed here.
@@ -92,6 +105,27 @@ function normaliseMaskedEmail(raw: unknown): MaskedEmail | null {
     createdBy: str(raw.createdBy, ''),
     url: str(raw.url, null),
   };
+}
+
+/**
+ * Reads methodResponses[0] of a JMAP response as [name, args]. A method-level `error`
+ * response throws (no-permission for the NO_PERMISSION set, otherwise bad-response).
+ */
+function firstMethodResponse(body: unknown): [string, Record<string, unknown>] {
+  if (!isRecord(body) || !Array.isArray(body.methodResponses)) throw new JmapError('bad-response');
+  const first: unknown = body.methodResponses[0];
+  if (!Array.isArray(first)) throw new JmapError('bad-response');
+  const [name, args] = first as unknown[];
+  if (name === 'error') {
+    const type = isRecord(args) ? args.type : undefined;
+    throw new JmapError(
+      typeof type === 'string' && NO_PERMISSION_METHOD_ERRORS.has(type)
+        ? 'no-permission'
+        : 'bad-response',
+    );
+  }
+  if (typeof name !== 'string' || !isRecord(args)) throw new JmapError('bad-response');
+  return [name, args];
 }
 
 export function createJmapClient(deps: { fetch: FetchLike; timeoutMs?: number }): JmapClient {
@@ -166,23 +200,46 @@ export function createJmapClient(deps: { fetch: FetchLike; timeoutMs?: number })
         methodCalls: [['MaskedEmail/get', { accountId: session.accountId, ids: null }, '0']],
       });
       const body = await request(session.apiUrl, token, 'POST', payload);
-      if (!isRecord(body) || !Array.isArray(body.methodResponses))
-        throw new JmapError('bad-response');
-      const first: unknown = body.methodResponses[0];
-      if (!Array.isArray(first)) throw new JmapError('bad-response');
-      const [name, args] = first as unknown[];
-      if (name === 'error') {
-        const type = isRecord(args) ? args.type : undefined;
-        throw new JmapError(
-          typeof type === 'string' && NO_PERMISSION_METHOD_ERRORS.has(type)
-            ? 'no-permission'
-            : 'bad-response',
-        );
-      }
-      if (name === 'MaskedEmail/get' && isRecord(args) && Array.isArray(args.list)) {
+      const [name, args] = firstMethodResponse(body);
+      if (name === 'MaskedEmail/get' && Array.isArray(args.list)) {
         return args.list.flatMap((raw: unknown) => normaliseMaskedEmail(raw) ?? []);
       }
       throw new JmapError('bad-response');
+    },
+
+    async createMaskedEmail(session, token, args) {
+      if (!isFastmailApiHost(session.apiUrl)) throw new JmapError('untrusted-host');
+      const payload = JSON.stringify({
+        using: [CORE_CAPABILITY, MASKED_EMAIL_CAPABILITY],
+        methodCalls: [
+          [
+            'MaskedEmail/set',
+            { accountId: session.accountId, create: { c1: { state: 'enabled', ...args } } },
+            '0',
+          ],
+        ],
+      });
+      const body = await request(session.apiUrl, token, 'POST', payload);
+      const [name, result] = firstMethodResponse(body);
+      if (name !== 'MaskedEmail/set') throw new JmapError('bad-response');
+      if (isRecord(result.notCreated) && result.notCreated.c1 !== undefined) {
+        return { kind: 'rejected' };
+      }
+      const raw = isRecord(result.created) ? result.created.c1 : undefined;
+      if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.email !== 'string') {
+        throw new JmapError('bad-response');
+      }
+      return {
+        kind: 'created',
+        fields: {
+          id: raw.id,
+          email: raw.email,
+          createdAt: str(raw.createdAt, ''),
+          createdBy: str(raw.createdBy, ''),
+          lastMessageAt: str(raw.lastMessageAt, null),
+          url: str(raw.url, null),
+        },
+      };
     },
   };
 }
