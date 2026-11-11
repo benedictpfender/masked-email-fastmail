@@ -21,3 +21,10 @@ export interface MaskedEmail {
   createdBy: string;
   url: string | null;
 }
+
+/** Arguments of MaskedEmail/set create (R74). Every field is optional and is omitted when empty. */
+export interface CreateArgs {
+  forDomain?: string;
+  description?: string;
+  emailPrefix?: string;
+}
