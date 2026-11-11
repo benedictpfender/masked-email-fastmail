@@ -1,6 +1,6 @@
 # Plan: Step 4 simplification pass (P16)
 
-> **Status: approved by the owner on 2026-11-11 (candidates 3, 4 and 6, plus pruning the UI tests); being built on branch `simplify-step4`; not merged.** Rulings are recorded in `docs/decisions.md` in Task 6.
+> **Status: implemented on `simplify-step4` (2026-11-11); not yet merged.** Approved by the owner on 2026-11-11 (candidates 3, 4 and 6, plus pruning the UI tests). Rulings are R100 and R101 in `docs/decisions.md`; P16 records which candidates are done and which are skipped.
 
 Spec: `docs/decisions.md` P16 (the nine candidates), P4, R84, R85, R94, R99, O27, O31. Repo rules: `CLAUDE.md`. The UI test harness (`docs/plans/ui-harness.md`) is the safety net.
 
@@ -99,3 +99,30 @@ Files: `docs/decisions.md`, `docs/plans/step-4-simplify.md` (status), `CLAUDE.md
 ### Task 7: Run the e2e scripts
 
 No code changes unless a script needs a path or port fix (then report it instead of fixing). Run `pnpm build`, then `python3 spikes/e2e_popup_create.py` and `python3 spikes/e2e_popup_list.py` as `CLAUDE.md`/`spikes/REPORT.md` describe (read their headers first for prerequisites; Marionette ports 2853 and 2851; each script writes an alias address to the real system clipboard, P9; the create script needs `openssl` and a throwaway CA). Baselines at the step 4 merge: create 149 PASS / 0 FAIL / 1 SKIP; list 72 PASS / 0 FAIL / 2 SKIP, whose 500-alias first-paint median sits at the 100 ms limit (P8, deferred; report the number, do not treat a marginal miss as a regression unless a clear change from the baseline). Report counts, any FAIL with its text, and the P8 median. No commit. If a FAIL appears, do not fix; report with the failing step's output.
+
+## As built
+
+What differed from the plan above, and what it did and did not buy.
+
+### Deviations
+
+- `MachineState` has a `pressOrigin` field that the plan did not list. The reset after success uses the origin captured at the press, as the old hook did, so the machine has to remember it.
+- `createSucceeded`, `createFailed` and `doneElapsed` are ignored outside `creating` (the first two) and `copied`/`created` (the last). The plan did not say what a stray event does.
+- The plan said the machine would not reach `tldts`. It does, transitively through `options.ts`. That is UI-only: the background never imports the machine, and `src/shell/background-imports.test.ts` stays green.
+- `CreateBar.tsx` re-exports `CreatePhase` and `CreateField` from the machine instead of defining them.
+- Candidate 4: the limits were already defined once, in `wording.ts`. The repeated parts were the prefix pattern (`options.ts`, `messages.ts`), the character class (`domain.ts`) and the "max 64" inside `PREFIX_PROBLEM`. `limits.ts` now holds all of them (R101).
+- Candidate 6: only `EditableLine` changed. The `--inert` classes on its text and × buttons are gone (CSS keyed to `[aria-disabled='true']`), and so is the redundant focus call in the × `onClick`. `create__button--inert` on the main button and chevron stays, because it is not `aria-disabled`. Nothing pinned the CSS that now carries the disabled look, so four computed-style tests were added (cursor and hover, enabled and disabled).
+- Pruning: `useCreate.browser.test.tsx` went from 35 tests and 530 lines to 20 tests and 332 lines. Each deleted test is covered by a named test in `machine.test.ts`. Two wiring checks (chevron-disabled and editing) were deleted and then restored after review. The kept tests cover hook wiring, timers, unmount, the double press, the two disabled-press cases, and the handler wiring (chevron-disabled, editing, `onErrorEnd`, domain clear, panel close).
+
+### What it bought
+
+Production code went up by about 100 lines: the machine is new (166 lines) and the hook shrank only from 233 to 159 lines. The gain is that the transitions are tested in node (`machine.test.ts`) and the hook's browser tests are about 200 lines shorter. It is not fewer production lines.
+
+### Limitations
+
+- `useCreate` dispatches `originChanged` in the render body, which writes the ref during render (an `oxlint-disable react/refs` with a reason). No divergence between the ref and React state is reachable today: there is no Suspense, no transition and no error boundary, `origin` changes once, and StrictMode is safe. It would be unsafe under concurrent rendering. The alternative is an updater `setState` in render plus a layout-effect ref sync. Recorded in R100.
+- The handlers `useCreate` returns now change identity when `status`, `addressDomain` or the tab host change, instead of when the options or the panel change. Nothing depends on their identity.
+
+### Skipped
+
+Candidates 1, 2, 5, 7, 8 and 9, for the reasons under "Decisions already taken". Candidate 1 stays open for the owner.
