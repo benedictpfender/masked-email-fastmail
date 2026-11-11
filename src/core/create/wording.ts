@@ -1,3 +1,5 @@
+import { MAX_PREFIX } from './limits';
+
 /** Visible and accessible strings of the Create panel, exactly as ruled in docs/decisions.md. */
 
 export const NEW_ALIAS = 'New alias';
@@ -6,7 +8,7 @@ export const COPIED = 'Copied';
 export const CREATED = 'Created';
 export const ADDRESS_SUFFIX = '.xxxxx@';
 
-export const PREFIX_PROBLEM = 'Letters, numbers and _ only (max 64)';
+export const PREFIX_PROBLEM = `Letters, numbers and _ only (max ${MAX_PREFIX})`;
 export const DOMAIN_PROBLEM = 'Enter a domain like example.com';
 export const TRIMMED = 'Trimmed to the site’s domain';
 export const PREFIX_EMPTY = 'Fastmail picks the address';
@@ -30,9 +32,6 @@ export const LABEL_CLEAR_DOMAIN = 'Clear domain (no site)';
 export const LABEL_PREFIX_FIELD = 'Address prefix';
 export const LABEL_NOTE_FIELD = 'Note';
 export const LABEL_DOMAIN_FIELD = 'Linked domain';
-
-export const MAX_NOTE = 200;
-export const MAX_PREFIX = 64;
 
 export const CREATE_VERB = 'Create';
 

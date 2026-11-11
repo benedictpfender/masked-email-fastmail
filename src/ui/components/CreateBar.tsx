@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import type { CreateOptions, CreateViewState } from '../../core/create/options';
+import { MAX_NOTE, MAX_PREFIX } from '../../core/create/limits';
 import {
   ADDRESS_SUFFIX,
   COPIED,
@@ -18,8 +19,6 @@ import {
   LABEL_OPTIONS,
   LABEL_PREFIX_FIELD,
   lineButtonName,
-  MAX_NOTE,
-  MAX_PREFIX,
   NEW_ALIAS,
   NOTE_PLACEHOLDER,
   PREFIX_EMPTY,

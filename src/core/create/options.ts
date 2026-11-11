@@ -1,6 +1,7 @@
 import { DEFAULT_ADDRESS_DOMAIN, type ConnectionStatus } from '../connection/state';
 import type { CreateArgs } from '../types';
 import { autoPrefix, defaultDomain, isValidDomain, normaliseDomain } from './domain';
+import { MAX_NOTE, PREFIX_PATTERN } from './limits';
 import * as wording from './wording';
 
 /** The editable options of the Create panel. `domain` is the text of the line, as typed. */
@@ -45,8 +46,6 @@ export function typePrefix(o: CreateOptions, raw: string): CreateOptions {
 export function typeNote(o: CreateOptions, raw: string): CreateOptions {
   return { ...o, note: raw };
 }
-
-const PREFIX_PATTERN = new RegExp(`^[a-z0-9_]{1,${wording.MAX_PREFIX}}$`);
 
 export function prefixProblem(prefix: string): string | null {
   if (prefix === '' || PREFIX_PATTERN.test(prefix)) return null;
@@ -111,7 +110,7 @@ export function createView(
  * never leaves half a surrogate pair or whitespace at the end.
  */
 function cutNote(note: string): string {
-  const cut = note.trim().slice(0, wording.MAX_NOTE);
+  const cut = note.trim().slice(0, MAX_NOTE);
   const last = cut.charCodeAt(cut.length - 1);
   const whole = last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut;
   return whole.trimEnd();

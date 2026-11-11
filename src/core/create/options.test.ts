@@ -266,10 +266,3 @@ describe('buildCreateArgs (R74, O24)', () => {
     });
   });
 });
-
-describe('wording', () => {
-  it('has the limits', () => {
-    expect(wording.MAX_NOTE).toBe(200);
-    expect(wording.MAX_PREFIX).toBe(64);
-  });
-});
