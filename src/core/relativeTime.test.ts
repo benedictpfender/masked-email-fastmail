@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, hasRecentMail, relativeLong, relativeShort } from './relativeTime';
+import {
+  formatDate,
+  formatDateTime,
+  hasRecentMail,
+  relativeLong,
+  relativeShort,
+} from './relativeTime';
 
 const now = new Date('2026-11-10T12:00:00Z');
 const ago = (ms: number) => new Date(now.getTime() - ms);
@@ -64,6 +70,25 @@ describe('formatDate', () => {
   it('abbreviates every month to three letters', () => {
     expect(formatDate(new Date('2026-09-05T12:00:00Z'))).toBe('5 Sep 2026');
     expect(formatDate(new Date('2026-06-15T12:00:00Z'))).toBe('15 Jun 2026');
+  });
+});
+
+describe('formatDateTime', () => {
+  // Local-time constructor: the formatter uses the runtime's time zone.
+  it('gives day, abbreviated month, year and 24-hour time', () => {
+    expect(formatDateTime(new Date(2025, 2, 12, 14, 5))).toBe('12 Mar 2025, 14:05');
+  });
+
+  it('abbreviates September to Sep', () => {
+    expect(formatDateTime(new Date(2026, 8, 5, 9, 30))).toBe('5 Sep 2026, 09:30');
+  });
+
+  it('shows midnight as 00:05, not 24:05', () => {
+    expect(formatDateTime(new Date(2026, 0, 1, 0, 5))).toBe('1 Jan 2026, 00:05');
+  });
+
+  it('does not pad a single-digit day', () => {
+    expect(formatDateTime(new Date(2026, 5, 3, 23, 59))).toBe('3 Jun 2026, 23:59');
   });
 });
 
