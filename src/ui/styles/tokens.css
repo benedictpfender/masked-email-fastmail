@@ -32,6 +32,7 @@
   --hover-surface: #f1f3f6;
   --chip-tint: rgb(20 23 28 / 0.06);
   --chip-tint-hover: rgb(20 23 28 / 0.11);
+  --accent-tint-hover: rgb(36 80 211 / 0.16);
 
   /* Success */
   --success-switch: #2f8f5b;
@@ -111,6 +112,21 @@
   --section-gap: 16px;
   --heading-gap: 6px;
   --dots-spacing: 2px;
+  --search-height: 36px;
+  --search-button: 26px;
+  --search-chip-height: 24px;
+  --search-chip-x: 18px;
+  --kbd-size: 18px;
+  --divider-height: 18px;
+  --command-height: 30px;
+
+  /* Stacking: the header sits above the list so the command list can overlay it */
+  --z-header: 10;
+  --z-command-list: 1;
+
+  /* Shadow */
+  --shadow-popover: 0 8px 24px rgb(20 23 28 / 0.14);
+  --focus-glow: 0 0 0 3px rgb(36 80 211 / 0.15);
 
   /* Focus */
   --focus-ring: 2px solid var(--accent);

@@ -116,3 +116,38 @@ export function BlockIcon(props: IconProps) {
     </Icon>
   );
 }
+
+export function SearchIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="7" cy="7" r="4.5" />
+      <path d="m10.5 10.5 3.5 3.5" />
+    </Icon>
+  );
+}
+
+export function ActiveIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="8" cy="8" r="6" />
+      <path d="m5.4 8.2 1.8 1.8 3.4-3.6" />
+    </Icon>
+  );
+}
+
+export function DisabledIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="8" cy="8" r="6" />
+      <path d="M6.4 5.8v4.4M9.6 5.8v4.4" />
+    </Icon>
+  );
+}
+
+export function DeletedIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M2.5 4.5h11M6.5 4.5V3h3v1.5M4 4.5l.6 8h6.8l.6-8M6.6 7v3.5M9.4 7v3.5" />
+    </Icon>
+  );
+}
