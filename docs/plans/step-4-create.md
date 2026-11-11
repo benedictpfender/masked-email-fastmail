@@ -91,7 +91,7 @@ Each task is one commit (or a few small ones) on branch `step-4-create`. The pre
 ## Flaws in the brief and the design that I am carrying, not hiding
 
 - **O26 is a step backwards from the handoff.** The duplicate-after-timeout risk is real; it is the owner's call and it is recorded.
-- **The popup does the copy.** If the popup closes during the request, the alias exists but is neither copied nor pinned (P13). There is no fix without a `clipboardWrite` permission.
+- **The popup does the copy.** If the popup closes during the request, the alias exists but is not copied (P13); since O27 it is pinned under Just created on the next open. Copying it needs a `clipboardWrite` permission.
 - **"New alias" and the empty-prefix case are inconsistent in the prototype**: the bar says "New alias" but the panel's address line says "Fastmail picks the address". Kept as designed.
 - **The prototype's chevron greys when the options are invalid and still works** (R77). Changed.
 - **The domain regex and the `split('.')[0]` prefix are prototype bugs** (R72, R73). Changed.
