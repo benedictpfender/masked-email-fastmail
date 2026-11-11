@@ -14,7 +14,7 @@ On any tab the popup shows a 40 px split button above the search field. On a sit
 - Saving the tab's favicon at create time (§18): step 7 owns icon storage.
 - A "Connect Fastmail" first-run empty state (R2 opens Settings instead).
 - Looking for a matching alias after a timeout (O26 removed it).
-- The UI test harness (P4/O18): due before step 5, not here. UI is verified in the real extension by the e2e script.
+- The UI test harness (P4/O18): due before step 5, not here. UI is verified in the real extension by the e2e script. (Now built: see `docs/plans/ui-harness.md`.)
 
 ## Architecture
 

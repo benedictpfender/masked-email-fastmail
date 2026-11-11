@@ -30,13 +30,17 @@ pnpm start            # web-ext run on the built extension
 pnpm check            # typecheck + lint + format check + tests; the git pre-commit hook (`.githooks/`, set up by `pnpm install`) runs it on every commit
 pnpm lint             # oxlint, type-aware, warnings fail
 pnpm format           # oxfmt (Prettier-compatible) writes in place
-pnpm test             # Vitest (core unit tests)
+pnpm test             # Vitest (core unit tests, Node; what `pnpm check` runs)
+pnpm test:ui          # Vitest browser mode in headless Playwright Firefox (UI tests); the git pre-push hook runs it
+pnpm browsers:install # one-time download of Playwright's Firefox (about 294 MB, outside the pnpm age gate); run it before `test:ui` and before a push
 pnpm lint:ext         # web-ext lint on the build (two innerHTML warnings come from React DOM)
 pnpm zip              # extension zip plus sources zip for AMO review
 ```
 
+UI tests are `*.browser.test.tsx` beside the code. They cannot reproduce real pointer sequences, the real popup or the real Esc (R99); those stay in the Marionette e2e. A dependency a UI test imports for the first time may need adding to `optimizeDeps.include` of the `ui` project in `vitest.config.ts`, otherwise the first `pnpm test:ui` can fail once with a Vite "dependency optimized ... reloading" notice.
+
 Inline `oxlint-disable` comments need a reason after `--`.
 
-A Claude Code Stop hook (`.claude/settings.json`) runs oxfmt and oxlint on the whole repo whenever Claude finishes a turn. Don't bypass the git pre-commit hook with `--no-verify`.
+A Claude Code Stop hook (`.claude/settings.json`) runs oxfmt and oxlint on the whole repo whenever Claude finishes a turn. Don't bypass the git pre-commit or pre-push hook with `--no-verify`.
 
 Add unit tests for every core module. Work in small commits.
