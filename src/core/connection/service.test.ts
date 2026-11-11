@@ -442,6 +442,40 @@ describe('sync racing with clearToken or saveToken', () => {
   });
 });
 
+describe('sync merging aliases added during the sync (R79)', () => {
+  function deferred<T>() {
+    let resolve!: (value: T) => void;
+    const promise = new Promise<T>((res) => {
+      resolve = res;
+    });
+    return { promise, resolve };
+  }
+  const seed = {
+    [KEYS.token]: TOKEN,
+    [KEYS.session]: SESSION,
+    [KEYS.connection]: connected(),
+    [KEYS.aliases]: OLD_ALIASES,
+  };
+
+  it('keeps an alias another writer added while the fetch was pending', async () => {
+    const { store, client, service } = setup(seed);
+    const pending = deferred<MaskedEmail[]>();
+    client.getMaskedEmails.mockReturnValue(pending.promise);
+    const running = service.sync();
+    await vi.waitFor(() => expect(client.getMaskedEmails).toHaveBeenCalled());
+    await store.set({ [KEYS.aliases]: [...OLD_ALIASES, alias('created')] });
+    pending.resolve(NEW_ALIASES);
+    await running;
+    expect(await store.get(KEYS.aliases)).toEqual([...NEW_ALIASES, alias('created')]);
+  });
+
+  it('drops a cached alias the server no longer has', async () => {
+    const { store, service } = setup(seed);
+    await service.sync();
+    expect(await store.get(KEYS.aliases)).toEqual(NEW_ALIASES);
+  });
+});
+
 describe('startup', () => {
   it('migrates an old schema, keeping token and addressDomain, and asks for a sync', async () => {
     const { store, service } = setup({
