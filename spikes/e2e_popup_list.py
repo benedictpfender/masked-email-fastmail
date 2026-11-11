@@ -354,6 +354,32 @@ try:
         shot("1-default-list")
     run("default list", default_list)
 
+    # ================= funnel menu by real mouse click =================
+    # Radix opens the menu on pointerdown and calls preventDefault() so the trigger does not grab
+    # focus. Firefox still dispatches mousedown, whose default moves focus back to the trigger; the
+    # non-modal menu reads that as focus leaving and closes within a few ms. Real pointer actions
+    # (not WebDriver:ElementClick) reproduce it. The keyboard path below never showed it.
+    def pointer_click(css):
+        el = find(css)
+        m.cmd("WebDriver:PerformActions", {"actions": [{"type": "pointer", "id": "mouse", "parameters": {"pointerType": "mouse"},
+            "actions": [{"type": "pointerMove", "duration": 0, "origin": {"element-6066-11e4-a52e-4f735466cecf": el}, "x": 0, "y": 0},
+                        {"type": "pointerDown", "button": 0}, {"type": "pointerUp", "button": 0}]}]})
+        m.cmd("WebDriver:ReleaseActions")
+    def funnel_mouse():
+        MENU_FOCUS = "const a = document.activeElement; return !!(a && a.closest('[role=menu]'))"
+        pointer_click(".funnel-menu__trigger"); time.sleep(0.8)
+        check("funnel (mouse): a real click opens the menu and it stays open", bool(snap()["menuOpen"]))
+        check("funnel (mouse): focus is inside the open menu", bool(js(MENU_FOCUS)))
+        shot("2a-funnel-menu-open-by-mouse")
+        pointer_click(".funnel-menu__trigger"); time.sleep(0.6)
+        check("funnel (mouse): a second click on the funnel closes the menu", not snap()["menuOpen"])
+        check("funnel (mouse): focus returns to the funnel button", bool(js("return document.activeElement && document.activeElement.classList.contains('funnel-menu__trigger')")))
+        # Reopen by mouse, then close with Esc, so the next group starts from a closed menu.
+        pointer_click(".funnel-menu__trigger"); time.sleep(0.6)
+        keys(ESC); time.sleep(0.4)
+        check("funnel (mouse): Esc closes a menu opened by mouse", not snap()["menuOpen"])
+    run("funnel (mouse)", funnel_mouse)
+
     # ================= funnel menu by keyboard =================
     def funnel():
         js("document.querySelector('.funnel-menu__trigger').focus()"); keys(ENTER)

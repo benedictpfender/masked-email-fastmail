@@ -103,6 +103,13 @@ export function FunnelMenu({
           data-changed={changed || undefined}
           aria-label="Filter and sort"
           title="Filter and sort"
+          // Radix opens the menu on pointerdown and cancels it so the trigger keeps off focus. Firefox
+          // still sends mousedown afterwards, and its default moves focus from the freshly opened menu
+          // back to this button; the non-modal menu reads that as focus leaving and closes at once.
+          // Cancelling mousedown too keeps focus in the menu. Focus returns here on close (onCloseAutoFocus).
+          onMouseDown={(event) => {
+            event.preventDefault();
+          }}
         >
           <FunnelIcon size={16} />
         </button>
