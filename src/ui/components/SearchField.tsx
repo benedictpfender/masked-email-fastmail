@@ -1,4 +1,12 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FocusEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { commandKey, commandOptions, isCommandInput } from '../../core/list/commands';
 import type { Filter, FilterCounts } from '../../core/list/filter';
 import { FILTER_LABEL } from '../../core/list/wording';
@@ -54,6 +62,7 @@ export function SearchField({
 }: SearchFieldProps) {
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
+  const clearRef = useRef<HTMLButtonElement>(null);
   // The input shows command text (':d') that is never passed up, so it keeps its own value.
   const [value, setValue] = useState(query);
   // The last query this field produced or saw; a different `query` prop came from outside.
@@ -101,7 +110,11 @@ export function SearchField({
     inputRef.current?.focus();
   }
 
-  /** Command text is never a query, so leaving command mode (Esc, blur) drops it. */
+  /**
+   * Command text is never a query, so leaving command mode (Esc, blur) drops it. Focus moving
+   * between the input and the Clear search button keeps it: dropping it there would unmount the
+   * button while it receives focus and strand focus on the body. Any other move drops it.
+   */
   function dropCommandText() {
     if (value === '' || !commandMode) return;
     setValue('');
@@ -128,10 +141,18 @@ export function SearchField({
       }
     }
     if (event.key === 'Escape') {
+      // R70: the first Esc only leaves the field; it must not also close the action popup.
+      event.preventDefault();
       inputRef.current?.blur(); // the blur handler drops any command text
     } else if (event.key === 'Backspace' && value === '' && filter !== 'all') {
       onFilter('all');
     }
+  }
+
+  function onFieldBlur(event: FocusEvent<HTMLDivElement>) {
+    const next = event.relatedTarget;
+    if (next !== null && (next === clearRef.current || next === inputRef.current)) return;
+    dropCommandText();
   }
 
   function clearSearch() {
@@ -146,7 +167,9 @@ export function SearchField({
 
   return (
     <div className="search-field">
-      <div className="search-field__box">
+      {/* React's onBlur bubbles (focusout), so this sees blur from the input and from Clear search. */}
+      {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- the div only observes focus leaving its controls; it is not interactive */}
+      <div className="search-field__box" onBlur={onFieldBlur}>
         <span className="search-field__icon" aria-hidden="true">
           <SearchIcon />
         </span>
@@ -194,11 +217,11 @@ export function SearchField({
           }}
           onBlur={() => {
             setFocused(false);
-            dropCommandText();
           }}
         />
         {value !== '' && (
           <button
+            ref={clearRef}
             type="button"
             className="search-field__clear"
             aria-label="Clear search"

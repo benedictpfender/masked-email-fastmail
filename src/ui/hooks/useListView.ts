@@ -151,6 +151,8 @@ export function useListView(
     chipRef,
     copyFeedback,
     setFilter(next) {
+      // R71: re-choosing the current filter changes nothing, so it keeps the expanded row.
+      if (next === filter) return;
       setFilterState(next);
       setExpandedId(null);
       release();

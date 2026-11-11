@@ -432,6 +432,19 @@ try:
         check("command: blur clears the command text", s["input"] == "" and s["listbox"] == [], (s["input"], s["listbox"]))
     run("commands", commands)
 
+    # ================= Tab out of unmatched command text keeps focus =================
+    def tab_out():
+        js("document.querySelector('.search-field__input').focus()"); keys(":zzz"); time.sleep(0.3)
+        s = snap()
+        check("tab: ':zzz' has no options and the Clear search button is shown", s["listbox"] == [] and s["input"] == ":zzz" and js("return !!document.querySelector('.search-field__clear')"), (s["listbox"], s["input"]))
+        keys(TAB); time.sleep(0.3)
+        s = snap()
+        check("tab: Tab from ':zzz' lands on the Clear search button, not the body", s["active"] is not None and "search-field__clear" in s["active"] and s["input"] == ":zzz", (s["active"], s["input"]))
+        keys(TAB); time.sleep(0.3)
+        s = snap()
+        check("tab: Tab again drops the command text and focus is on a real control", s["input"] == "" and s["active"] is not None and not s["active"].startswith("BODY"), (s["active"], s["input"]))
+    run("tab-out", tab_out)
+
     # ================= search =================
     def search():
         js("document.querySelector('.search-field__input').focus()"); keys("birthday"); time.sleep(0.4)
