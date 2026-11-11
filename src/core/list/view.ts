@@ -156,21 +156,35 @@ export function buildListView(input: ListViewInput): ListView {
   siteRows.sort(compare);
   otherRows.sort(compare);
 
+  // R69: a Just created alias on the current site is counted by the site group (when it matches
+  // the filter) although it renders only under Just created, so the header never reads "0 aliases".
+  const justOnSite =
+    site !== null &&
+    justCreated !== undefined &&
+    matchesFilter(justCreated, filter) &&
+    keyOf(justCreated) === site.key
+      ? 1
+      : 0;
+  const siteCount = siteRows.length + justOnSite;
+
   if (site !== null) {
     groups.push({
       id: 'site',
       label: site.key,
       tile: { letter: site.letter, colour: site.colour },
-      countText: plural(siteRows.length, 'alias', 'aliases'),
+      countText: plural(siteCount, 'alias', 'aliases'),
       collapsible: true,
       showsSortChip: true,
       rows: siteRows,
-      emptyText: emptyTextFor(
-        siteRows,
-        word === ''
-          ? `No aliases for ${site.key} yet. Create makes one and copies it.`
-          : `No ${word} aliases for ${site.key}.`,
-      ),
+      emptyText:
+        siteCount > 0
+          ? null
+          : emptyTextFor(
+              siteRows,
+              word === ''
+                ? `No aliases for ${site.key} yet. Create makes one and copies it.`
+                : `No ${word} aliases for ${site.key}.`,
+            ),
     });
   }
 

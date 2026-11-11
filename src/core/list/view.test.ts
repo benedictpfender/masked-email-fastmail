@@ -187,6 +187,47 @@ describe('buildListView: Just created', () => {
     expect(ids(group(view, 'other'))).toEqual(['gone']);
   });
 
+  it('is counted by the current site group, without empty text, when it is the only one (R69)', () => {
+    const only = [alias('j', { forDomain: GH }), alias('o')];
+    const view = buildListView(input({ aliases: only, currentSite: GH, justCreatedId: 'j' }));
+    const site = group(view, 'site');
+    expect(site.countText).toBe('1 alias');
+    expect(site.emptyText).toBeNull();
+    expect(site.rows).toEqual([]);
+    expect(ids(group(view, 'just-created'))).toEqual(['j']);
+    expect(group(view, 'other').countText).toBe('1 alias');
+  });
+
+  it('is counted along with the other aliases of the current site (R69)', () => {
+    const view = buildListView(input({ aliases, currentSite: GH, justCreatedId: 'j' }));
+    const site = group(view, 'site');
+    expect(site.countText).toBe('2 aliases');
+    expect(ids(site)).toEqual(['s']);
+  });
+
+  it('leaves the site count alone when it belongs to another site (R69)', () => {
+    const other = [alias('j', { forDomain: 'https://example.org' }), alias('s', { forDomain: GH })];
+    const view = buildListView(input({ aliases: other, currentSite: GH, justCreatedId: 'j' }));
+    expect(group(view, 'site').countText).toBe('1 alias');
+    const none = buildListView(
+      input({
+        aliases: [alias('j', { forDomain: 'https://example.org' })],
+        currentSite: GH,
+        justCreatedId: 'j',
+      }),
+    );
+    expect(group(none, 'site').countText).toBe('0 aliases');
+    expect(group(none, 'site').emptyText).not.toBeNull();
+  });
+
+  it('is excluded from All aliases when it has no site and the page has none', () => {
+    const list = [alias('j'), alias('o')];
+    const view = buildListView(input({ aliases: list, currentSite: null, justCreatedId: 'j' }));
+    expect(view.groups.map((g) => g.id)).toEqual(['just-created', 'other']);
+    expect(ids(group(view, 'other'))).toEqual(['o']);
+    expect(group(view, 'other').countText).toBe('1 alias');
+  });
+
   it('gives no group for a pending or unknown alias', () => {
     for (const justCreatedId of ['p', 'nope']) {
       const view = buildListView(input({ aliases, justCreatedId }));
