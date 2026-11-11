@@ -29,7 +29,6 @@ interface HarnessProps {
   problem?: boolean;
   maxLength?: number;
   widthCh?: number;
-  withClear?: boolean;
   onParentKeyDown?: () => void;
 }
 
@@ -42,7 +41,6 @@ function Harness({
   problem = false,
   maxLength,
   widthCh,
-  withClear = true,
   onParentKeyDown,
 }: HarnessProps) {
   const [editing, setEditing] = useState(initialEditing);
@@ -79,7 +77,7 @@ function Harness({
         {...(widthCh === undefined ? {} : { widthCh })}
         problem={problem}
         disabled={disabled}
-        {...(withClear ? { clear: { label: CLEAR_LABEL, onClear: spies.onClear } } : {})}
+        clear={{ label: CLEAR_LABEL, onClear: spies.onClear }}
       />
       <button type="button">Other</button>
     </div>
@@ -189,6 +187,34 @@ describe('EditableLine', () => {
       expect(event.defaultPrevented).toBe(true);
     },
   );
+
+  it('passes the typed value to onChange', async () => {
+    const spies = makeSpies();
+    await render(<Harness spies={spies} initialEditing />);
+    await expect.element(field()).toHaveFocus();
+
+    await userEvent.keyboard('!');
+
+    expect(spies.onChange).toHaveBeenLastCalledWith('!');
+    expect(inputElement().value).toBe('!');
+  });
+
+  it('can end a second edit after the first one ended', async () => {
+    const spies = makeSpies();
+    await render(<Harness spies={spies} />);
+
+    await userEvent.click(textButton());
+    await expect.element(field()).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect.element(textButton()).toHaveFocus();
+
+    await userEvent.click(textButton());
+    await expect.element(field()).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect.element(textButton()).toHaveFocus();
+
+    expect(spies.onStopEditing).toHaveBeenCalledTimes(2);
+  });
 
   it('ends the edit only once when Enter is followed by a blur', async () => {
     const spies = makeSpies();

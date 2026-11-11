@@ -448,6 +448,19 @@ describe('useCreate domain line', () => {
     expect(result.current.domainFlagged).toBe(false);
   });
 
+  it('flags a non-empty domain that needs no trimming without marking it trimmed', async () => {
+    const { result, act } = await setup();
+    await act(() => {
+      result.current.onTypeDomain('shop.example.com');
+    });
+    await act(() => {
+      result.current.onCommitDomain();
+    });
+    expect(result.current.options.domain).toBe('shop.example.com');
+    expect(result.current.trimmed).toBe(false);
+    expect(result.current.domainFlagged).toBe(true);
+  });
+
   it('clears trimmed when the domain is typed again', async () => {
     const { result, act } = await setup();
     await act(() => {
@@ -471,6 +484,9 @@ describe('useCreate domain line', () => {
     await act(() => {
       result.current.onCommitDomain();
     });
+    expect(result.current.options.domain).toBe('shop.example.com');
+    expect(result.current.trimmed).toBe(true);
+    expect(result.current.domainFlagged).toBe(true);
     await act(() => {
       result.current.onClearDomain();
     });
