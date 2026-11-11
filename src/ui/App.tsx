@@ -1,20 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { footerStatus } from '../core/connection/presentation';
 import {
+  DEFAULT_ADDRESS_DOMAIN,
   INITIAL_CONNECTION,
   isSyncing,
   KEYS,
   type ConnectionState,
 } from '../core/connection/state';
-import type { MaskedEmail } from '../core/types';
+import type { CreateArgs, MaskedEmail } from '../core/types';
 import { AliasList } from './components/AliasList';
+import { CreateBar } from './components/CreateBar';
 import { Footer } from './components/Footer';
 import { FunnelMenu } from './components/FunnelMenu';
 import { SearchField } from './components/SearchField';
 import { Settings } from './components/Settings';
+import { useCreate } from './hooks/useCreate';
 import { useListView } from './hooks/useListView';
 import { useNow } from './hooks/useNow';
 import { useStored } from './hooks/useStored';
+import { useUnseenCreate } from './hooks/useUnseenCreate';
 import { usePlatform } from './platform';
 import './App.css';
 
@@ -42,11 +46,46 @@ export function App({ initialView, initialJustCreatedId }: AppProps = {}) {
     KEYS.aliases,
     NO_ALIASES,
   );
+  const { value: addressDomain, loaded: addressDomainLoaded } = useStored<string>(
+    KEYS.addressDomain,
+    DEFAULT_ADDRESS_DOMAIN,
+  );
   const list = useListView(aliases, initialJustCreatedId ?? null);
+  const { showCreated, copy } = list;
+  // An alias created while no popup was waiting is pinned on the next open, not copied (O27, R96).
+  const unseen = useUnseenCreate(aliases, showCreated);
+  const { drop: dropUnseen } = unseen;
+  // The new alias is pinned first, then copied; the copy result decides "Copied" or "Created" (R83).
+  // The marker is dropped after the copy has started, so the storage read never delays the clipboard write.
+  const onCreated = useCallback(
+    async (alias: MaskedEmail): Promise<boolean> => {
+      showCreated(alias);
+      const copying = copy(alias);
+      await dropUnseen(alias.id);
+      return copying;
+    },
+    [showCreated, copy, dropUnseen],
+  );
+  const createAlias = useCallback((args: CreateArgs) => platform.aliases.create(args), [platform]);
+  const create = useCreate({
+    origin: list.origin,
+    status: connection.status,
+    addressDomain,
+    createAlias,
+    onCreated,
+  });
   // Wait for everything the first paint depends on, so the list never flashes "No aliases yet"
   // over a populated cache, shows the default sort and then jumps, or switches to the site groups.
-  const loaded = connectionLoaded && aliasesLoaded && list.ready;
+  // The address domain is part of it: the Create button label shows it.
+  // A marker waiting to be pinned holds the first paint too, so Just created never appears a frame late.
   const [view, setView] = useState<View | null>(null);
+  const loaded =
+    connectionLoaded &&
+    aliasesLoaded &&
+    addressDomainLoaded &&
+    list.ready &&
+    unseen.loaded &&
+    (view !== null || !unseen.pending);
   const [justSynced, setJustSynced] = useState(false);
 
   // lastSyncedAt at the time the user pressed a footer sync button; null when none is pending.
@@ -137,6 +176,28 @@ export function App({ initialView, initialJustCreatedId }: AppProps = {}) {
   const { copyFeedback } = list;
   return (
     <div className="popup">
+      <div className="popup__create">
+        <CreateBar
+          options={create.options}
+          view={create.view}
+          addressDomain={addressDomain}
+          open={create.open}
+          onToggleOpen={create.onToggleOpen}
+          editing={create.editing}
+          onEditing={create.onEditing}
+          phase={create.phase}
+          error={create.error}
+          onErrorEnd={create.onErrorEnd}
+          trimmed={create.trimmed}
+          domainFlagged={create.domainFlagged}
+          onTypePrefix={create.onTypePrefix}
+          onTypeNote={create.onTypeNote}
+          onTypeDomain={create.onTypeDomain}
+          onCommitDomain={create.onCommitDomain}
+          onClearDomain={create.onClearDomain}
+          onCreate={create.onCreate}
+        />
+      </div>
       <header className="popup__header">
         <SearchField
           query={list.query}
@@ -172,6 +233,7 @@ export function App({ initialView, initialJustCreatedId }: AppProps = {}) {
           collapsed={list.collapsed}
           onToggleCollapse={list.toggleCollapse}
           justCreatedId={list.justCreatedId}
+          scrollTopSeq={list.scrollTopSeq}
           copyFeedback={copyFeedback}
           onCopy={list.copy}
           onToggleSortMenu={list.toggleMenuFromChip}

@@ -1,3 +1,6 @@
+import type { CreateResult } from './create/service';
+import type { CreateArgs } from './types';
+
 /**
  * The platform adapter: everything core and UI need from the host environment.
  *
@@ -31,10 +34,16 @@ export interface ConnectionCommands {
   sync(): Promise<void>;
 }
 
+/** Create runs in the background (R81); the reply carries the alias only, never the token. */
+export interface AliasCommands {
+  create(args: CreateArgs): Promise<CreateResult>;
+}
+
 export interface Platform {
   /** Non-secret state only (cache, sort, failures). The token never passes through here in the UI. */
   storage: KeyValueStore;
   clipboard: Clipboard;
   currentSite: CurrentSite;
   commands: ConnectionCommands;
+  aliases: AliasCommands;
 }

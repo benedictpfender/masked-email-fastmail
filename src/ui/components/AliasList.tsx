@@ -1,4 +1,4 @@
-import { useId, type RefObject } from 'react';
+import { useEffect, useId, useRef, type RefObject } from 'react';
 import type { SortPrefs } from '../../core/list/sort';
 import type { ListView } from '../../core/list/view';
 import { sortChipText, sortChipTooltip } from '../../core/list/wording';
@@ -19,8 +19,11 @@ interface AliasListProps {
   collapsed: { site: boolean; other: boolean };
   onToggleCollapse: (group: 'site' | 'other') => void;
   justCreatedId: string | null;
+  /** When this changes while the Just created group has its row, the list jumps to the top (R88). */
+  scrollTopSeq?: number;
   copyFeedback: CopyFeedback | null;
-  onCopy: (alias: MaskedEmail) => void;
+  /** The result is ignored; the handler may be async. */
+  onCopy: (alias: MaskedEmail) => unknown;
   onToggleSortMenu: () => void;
   sortChipRef: RefObject<HTMLButtonElement | null>;
 }
@@ -36,15 +39,26 @@ export function AliasList({
   collapsed,
   onToggleCollapse,
   justCreatedId,
+  scrollTopSeq = 0,
   copyFeedback,
   onCopy,
   onToggleSortMenu,
   sortChipRef,
 }: AliasListProps) {
   const baseId = useId();
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  // The alias may reach the list one render after showCreated (storage.onChanged), so the jump waits
+  // for the Just created row to exist. Jumping twice is harmless; it is instant, never smooth.
+  const hasJustCreated = view.groups.some(
+    (group) => group.id === 'just-created' && group.rows.length > 0,
+  );
+  useEffect(() => {
+    if (scrollTopSeq > 0 && hasJustCreated) scrollRef.current?.scrollTo({ top: 0 });
+  }, [scrollTopSeq, hasJustCreated]);
 
   return (
-    <div className="alias-list">
+    <div ref={scrollRef} className="alias-list">
       {view.groups.map((group) => {
         const rowsId = `${baseId}-${group.id}`;
         // Only the site and other groups are collapsible; the type narrows the key.

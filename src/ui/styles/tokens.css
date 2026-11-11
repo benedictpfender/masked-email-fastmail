@@ -21,12 +21,20 @@
   --surface-grey-2: #f5f6f8; /* Settings page background */
   --tile-muted-surface: #e9ecef; /* tile of a disabled, deleted or no-site alias; --muted letter gives 5.06:1 (R39) */
   --badge-surface: #eceef1;
+  --disabled-surface: #e6e9ed; /* greyed Create button; --muted text gives 4.9:1 (R76) */
+  --disabled-divider: #d0d4da; /* line between the greyed Create button's two parts; decorative */
 
   /* Accent */
   --accent: #2450d3;
   --accent-tint: #eef2fd;
   --on-accent: #ffffff;
   --on-accent-muted: rgb(255 255 255 / 0.82); /* §12.2: raised from 70% */
+  --on-accent-address: rgb(
+    255 255 255 / 0.85
+  ); /* ".xxxxx@domain" on the Create button, 5.3:1 on --accent (R78) */
+  --on-accent-divider: rgb(
+    255 255 255 / 0.4
+  ); /* line between the Create button's two parts; decorative */
 
   /* Interactive tints */
   --hover-surface: #f1f3f6;
@@ -90,6 +98,12 @@
   --details-icon: 14px;
   --header-height: 36px;
   --create-height: 40px;
+  --create-panel-padding: 8px 10px 10px; /* options panel under the Create button */
+  --create-line-gap: 2px; /* between the panel's lines */
+  --create-note-gap: 4px; /* between a panel line and the validation line under it */
+  --create-line-inset: 10px; /* left padding of a panel field; text lines use it too so nothing shifts */
+  --create-line-icon-gap: 8px; /* between a panel line's icon and its text */
+  --create-failure-height: 30px;
   --footer-height: 36px;
   --menu-item-height: 30px;
   --quiet-height: 24px;
@@ -145,6 +159,10 @@
   --t-undo: 6s;
   --t-failure-bar: 9s;
   --t-create-failure: 6s;
+  --t-create-failure-reduced: 0.01s; /* reduced motion: no fade, the bar just goes... */
+  --t-create-failure-delay: 5s; /* ...after this delay */
+  --t-spin: 0.8s;
+  --hover-brightness: 1.08; /* hover on the blue Create button */
 }
 
 @media (prefers-reduced-motion: reduce) {

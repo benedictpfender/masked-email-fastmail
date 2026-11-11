@@ -4,6 +4,11 @@
   height: 100%;
 }
 
+/* The Create bar sits above the header; the panel opens in flow and pushes the rest down. */
+.popup__create {
+  flex: none;
+}
+
 /* Fixed above the scrolling list (handoff §4). */
 .popup__header {
   flex: none;

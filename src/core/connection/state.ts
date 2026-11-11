@@ -9,6 +9,8 @@ export const KEYS = {
   aliases: 'aliases',
   addressDomain: 'addressDomain',
   listSort: 'listSort',
+  /** Id of an alias created while no popup was waiting for it; the next popup pins it (O27, R96). */
+  unseenCreateId: 'unseenCreateId',
 } as const;
 export const SECRET_KEYS: readonly string[] = [KEYS.token];
 export const DEFAULT_ADDRESS_DOMAIN = 'fastmail.com';

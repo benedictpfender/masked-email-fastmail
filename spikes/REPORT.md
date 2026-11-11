@@ -92,3 +92,19 @@ Recipe:
 
 Limits: only DOM reads and `.click()` calls were driven inside the popup. Real key events there would need `content.windowUtils.sendKeyEvent` in the frame script, which was not tried. The extension page opened as a tab shares the same code and storage, so the keyboard checks run there. The headless viewport is 500 px wide even when 380 is requested (the popup body stays 380 px, at the left).
 
+
+## 6. A fake Fastmail for the real extension (2026-11-11, Firefox 159, step 4 Task 8)
+
+Outcome: **it works** on the first attempt, with no change to the extension. `spikes/e2e_popup_create.py` uses it.
+
+Recipe:
+1. `openssl` (CLI) makes a throwaway CA (`basicConstraints=CA:TRUE`) and a leaf certificate for `api.fastmail.com` (SAN, `serverAuth`), in the work dir. A Python `ssl` HTTPS server on a random local port serves `GET /jmap/session` and `POST /jmap/api/`.
+2. Profile prefs: `network.dns.localDomains` = `api.fastmail.com,...` (resolves to 127.0.0.1) and `network.socket.forcePort` = `"443=<port>"`. The pref exists in Firefox 159 (it is in `XUL`); `https://api.fastmail.com/` then reaches the fake with no privileged port.
+3. The CA is trusted from chrome context in Marionette: `Cc["@mozilla.org/security/x509certdb;1"].getService(Ci.nsIX509CertDB).addCertFromBase64(derBase64, "C,,")`. It lives only in the script's own profile.
+4. The extension connects the real way: a token typed into Settings. The real session check goes to `https://api.fastmail.com/jmap/session`, the fake's session names `apiUrl: https://api.fastmail.com/jmap/api/`, and the host check passes untouched.
+
+What did not work or does not exist in 159:
+- `windowUtils.sendKeyEvent` is gone (parent and content). Native key events (`sendNativeKeyEvent`) are dropped in headless mode. Typing into the real popup works with an `nsITextInputProcessor` created in chrome context (`beginInputTransactionForTests(window)`, `keydown`/`keyup`) after `Services.focus.setFocus(browser)`; the keys reach the page's focused field.
+- `WebDriver:PerformActions` in chrome context does not reach the popup's page, and `SwitchToFrame` refuses a chrome `<browser>`.
+- **A real Esc never reaches the popup's page.** With focus in a panel field, the text-input-processor Esc closed the popup and the page recorded no keydown (an `h` typed the same way was recorded). The same Esc reaches a tab's page and is handled. So in headless Firefox the panel takes Esc first, and `preventDefault` in the page cannot keep the popup open (R70, R85, and step 2's Esc-in-Settings assume it can). Whether a physical Esc in a headed Firefox behaves the same is not confirmed; check it by hand.
+- `FIND_POPUP` in the list script matches any browser whose URL ends in `popup.html`, including the extension page open as a tab; the create script also requires a parent `<panel>`.

@@ -3,6 +3,7 @@ import { JmapError } from '../jmap/errors';
 import type { KeyValueStore } from '../platform';
 import type { MaskedEmail } from '../types';
 import { statusForError } from './errors';
+import { mergeSyncResult } from './merge';
 import { INITIAL_CONNECTION, KEYS, SCHEMA_VERSION, isSyncing, type ConnectionState } from './state';
 
 export interface ConnectionService {
@@ -146,7 +147,7 @@ export function createConnectionService(deps: {
   }
 
   async function clearToken(): Promise<void> {
-    await store.remove([KEYS.token, KEYS.session, KEYS.aliases]);
+    await store.remove([KEYS.token, KEYS.session, KEYS.aliases, KEYS.unseenCreateId]);
     await store.set({ [KEYS.connection]: INITIAL_CONNECTION });
   }
 
@@ -169,6 +170,8 @@ export function createConnectionService(deps: {
     if (previous.status === 'checking') return;
     if (isSyncing(previous, now())) return;
 
+    // Aliases cached before this sync's fetch began; see mergeSyncResult.
+    const cachedAtStart = (await store.get<MaskedEmail[]>(KEYS.aliases)) ?? [];
     await store.set({
       [KEYS.connection]: { ...previous, syncingSince: now() } satisfies ConnectionState,
     });
@@ -204,8 +207,10 @@ export function createConnectionService(deps: {
         }
       }
       if (!(await isCurrent())) return;
+      // A create may have cached an alias while the fetch ran (R79); keep it.
+      const cachedNow = (await store.get<MaskedEmail[]>(KEYS.aliases)) ?? [];
       await store.set({
-        [KEYS.aliases]: aliases,
+        [KEYS.aliases]: mergeSyncResult(aliases, cachedAtStart, cachedNow),
         [KEYS.connection]: {
           status: 'connected',
           account: session.username,

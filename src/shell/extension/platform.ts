@@ -1,5 +1,11 @@
-import type { Clipboard, ConnectionCommands, CurrentSite, Platform } from '../../core/platform';
-import { sendConnectionMessage } from './messages';
+import type {
+  AliasCommands,
+  Clipboard,
+  ConnectionCommands,
+  CurrentSite,
+  Platform,
+} from '../../core/platform';
+import { sendConnectionMessage, sendCreateMessage } from './messages';
 import { createExtensionStore } from './storage';
 
 const clipboard: Clipboard = {
@@ -29,9 +35,14 @@ const commands: ConnectionCommands = {
   sync: () => sendConnectionMessage({ type: 'connection/sync' }),
 };
 
+const aliases: AliasCommands = {
+  create: (args) => sendCreateMessage(args),
+};
+
 export const extensionPlatform: Platform = {
   storage: createExtensionStore({ hideSecrets: true }),
   clipboard,
   currentSite,
   commands,
+  aliases,
 };
