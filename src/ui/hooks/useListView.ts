@@ -52,7 +52,10 @@ export interface ListViewModel {
   setMenuOpen: (open: boolean) => void;
   /** Opens the menu from the sort chip, or closes it when it is already open. */
   toggleMenuFromChip: () => void;
-  /** Resolves true when the clipboard write succeeded; false for a failure or a superseded copy. */
+  /**
+   * Resolves true when the clipboard write succeeded, false when it failed. A newer copy only
+   * supersedes the visible feedback, not this result.
+   */
   copy: (alias: MaskedEmail) => Promise<boolean>;
   /** Pins a just-created alias under Just created (O25, R88): clears the search, keeps the filter. */
   showCreated: (alias: MaskedEmail) => void;

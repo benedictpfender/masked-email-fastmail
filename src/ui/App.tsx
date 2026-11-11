@@ -45,7 +45,10 @@ export function App({ initialView, initialJustCreatedId }: AppProps = {}) {
     KEYS.aliases,
     NO_ALIASES,
   );
-  const { value: addressDomain } = useStored<string>(KEYS.addressDomain, DEFAULT_ADDRESS_DOMAIN);
+  const { value: addressDomain, loaded: addressDomainLoaded } = useStored<string>(
+    KEYS.addressDomain,
+    DEFAULT_ADDRESS_DOMAIN,
+  );
   const list = useListView(aliases, initialJustCreatedId ?? null);
   const { showCreated, copy } = list;
   // The new alias is pinned first, then copied; the copy result decides "Copied" or "Created" (R83).
@@ -66,7 +69,8 @@ export function App({ initialView, initialJustCreatedId }: AppProps = {}) {
   });
   // Wait for everything the first paint depends on, so the list never flashes "No aliases yet"
   // over a populated cache, shows the default sort and then jumps, or switches to the site groups.
-  const loaded = connectionLoaded && aliasesLoaded && list.ready;
+  // The address domain is part of it: the Create button label shows it.
+  const loaded = connectionLoaded && aliasesLoaded && addressDomainLoaded && list.ready;
   const [view, setView] = useState<View | null>(null);
   const [justSynced, setJustSynced] = useState(false);
 
