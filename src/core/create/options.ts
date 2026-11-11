@@ -106,12 +106,23 @@ export function createView(
   };
 }
 
+/**
+ * The note as sent: trimmed and cut to MAX_NOTE UTF-16 units (the guard counts `.length`). The cut
+ * never leaves half a surrogate pair or whitespace at the end.
+ */
+function cutNote(note: string): string {
+  const cut = note.trim().slice(0, wording.MAX_NOTE);
+  const last = cut.charCodeAt(cut.length - 1);
+  const whole = last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut;
+  return whole.trimEnd();
+}
+
 /** R74, O24: only non-empty values are sent; forDomain is an https origin. */
 export function buildCreateArgs(o: CreateOptions): CreateArgs {
   const args: CreateArgs = {};
   const { host } = normaliseDomain(o.domain);
   if (host !== '') args.forDomain = `https://${host}`;
-  const description = o.note.trim().slice(0, wording.MAX_NOTE);
+  const description = cutNote(o.note);
   if (description !== '') args.description = description;
   if (o.prefix !== '') args.emailPrefix = o.prefix;
   return args;

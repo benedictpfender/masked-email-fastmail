@@ -241,6 +241,17 @@ describe('buildCreateArgs (R74, O24)', () => {
     expect(buildCreateArgs({ ...base, note: '  hi  ' }).description).toBe('hi');
     expect(buildCreateArgs({ ...base, note: 'x'.repeat(250) }).description).toBe('x'.repeat(200));
   });
+  it('does not leave half an emoji at the cut', () => {
+    const description = buildCreateArgs({ ...base, note: `${'x'.repeat(199)}😀` }).description;
+    expect(description).toBe('x'.repeat(199));
+    expect(buildCreateArgs({ ...base, note: `${'x'.repeat(198)}😀` }).description).toBe(
+      `${'x'.repeat(198)}😀`,
+    );
+  });
+  it('does not leave trailing whitespace at the cut', () => {
+    const description = buildCreateArgs({ ...base, note: `${'x'.repeat(199)} y` }).description;
+    expect(description).toBe('x'.repeat(199));
+  });
   it('omits a whitespace-only note', () => {
     expect('description' in buildCreateArgs({ ...base, note: '   ' })).toBe(false);
   });
