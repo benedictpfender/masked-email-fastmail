@@ -16,6 +16,19 @@ export default defineConfig({
         },
       },
       {
+        // Pre-bundled up front: a dependency that Vite finds only while the tests run triggers a
+        // reload and fails that first run.
+        optimizeDeps: {
+          include: [
+            'react',
+            'react-dom',
+            'react/jsx-dev-runtime',
+            'react-dom/client',
+            'vitest-browser-react',
+            '@radix-ui/react-dropdown-menu',
+            'tldts',
+          ],
+        },
         test: {
           name: 'ui',
           include: ['src/**/*.browser.test.tsx'],
