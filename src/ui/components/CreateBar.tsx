@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react';
 import type { CreateOptions, CreateViewState } from '../../core/create/options';
 import { MAX_NOTE, MAX_PREFIX } from '../../core/create/limits';
+import type { CreateField, CreatePhase } from '../../core/create/machine';
 import {
   ADDRESS_SUFFIX,
   COPIED,
@@ -37,8 +38,7 @@ import {
 import { EditableLine } from './EditableLine';
 import './CreateBar.css';
 
-export type CreatePhase = 'idle' | 'creating' | 'copied' | 'created';
-export type CreateField = 'prefix' | 'note' | 'domain';
+export type { CreateField, CreatePhase };
 
 interface CreateBarProps {
   options: CreateOptions;
