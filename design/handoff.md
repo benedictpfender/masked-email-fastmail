@@ -439,3 +439,19 @@ A checklist of things the design and the sections above do not fully settle. Ite
 | Tests     | Unit tests for the core layer (sorting, relative time, prefix and domain validation, error mapping, the pending-change reconciliation), plus a manual checklist run with `web-ext run`. |
 | Telemetry | None. No analytics, and no remote logging.                                                                                                                                              |
 | Release   | Version with semantic versioning, keep a changelog, and sign through addons.mozilla.org (listed or self-distributed).                                                                   |
+
+**Open questions after step 3**
+
+Each item points to its record in `docs/decisions.md`.
+
+| Item | Note | Record |
+| --- | --- | --- |
+| Popup size and first open | The popup's JavaScript grew from 238 KB to 476 KB in step 3 (tldts and Radix). With 500 aliases the real popup paints in 93 ms (median), but the first open after a trigger took 116–125 ms, over the 100 ms target. Decide: accept, switch to `tldts-icann` (about −45 KB, same behaviour with private domains ignored), or optimise. | P8, O23, R63 |
+| Esc in the real popup | The first Esc in the search field should only leave the field; the second closes the popup. This is reasoned from the code but not tested in the real toolbar popup. Check it by hand. | R70 |
+| Real Masked-Email-only token | The extension has not yet been run with a real token that has Masked Email access only (accepted-token path, account address, alias list). | P6 |
+| UI test harness | Due before step 5 (optimistic updates): Vitest browser mode on Playwright's Firefox. | P4, O18 |
+| Designer sign-off | The step 3 departures from the handoff and the prototype, listed in §12 "Open conflicts from step 3". | R22, R23, R38, R39, R58, R60, R65, O19, O20, O22 |
+| Disabled vs Deleted | Only an expanded row and the `:deleted` command explain the difference; the funnel menu doesn't, by owner decision. Revisit if users confuse the two. | P7, O22 |
+| Menu over the sort chip | At 380 px the open funnel menu covers the site group's sort chip. | P11 |
+| Highlight under the ellipsis | A search match late in a long note can be hidden by the note's ellipsis. | P12 |
+| e2e coverage | Keyboard behaviour inside the real toolbar popup, the Address sort, the Just created group, collapsing Other aliases, the "Couldn’t copy" path and the footer are not e2e-tested. The script relies on Firefox internals (written against 159.0.1) and writes an alias address to the system clipboard on every run. | P9, P10 |
