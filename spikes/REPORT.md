@@ -77,3 +77,18 @@ Sources: https://www.fastmail.com/dev/ (the Masked Email spec is on this page; `
 6. **Every request times out after about 15 s, and pending records are reconciled on every wake** (section 1). No heartbeat.
 7. **Data-collection declaration: deferred.** The manifest keeps the provisional `required: ["authenticationInfo", "personallyIdentifyingInfo"]` until this is followed up. It must be settled before the first AMO submission.
 8. **Extension ID: deferred.** The placeholder `masked-email@placeholder.invalid` must be replaced before the first AMO submission.
+
+## 5. Driving the real action popup for the current-site group (2026-11-11, Firefox 159, step 3 Task 12)
+
+Outcome: **it works**, in about 20 minutes. `spikes/e2e_popup_list.py` uses it for the site-group checks.
+
+Recipe:
+1. Profile prefs: `network.dns.localDomains` = `login.github.com,github.com` (the names resolve to 127.0.0.1), `network.stricttransportsecurity.preloadlist` = false and `dom.security.https_first` = false. Without the last two, Firefox upgrades github.com to https from its built-in HSTS preload list and the page fails with an `nssFailure2` error.
+2. Serve any page from a local HTTP server and load `http://login.github.com:<port>/` in the tab. `tabs.query` then reports that origin, so the popup groups it under `github.com`.
+3. Seed `storage.local` first from an extension page tab (`window.browser.storage.local.set(...)` in Marionette's default content sandbox; `window.wrappedJSObject` is undefined there and not needed).
+4. Trigger the action from chrome context exactly as `marionette_favicon.py` does (`browserActionFor(ext).triggerAction(window)`). In headless Firefox the popup opens in `#customizationui-widget-panel`; its `<browser>` is the one whose `currentURI` ends in `popup.html`.
+5. Reading and driving the popup's DOM: the `<browser>` is remote, so chrome code cannot touch its document. Load a frame script with `browser.messageManager.loadFrameScript('data:,' + encodeURIComponent(src), false)`; it listens for a message, evaluates the code and replies. `new Function` and `eval` are blocked by the extension page CSP, so the script evaluates inside a `Components.utils.Sandbox(content, {sandboxPrototype: content, wantXrays: false})` (use `document`, not `content.document`, in that code). `WebDriver:ExecuteAsyncScript` in chrome context awaits the reply.
+6. Screenshots: `WebDriver:TakeScreenshot` with the `<browser>` as `id` captures the tab behind the panel, not the popup. Use `browser.drawSnapshot(0, 0, w, h, 1, 'white')` from chrome context, draw the bitmap into a canvas and read `toDataURL`.
+
+Limits: only DOM reads and `.click()` calls were driven inside the popup. Real key events there would need `content.windowUtils.sendKeyEvent` in the frame script, which was not tried. The extension page opened as a tab shares the same code and storage, so the keyboard checks run there. The headless viewport is 500 px wide even when 380 is requested (the popup body stays 380 px, at the left).
+

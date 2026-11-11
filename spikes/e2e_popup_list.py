@@ -1,0 +1,560 @@
+"""Real-extension check of the alias list (headless Firefox over Marionette). Installs the built
+extension, seeds storage.local from the extension page (no token, so nothing reaches Fastmail),
+and drives the list UI: grouping, sorting, the funnel menu, search, the ':' commands, copy, expand
+and the open-to-paint time. The current-site group is checked in the real browser-action popup on
+a tab whose host is github.com (served locally through network.dns.localDomains).
+
+It prints one PASS / FAIL / SKIP line per check and exits non-zero if anything failed. Screenshots
+land in <work-dir>.
+
+Usage:
+  pnpm build && python3 -I spikes/e2e_popup_list.py <work-dir> .output/firefox-mv3
+
+Uses its own profile (<work-dir>/profile) and Marionette port 2851; it never touches another Firefox.
+Side effect: the copy check really writes an address to the system clipboard (headless Firefox on
+macOS shares the pasteboard).
+
+How the real popup is driven (spike result, see spikes/REPORT.md section 5): the action is triggered
+from chrome context as in marionette_favicon.py; the popup's <browser> then gets a frame script that
+evaluates code in a Sandbox over the popup window (eval and new Function are blocked by the page CSP).
+"""
+import base64, http.server, json, os, socket, statistics, subprocess, sys, threading, time, traceback
+from pathlib import Path
+
+FIREFOX = "/Applications/Firefox.app/Contents/MacOS/firefox"
+PORT = 2851
+work = Path(sys.argv[1]); ext = Path(sys.argv[2]).resolve()
+prof = work / "profile"; prof.mkdir(parents=True, exist_ok=True)
+
+# Keys for WebDriver actions.
+ENTER, ESC, DOWN, UP, BACKSPACE, TAB = "", "", "", "", "", ""
+
+NOW = int(time.time() * 1000)
+def iso(ms): return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(ms / 1000))
+def ago(hours): return None if hours is None else iso(NOW - int(hours * 3_600_000))
+
+def alias(key, email, state, domain, note, mail_h, created_d):
+    return {"id": key, "email": email, "state": state, "forDomain": domain, "description": note,
+            "lastMessageAt": ago(mail_h), "createdAt": ago(created_d * 24), "createdBy": "e2e", "url": None}
+
+# 14 aliases; 'pending' is hidden everywhere. Active 9, disabled 2, deleted 2, all 11.
+FIXTURE = [
+    alias("gh-work", "work.gh2041@fastmail.com", "enabled", "https://github.com", "GitHub work account", 2, 40),
+    alias("gh-login", "bold.fox8821@fastmail.com", "enabled", "https://login.github.com", "Login e-mails", 30, 100),
+    alias("gh-old", "quiet.owl1175@fastmail.com", "disabled", "https://github.com", "Old personal account", None, 400),
+    alias("amazon", "calm.reef3390@fastmail.com", "enabled", "https://www.amazon.com", "Orders and delivery", 5 * 24, 200),
+    alias("netflix", "swift.pine7712@fastmail.com", "enabled", "https://www.netflix.com", "Family plan", 3 * 24, 90),
+    alias("spotify", "soft.dune5528@fastmail.com", "enabled", "https://open.spotify.com", "", 20 * 24, 300),
+    alias("news", "mint.lark6604@fastmail.com", "enabled", "", "Newsletter signups, birthday club", 0.75, 10),
+    alias("bank", "dark.tern9013@fastmail.com", "enabled", "https://www.example-bank.co.uk", "Bank statements", 9 * 24, 500),
+    alias("forum", "pale.moth4467@fastmail.com", "disabled", "https://forum.example.org", "Forum – spam after signup", 60 * 24, 600),
+    alias("shop", "warm.kiln2286@fastmail.com", "enabled", "https://shop.example.com", "Shop receipts", None, 5),
+    alias("del-site", "gray.wren1839@fastmail.com", "deleted", "https://old-site.example", "Deleted test site", 200 * 24, 700),
+    alias("del-gym", "lone.fern5051@fastmail.com", "deleted", "", "Closed gym membership", None, 800),
+    alias("pending", "new.pond0001@fastmail.com", "pending", "https://github.com", "Pending hidden", None, 1),
+    alias("travel", "bright.cove7740@fastmail.com", "enabled", "https://www.booking.com", "Trip to Lisbon: birthday", 15, 60),
+]
+BY_ID = {a["id"]: a for a in FIXTURE}
+
+def expected_order(ids, key, reversed_):
+    """An independent re-implementation of the sort rules, to compare the DOM against."""
+    def t(s): return None if s is None else time.mktime(time.strptime(s, "%Y-%m-%dT%H:%M:%SZ"))
+    rows = [BY_ID[i] for i in ids]
+    if key == "last-mail":
+        mailed = sorted([a for a in rows if a["lastMessageAt"]], key=lambda a: t(a["lastMessageAt"]), reverse=not reversed_)
+        never = sorted([a for a in rows if not a["lastMessageAt"]], key=lambda a: t(a["createdAt"]), reverse=True)
+        return [a["id"] for a in mailed + never]
+    if key == "created":
+        return [a["id"] for a in sorted(rows, key=lambda a: t(a["createdAt"]), reverse=not reversed_)]
+    raise ValueError(key)
+
+def big_fixture(n):
+    hosts = [f"https://www.site{h}.example.com" for h in range(40)]
+    states = ["enabled"] * 7 + ["disabled"] * 2 + ["deleted"]
+    out = []
+    for i in range(n):
+        out.append(alias(f"b{i}", f"user.alias{i:04d}@fastmail.com", states[i % 10], hosts[i % 40] if i % 9 else "",
+                         f"Note number {i} for testing", None if i % 5 == 0 else (i % 700) + 1, (i % 900) + 1))
+    return out
+
+# A tiny local server, so a tab can have a github.com host (see network.dns.localDomains below).
+class Handler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200); self.send_header("content-type", "text/html"); self.end_headers()
+        self.wfile.write(b"<title>local</title><h1>local test page</h1>")
+    def log_message(self, *a): pass
+server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+server_port = server.server_address[1]
+threading.Thread(target=server.serve_forever, daemon=True).start()
+
+(prof / "user.js").write_text(
+    f'user_pref("marionette.port", {PORT});\n'
+    'user_pref("browser.shell.checkDefaultBrowser", false);\n'
+    'user_pref("network.dns.localDomains", "login.github.com,github.com");\n'
+    'user_pref("network.stricttransportsecurity.preloadlist", false);\n'
+    'user_pref("dom.security.https_first", false);\n')
+proc = subprocess.Popen([FIREFOX, "--marionette", "--headless", "--no-remote", "--profile", str(prof)],
+    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={**os.environ, "MOZ_REMOTE_ALLOW_SYSTEM_ACCESS": "1"})
+
+class M:
+    def __init__(s):
+        for _ in range(60):
+            try: s.sock = socket.create_connection(("127.0.0.1", PORT)); break
+            except OSError: time.sleep(0.5)
+        s.buf = b""; s.i = 0; s.read()
+    def read(s):
+        while b":" not in s.buf: s.buf += s.sock.recv(65536)
+        n, rest = s.buf.split(b":", 1); n = int(n)
+        while len(rest) < n: rest += s.sock.recv(1 << 20)
+        s.buf = rest[n:]; return json.loads(rest[:n])
+    def cmd(s, name, p=None):
+        s.i += 1; d = json.dumps([0, s.i, name, p or {}]).encode()
+        s.sock.sendall(str(len(d)).encode() + b":" + d)
+        _, _, e, r = s.read()
+        if e: raise RuntimeError(f"{name}: {e.get('message')}")
+        return r
+
+results = []  # (status, name, detail)
+def record(status, name, detail=""):
+    results.append((status, name, detail))
+    print(f"{status} {name}" + (f"  [{detail}]" if detail else ""), flush=True)
+def check(name, ok, detail=""): record("PASS" if ok else "FAIL", name, "" if ok and not detail else str(detail))
+def skip(name, why): record("SKIP", name, why)
+
+def run(name, fn):
+    """Runs a group of checks; an exception is a FAIL of the group, not the end of the run."""
+    try: fn()
+    except Exception as exc:
+        record("FAIL", f"{name}: raised", f"{type(exc).__name__}: {exc}")
+        traceback.print_exc(limit=3)
+
+m = None
+host = None
+addon = None
+
+# ---------- content-context helpers (the extension page opened as a tab) ----------
+def js(script, *args):
+    return m.cmd("WebDriver:ExecuteScript", {"script": script, "args": list(args)})["value"]
+def jsa(script, *args):
+    return m.cmd("WebDriver:ExecuteAsyncScript", {"script": script, "args": list(args)})["value"]
+def find(css):
+    el = m.cmd("WebDriver:FindElement", {"using": "css selector", "value": css})["value"]
+    return list(el.values())[0]
+def click(css):
+    m.cmd("WebDriver:ElementClick", {"id": find(css)})
+def keys(*seq):
+    """Real key events to the focused element. Each item is one key or a string of characters."""
+    actions = []
+    for item in seq:
+        for ch in item:
+            actions += [{"type": "keyDown", "value": ch}, {"type": "keyUp", "value": ch}]
+    m.cmd("WebDriver:PerformActions", {"actions": [{"type": "key", "id": "kb", "actions": actions}]})
+    m.cmd("WebDriver:ReleaseActions")
+def wait_for(fn, timeout=5.0, step=0.05):
+    end = time.time() + timeout; last = None
+    while time.time() < end:
+        last = fn()
+        if last: return last
+        time.sleep(step)
+    return last
+def shot(name):
+    data = m.cmd("WebDriver:TakeScreenshot", {"full": False})["value"]
+    (work / f"{name}.png").write_bytes(base64.b64decode(data)); print("  shot", name, flush=True)
+
+SNAPSHOT = """
+const txt = (el) => el ? el.textContent.replace(/\\s+/g, ' ').trim() : null;
+return {
+  groups: [...document.querySelectorAll('.alias-list__group')].map(g => ({
+    label: txt(g.querySelector('.section-header__label')),
+    count: txt(g.querySelector('.section-header__count'))?.replace(/^·\\s*/, '') ?? null,
+    chip: txt(g.querySelector('.section-header__chip')),
+    empty: txt(g.querySelector('.alias-list__empty')),
+    rows: [...g.querySelectorAll('.alias-row')].map(r => ({
+      address: txt(r.querySelector('.alias-row__address')),
+      note: txt(r.querySelector('.alias-row__note')),
+      state: r.dataset.state, expanded: r.dataset.expanded,
+    })),
+  })),
+  filterChip: txt(document.querySelector('.search-field__chip')),
+  input: document.querySelector('.search-field__input')?.value ?? null,
+  placeholder: document.querySelector('.search-field__input')?.placeholder ?? null,
+  listbox: [...document.querySelectorAll('[role=listbox] [role=option]')].map(o => txt(o.querySelector('.command-list__name'))),
+  menuOpen: !!document.querySelector('[role=menu]'),
+  active: (() => { const a = document.activeElement; return a ? (a.tagName + '.' + (a.className || '') + '|' + (a.getAttribute('aria-label') || '') + '|' + txt(a).slice(0, 40)) : null; })(),
+  footer: txt(document.querySelector('.footer')),
+  marks: [...document.querySelectorAll('.alias-row__note mark')].map(x => x.textContent),
+};
+"""
+def snap(): return js(SNAPSHOT)
+def row_ids(group):
+    by_email = {a["email"]: a["id"] for a in FIXTURE}
+    return [by_email[r["address"]] for r in group["rows"]]
+
+def seed(aliases, connected=True):
+    data = {"aliases": aliases}
+    if connected:
+        data["connection"] = {"status": "connected", "account": "e2e@example.com", "lastSyncedAt": int(time.time() * 1000),
+                              "syncingSince": None, "errorDetail": None}
+    out = jsa("""
+        const done = arguments[arguments.length - 1];
+        const w = window;
+        const data = JSON.parse(arguments[0]);
+        w.browser.storage.local.set(data).then(() => done('ok'), (e) => done('ERR ' + e));
+    """, json.dumps(data))
+    assert out == "ok", out
+def forget_sort():
+    out = jsa("""
+        const done = arguments[arguments.length - 1];
+        const w = window;
+        w.browser.storage.local.remove('listSort').then(() => done('ok'), (e) => done('ERR ' + e));
+    """)
+    assert out == "ok", out
+def touch_connection():
+    """Fresh lastSyncedAt, so the next open is not 'stale' (a stale list asks the background to sync)."""
+    out = jsa("""
+        const done = arguments[arguments.length - 1];
+        const w = window;
+        w.browser.storage.local.set({connection: JSON.parse(arguments[0])}).then(() => done('ok'), (e) => done('ERR ' + e));
+    """, json.dumps({"status": "connected", "account": "e2e@example.com", "lastSyncedAt": int(time.time() * 1000),
+                     "syncingSince": None, "errorDetail": None}))
+    assert out == "ok", out
+
+def open_popup_page(wait_rows=True):
+    m.cmd("WebDriver:Navigate", {"url": f"moz-extension://{host}/popup.html"})
+    if wait_rows: assert wait_for(lambda: js("return !!document.querySelector('.alias-row')"), 8), "no rows after open"
+def reopen():
+    touch_connection()
+    m.cmd("WebDriver:Navigate", {"url": "about:blank"}); time.sleep(0.3)
+    open_popup_page()
+
+# ---------- chrome-context helpers (the real action popup) ----------
+FRAME_SCRIPT = r"""
+addMessageListener('e2e:eval', async (msg) => {
+  let value, error = null;
+  try {
+    const Cu = Components.utils;
+    const sb = Cu.Sandbox(content, {sandboxPrototype: content, wantXrays: false});
+    value = await Cu.evalInSandbox('(function(){' + msg.data.code + '})()', sb);
+    if (value !== undefined && value !== null && typeof value === 'object') value = JSON.parse(JSON.stringify(value));
+  } catch (e) { error = String(e); }
+  sendAsyncMessage('e2e:result', {id: msg.data.id, value: value === undefined ? null : value, error});
+});
+"""
+FIND_POPUP = "const b = [...document.querySelectorAll('browser')].find(b => b.currentURI && b.currentURI.spec.endsWith('popup.html'));"
+def chrome(script, *args):
+    m.cmd("Marionette:SetContext", {"value": "chrome"})
+    try: return m.cmd("WebDriver:ExecuteScript", {"script": script, "args": list(args)})["value"]
+    finally: m.cmd("Marionette:SetContext", {"value": "content"})
+def popup_eval(code):
+    """Runs code in the real action popup's document (a frame script plus a sandbox over its window)."""
+    m.cmd("Marionette:SetContext", {"value": "chrome"})
+    try:
+        r = m.cmd("WebDriver:ExecuteAsyncScript", {"script": FIND_POPUP + """
+            const done = arguments[arguments.length - 1];
+            const id = Math.random(); const mm = b.messageManager;
+            const l = (msg) => { if (msg.data.id !== id) return; mm.removeMessageListener('e2e:result', l); done(msg.data); };
+            mm.addMessageListener('e2e:result', l);
+            mm.sendAsyncMessage('e2e:eval', {id, code: arguments[0]});
+        """, "args": [code]})["value"]
+    finally: m.cmd("Marionette:SetContext", {"value": "content"})
+    if r["error"]: raise RuntimeError(r["error"])
+    return r["value"]
+
+try:
+    m = M(); m.cmd("WebDriver:NewSession", {"capabilities": {}})
+    addon = m.cmd("Addon:Install", {"path": str(ext), "temporary": True})["value"]
+    m.cmd("Marionette:SetContext", {"value": "chrome"})
+    host = m.cmd("WebDriver:ExecuteScript", {"script": "return WebExtensionPolicy.getByID(arguments[0]).mozExtensionHostname;", "args": [addon]})["value"]
+    m.cmd("Marionette:SetContext", {"value": "content"})
+    m.cmd("WebDriver:SetWindowRect", {"width": 380, "height": 700})
+
+    # The extension page is needed first, only to reach its storage.local.
+    m.cmd("WebDriver:Navigate", {"url": f"moz-extension://{host}/popup.html"}); time.sleep(1)
+    forget_sort(); seed(FIXTURE)
+
+    # ================= 1. current-site group, in the real browser-action popup =================
+    def site_group():
+        m.cmd("WebDriver:Navigate", {"url": f"http://login.github.com:{server_port}/"}); time.sleep(0.5)
+        url = m.cmd("WebDriver:GetCurrentURL")["value"]
+        check("site tab: loaded a github.com page", url.startswith("http://login.github.com:"), url)
+        chrome("""
+            const { ExtensionParent } = ChromeUtils.importESModule('resource://gre/modules/ExtensionParent.sys.mjs');
+            const ext = ExtensionParent.GlobalManager.getExtension(arguments[0]);
+            ExtensionParent.apiManager.global.browserActionFor(ext).triggerAction(window);
+        """, addon)
+        ok = wait_for(lambda: chrome(FIND_POPUP + "return !!b;"), 8)
+        check("site popup: the real action popup opened on the tab", bool(ok))
+        if not ok: return
+        chrome(FIND_POPUP + "b.messageManager.loadFrameScript('data:,' + encodeURIComponent(arguments[0]), false);", FRAME_SCRIPT)
+        wait_for(lambda: popup_eval("return !!document.querySelector('.alias-row')"), 8)
+        state = popup_eval(SNAPSHOT)
+        g = state["groups"]
+        check("site popup: groups are 'github.com' then 'Other aliases'", [x["label"] for x in g] == ["github.com", "Other aliases"], [x["label"] for x in g])
+        check("site popup: counts '3 aliases' and '8 aliases' (pending hidden)", [x["count"] for x in g] == ["3 aliases", "8 aliases"], [x["count"] for x in g])
+        check("site popup: only the site group has the sort chip", [bool(x["chip"]) for x in g] == [True, False], [x["chip"] for x in g])
+        check("site popup: chip reads 'Last mail · newest'", g[0]["chip"] == "Last mail · newest", g[0]["chip"])
+        by_email = {a["email"]: a["id"] for a in FIXTURE}
+        ids = [by_email[r["address"]] for r in g[0]["rows"]]
+        check("site popup: github.com rows include login.github.com, newest mail first", ids == ["gh-work", "gh-login", "gh-old"], ids)
+        # collapse the site group by clicking its header toggle, then restore it
+        popup_eval("document.querySelector('.section-header__toggle').click(); return 1;"); time.sleep(0.3)
+        hidden = popup_eval("return document.querySelector('.alias-list__body').hidden;")
+        check("site popup: the toggle collapses the site group", hidden is True, hidden)
+        popup_eval("document.querySelector('.section-header__toggle').click(); return 1;"); time.sleep(0.3)
+        # Screenshot of the popup panel: WebDriver:TakeScreenshot would capture the tab behind it,
+        # so ask the popup's <browser> to draw itself.
+        try:
+            m.cmd("Marionette:SetContext", {"value": "chrome"})
+            url = m.cmd("WebDriver:ExecuteAsyncScript", {"script": FIND_POPUP + """
+                const done = arguments[arguments.length - 1];
+                const r = b.getBoundingClientRect();
+                b.drawSnapshot(0, 0, r.width, r.height, 1, 'white').then((bmp) => {
+                    const c = document.createElementNS('http://www.w3.org/1999/xhtml', 'canvas');
+                    c.width = bmp.width; c.height = bmp.height; c.getContext('2d').drawImage(bmp, 0, 0);
+                    done(c.toDataURL('image/png'));
+                }, (e) => done('ERR ' + e));
+            """, "args": []})["value"]
+            if url.startswith("ERR"): raise RuntimeError(url)
+            (work / "0-site-group-popup.png").write_bytes(base64.b64decode(url.split(",", 1)[1])); print("  shot 0-site-group-popup", flush=True)
+        except Exception as exc:
+            skip("site popup: screenshot of the popup panel", f"{type(exc).__name__}: {str(exc)[:120]}")
+        finally:
+            m.cmd("Marionette:SetContext", {"value": "content"})
+        chrome(FIND_POPUP + "b.closest('panel').hidePopup();")
+    run("site popup", site_group)
+
+    # ================= back to the extension page as a tab (no site) =================
+    open_popup_page(wait_rows=False); time.sleep(0.5)  # the tab was on github.com; storage is reachable again here
+    reopen()
+    time.sleep(0.4)
+
+    def default_list():
+        s = snap()
+        g = s["groups"]
+        check("list: one group 'All aliases' with '11 aliases' (pending and deleted excluded)",
+              len(g) == 1 and g[0]["label"] == "All aliases" and g[0]["count"] == "11 aliases", [(x["label"], x["count"]) for x in g])
+        check("list: sort chip reads 'Last mail · newest'", g[0]["chip"] == "Last mail · newest", g[0]["chip"])
+        ids = row_ids(g[0])
+        want = expected_order([a["id"] for a in FIXTURE if a["state"] in ("enabled", "disabled")], "last-mail", False)
+        check("list: rows ordered by last mail, newest first, never-mailed last", ids == want, f"got {ids} want {want}")
+        check("list: search placeholder 'Search 11 aliases'", s["placeholder"] == "Search 11 aliases", s["placeholder"])
+        check("list: no filter chip, no menu open", s["filterChip"] is None and not s["menuOpen"])
+        shot("1-default-list")
+    run("default list", default_list)
+
+    # ================= funnel menu by keyboard =================
+    def funnel():
+        js("document.querySelector('.funnel-menu__trigger').focus()"); keys(ENTER)
+        opened = wait_for(lambda: snap()["menuOpen"], 3)
+        check("funnel: Enter on the funnel opens the menu", bool(opened))
+        time.sleep(0.4); shot("2-funnel-menu-open")
+        items = js("return [...document.querySelectorAll('[role=menu] [role^=menuitem]')].map(i => [i.querySelector('.funnel-menu__label').textContent, i.querySelector('.funnel-menu__end').textContent].filter(Boolean).join(' ') + '|' + i.getAttribute('aria-checked'))")
+        check("funnel: items show counts and the current choices",
+              items == ["All 11|true", "Active 9|false", "Disabled 2|false", "Deleted 2|false",
+                        "Last mail|true", "Created|false", "Address|false", "Reverse order Newest first|false"], items)
+        def focused_item(): return js("const a = document.activeElement; return a && a.getAttribute('role') ? a.textContent.replace(/\\s+/g,' ').trim() : null")
+        steps = 0
+        while not (focused_item() or "").startswith("Created") and steps < 12:
+            keys(DOWN); steps += 1; time.sleep(0.05)
+        check("funnel: arrow keys reach 'Created'", (focused_item() or "").startswith("Created"), f"{steps} steps, at {focused_item()}")
+        keys(ENTER); time.sleep(0.4)
+        s = snap()
+        check("funnel: choosing Created closes the menu", not s["menuOpen"])
+        check("funnel: chip reads 'Created · newest'", s["groups"][0]["chip"] == "Created · newest", s["groups"][0]["chip"])
+        want = expected_order([a["id"] for a in FIXTURE if a["state"] in ("enabled", "disabled")], "created", False)
+        check("funnel: rows re-sorted by creation date, newest first", row_ids(s["groups"][0]) == want, f"got {row_ids(s['groups'][0])} want {want}")
+        # Reverse order keeps the menu open
+        js("document.querySelector('.funnel-menu__trigger').focus()"); keys(ENTER)
+        wait_for(lambda: snap()["menuOpen"], 3); time.sleep(0.2)
+        steps = 0
+        while not (focused_item() or "").startswith("Reverse") and steps < 12:
+            keys(DOWN); steps += 1; time.sleep(0.05)
+        keys(ENTER); time.sleep(0.4)
+        s = snap()
+        check("funnel: Reverse order keeps the menu open", s["menuOpen"])
+        check("funnel: Reverse order flips the chip to 'Created · oldest'", s["groups"][0]["chip"] == "Created · oldest", s["groups"][0]["chip"])
+        want = expected_order([a["id"] for a in FIXTURE if a["state"] in ("enabled", "disabled")], "created", True)
+        check("funnel: rows reversed", row_ids(s["groups"][0]) == want, f"got {row_ids(s['groups'][0])} want {want}")
+        rev = js("const i = document.querySelector('[role=menuitemcheckbox]'); return [i.querySelector('.funnel-menu__label').textContent, i.querySelector('.funnel-menu__end').textContent].join(' ') + '|' + i.getAttribute('aria-checked')")
+        check("funnel: Reverse order item shows 'Oldest first' and is checked", rev == "Reverse order Oldest first|true", rev)
+        keys(ESC); time.sleep(0.4)
+        s = snap()
+        check("funnel: Esc closes the menu", not s["menuOpen"])
+        check("funnel: focus returns to the funnel button", s["active"] is not None and s["active"].startswith("BUTTON.funnel-menu__trigger"), s["active"])
+        # opening from the chip returns focus to the chip
+        click(".section-header__chip"); time.sleep(0.5)
+        check("chip: clicking the sort chip opens the menu", snap()["menuOpen"])
+        shot("2b-menu-from-chip")
+        keys(ESC); time.sleep(0.4)
+        s = snap()
+        check("chip: Esc closes it and focus returns to the chip", (not s["menuOpen"]) and s["active"] is not None and s["active"].startswith("BUTTON.section-header__chip"), s["active"])
+    run("funnel", funnel)
+
+    # ================= command list and filter chip =================
+    def commands():
+        js("document.querySelector('.search-field__input').focus()"); keys(":d"); time.sleep(0.3)
+        s = snap()
+        check("command: ':d' lists :disabled then :deleted", s["listbox"] == [":disabled", ":deleted"], s["listbox"])
+        shot("3-command-list")
+        keys(DOWN, ENTER); time.sleep(0.4)
+        s = snap()
+        check("command: ArrowDown + Enter sets the Deleted filter chip", s["filterChip"] == "Deleted", s["filterChip"])
+        check("command: list closes and the command text is gone", s["listbox"] == [] and s["input"] == "", (s["listbox"], s["input"]))
+        check("command: only deleted rows are listed", [r["state"] for r in s["groups"][0]["rows"]] == ["deleted", "deleted"], s["groups"][0]["rows"])
+        check("command: Deleted filter shows group count '2 aliases'", s["groups"][0]["count"] == "2 aliases", s["groups"][0]["count"])
+        check("command: input keeps focus after accepting", s["active"].startswith("INPUT.search-field__input"), s["active"])
+        keys(BACKSPACE); time.sleep(0.3)
+        s = snap()
+        check("command: Backspace on the empty field clears the filter", s["filterChip"] is None and s["groups"][0]["count"] == "11 aliases", (s["filterChip"], s["groups"][0]["count"]))
+        # Esc clears command text
+        keys(":d"); time.sleep(0.2)
+        check("command: ':d' reopens the list", len(snap()["listbox"]) == 2)
+        keys(ESC); time.sleep(0.3)
+        s = snap()
+        check("command: Esc clears the command text and closes the list", s["input"] == "" and s["listbox"] == [], (s["input"], s["listbox"]))
+        check("command: Esc in the command list keeps focus in the field", s["active"].startswith("INPUT.search-field__input"), s["active"])
+        # blur clears command text
+        keys(":a"); time.sleep(0.2)
+        js("document.activeElement.blur()"); time.sleep(0.3)
+        s = snap()
+        check("command: blur clears the command text", s["input"] == "" and s["listbox"] == [], (s["input"], s["listbox"]))
+    run("commands", commands)
+
+    # ================= search =================
+    def search():
+        js("document.querySelector('.search-field__input').focus()"); keys("birthday"); time.sleep(0.4)
+        s = snap()
+        g = s["groups"]
+        check("search: one 'Results' group with '2 matches'", len(g) == 1 and g[0]["label"] == "Results" and g[0]["count"] == "2 matches", [(x["label"], x["count"]) for x in g])
+        check("search: matches are the two notes containing 'birthday'", sorted(row_ids(g[0])) == ["news", "travel"], row_ids(g[0]))
+        check("search: the note match is highlighted", s["marks"] == ["birthday", "birthday"], s["marks"])
+        check("search: Results group keeps the sort chip", g[0]["chip"] == "Created · oldest", g[0]["chip"])
+        shot("4-search-results")
+        keys(ESC); time.sleep(0.3)
+        s = snap()
+        check("search: Esc blurs the field", not s["active"].startswith("INPUT"), s["active"])
+        check("search: Esc leaves the query and results in place", s["input"] == "birthday" and s["groups"][0]["label"] == "Results", (s["input"], s["groups"][0]["label"]))
+        # '/' focuses the search from elsewhere
+        js("document.activeElement.blur(); document.querySelector('.footer button').focus()")
+        keys("/"); time.sleep(0.2)
+        s = snap()
+        check("search: '/' focuses the search field", s["active"].startswith("INPUT.search-field__input"), s["active"])
+        check("search: '/' is not typed into the field", s["input"] == "birthday", s["input"])
+        # no results text
+        js("document.querySelector('.search-field__input').select()"); keys("zzzz"); time.sleep(0.3)
+        s = snap()
+        check("search: no match gives the quoted empty text", s["groups"][0]["empty"] == "No aliases match “zzzz”.", s["groups"][0]["empty"])
+        click(".search-field__clear"); time.sleep(0.3)
+        s = snap()
+        check("search: Clear search restores the groups", s["input"] == "" and s["groups"][0]["label"] == "All aliases", (s["input"], s["groups"][0]["label"]))
+    run("search", search)
+
+    # ================= sort persists, filter does not =================
+    def persistence():
+        js("document.querySelector('.search-field__input').focus()"); keys(":d", DOWN, ENTER); time.sleep(0.3)
+        check("reopen setup: Deleted filter is on", snap()["filterChip"] == "Deleted")
+        reopen(); time.sleep(0.4)
+        s = snap()
+        check("reopen: the sort persists ('Created · oldest')", s["groups"][0]["chip"] == "Created · oldest", s["groups"][0]["chip"])
+        check("reopen: the filter does not persist", s["filterChip"] is None and s["groups"][0]["count"] == "11 aliases", (s["filterChip"], s["groups"][0]["count"]))
+    run("persistence", persistence)
+
+    # ================= copy =================
+    def copy():
+        # The second row, scrolled to the top, so the screenshot shows the feedback.
+        e = js("for (const el of document.querySelectorAll('.alias-list, .popup__main')) el.scrollTop = 0; return document.querySelectorAll('.alias-row')[1].querySelector('.alias-row__address').textContent;")
+        row = f"[aria-label='Copy {e}']"
+        before = js("const r = [...document.querySelectorAll('.alias-row')].find(r => r.querySelector('.alias-row__address').textContent === arguments[0]); return [r.querySelector('.alias-row__address').textContent, r.querySelector('.alias-row__note').textContent];", e)
+        click(row)
+        t0 = time.time()
+        read = ("const r = [...document.querySelectorAll('.alias-row')].find(r => r.querySelector('.alias-row__address').textContent === arguments[0]);"
+                "return [r.querySelector('.alias-row__address').textContent, r.querySelector('.alias-row__note').textContent, r.querySelector('.alias-row__note').dataset.feedback || null];")
+        seen = wait_for(lambda: (lambda v: v if v[2] else None)(js(read, e)), 2.0, 0.02)
+        shot("6-copied")
+        if not seen:
+            check("copy: the row shows feedback after a click", False, "no feedback within 2 s")
+            return
+        outcome = seen[1]
+        if seen[2] == "copied":
+            check("copy: the note is replaced by '✓ Copied'", seen[1] == "✓ Copied", seen[1])
+        else:
+            record("FAIL", "copy: the note is replaced by '✓ Copied'", f"clipboard write was refused; the row showed {seen[1]!r} instead")
+        check("copy: the address text is unchanged", seen[0] == before[0], (before[0], seen[0]))
+        gone = wait_for(lambda: js(read, e)[2] is None, 5.0, 0.02)
+        elapsed = time.time() - t0
+        back = js(read, e)
+        check("copy: the note comes back", bool(gone) and back[1] == before[1], (before[1], back[1]))
+        want = 1.5 if seen[2] == "copied" else 3.0
+        check(f"copy: feedback lasts about {want} s", want - 0.35 < elapsed < want + 0.6, f"{elapsed:.2f} s from click")
+        record("INFO", "copy outcome", f"feedback kind = {seen[2]}")
+    run("copy", copy)
+
+    # ================= deleted row expanded =================
+    def expanded():
+        js("document.querySelector('.search-field__input').focus()"); keys(":d", DOWN, ENTER); time.sleep(0.4)
+        js("document.activeElement.blur()")
+        click(".alias-row__chevron"); time.sleep(0.4)
+        s = snap()
+        row = s["groups"][0]["rows"][0]
+        check("expand: the chevron expands the deleted row", row["expanded"] == "true", row)
+        text = js("return document.querySelector('.alias-row[data-expanded=true] .alias-row__details').textContent.replace(/\\s+/g,' ').trim()")
+        check("expand: details say 'Deleted · mail bounces'", "Deleted · mail bounces" in text, text)
+        badge = js("return document.querySelector('.alias-row[data-expanded=true] .alias-row__badge')?.textContent")
+        check("expand: the row has a 'Deleted' badge instead of a switch", badge == "Deleted", badge)
+        shot("5-deleted-expanded")
+        click(".alias-row__chevron"); time.sleep(0.3)
+        check("expand: the chevron collapses it again", snap()["groups"][0]["rows"][0]["expanded"] == "false")
+    run("expand", expanded)
+
+    # ================= open-to-paint with 500 aliases =================
+    def measure(label):
+        runs = []
+        for i in range(3):
+            touch_connection()
+            m.cmd("WebDriver:Navigate", {"url": "about:blank"}); time.sleep(0.3)
+            m.cmd("WebDriver:Navigate", {"url": f"moz-extension://{host}/popup.html"})
+            wait_for(lambda: js("return !!document.querySelector('.alias-row')"), 8)
+            time.sleep(0.5)
+            t = js("""
+                const nav = performance.getEntriesByType('navigation')[0];
+                const fcp = performance.getEntriesByType('paint').find(p => p.name === 'first-contentful-paint');
+                return {fcp: fcp ? fcp.startTime : null, dcl: nav.domContentLoadedEventEnd, load: nav.loadEventEnd,
+                        rows: document.querySelectorAll('.alias-row').length};
+            """)
+            runs.append(t)
+            print(f"  {label} run {i+1}: first-contentful-paint {t['fcp']} ms, DOMContentLoaded {t['dcl']:.0f} ms, load {t['load']:.0f} ms, rows {t['rows']}", flush=True)
+        return [r["fcp"] for r in runs if r["fcp"] is not None]
+    def timing():
+        # Baseline first: the same page with 14 aliases, to separate the fixed cost of opening the
+        # page (script load, storage reads) from the cost of rendering 500 rows.
+        forget_sort(); seed(FIXTURE); reopen()
+        base = measure("baseline 14 aliases")
+        if base: record("INFO", "timing baseline: median first paint with 14 aliases", f"{statistics.median(base):.0f} ms, runs {base}")
+        forget_sort(); seed(big_fixture(500))
+        reopen(); time.sleep(0.3)
+        n = js("return document.querySelectorAll('.alias-row').length")
+        check("timing: 500 aliases seeded; 450 non-deleted rows listed", n == 450, n)
+        fcps = measure("500 aliases")
+        if not fcps:
+            skip("timing: open-to-paint", "no first-contentful-paint entry in headless Firefox")
+        else:
+            med = statistics.median(fcps)
+            check(f"timing: median open-to-first-paint with 500 aliases is {med:.0f} ms (target < 100 ms)", med < 100, f"runs {fcps}")
+        shot("7-timing-500")
+    run("timing", timing)
+
+    skip("site group: keyboard and menu behaviour inside the real popup panel", "only DOM state and one toggle click were driven there; the keyboard checks ran in the extension page as a tab")
+    skip("copy: system clipboard contents", "the copy check wrote to the real system pasteboard, but its contents are not read back")
+    m.cmd("Marionette:Quit", {"flags": ["eForceQuit"]})
+except Exception:
+    traceback.print_exc()
+    record("FAIL", "script aborted", "see traceback")
+finally:
+    time.sleep(1)
+    try: proc.kill()
+    except Exception: pass
+    server.shutdown()
+
+passed = sum(1 for r in results if r[0] == "PASS"); failed = sum(1 for r in results if r[0] == "FAIL"); skipped = sum(1 for r in results if r[0] == "SKIP")
+print(f"\n{passed} PASS, {failed} FAIL, {skipped} SKIP")
+sys.exit(1 if failed else 0)
