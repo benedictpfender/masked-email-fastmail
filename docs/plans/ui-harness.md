@@ -1,6 +1,6 @@
 # Plan: UI test harness (P4, O18)
 
-> **Status: approved by the owner on 2026-11-11; being built on branch `ui-harness`; not merged.** Owner decisions O28–O31 and ruling R99 (written in Task 6) are the record. This plan is the argument; `docs/decisions.md` wins where they differ.
+> **Status: implemented on `ui-harness` (2026-11-11); not yet merged.** Owner decisions O28–O31 and ruling R99 are the record in `docs/decisions.md`. This plan is the argument; `docs/decisions.md` wins where they differ.
 
 Spec: `docs/decisions.md` O18, P4, R70, R85, R98; `design/handoff.md` §5.2, §11, §12 (item 5), §16. Repo rules: `CLAUDE.md`.
 
