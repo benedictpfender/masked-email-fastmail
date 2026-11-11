@@ -2,7 +2,7 @@ import { memo, useId, type CSSProperties, type ReactNode } from 'react';
 import type { MaskedEmail } from '../../core/types';
 import { highlight } from '../../core/list/search';
 import { formatDateTime, relativeLong, relativeShort } from '../../core/relativeTime';
-import { siteHost, siteKey, tileLetter } from '../../core/site';
+import { siteHost, siteKey, tileLetterFromKey } from '../../core/site';
 import { tileColour } from '../../core/tile';
 import { BlockIcon, ChevronDownIcon, GlobeIcon, MailIcon, NoteIcon } from '../icons';
 import './AliasRow.css';
@@ -67,7 +67,8 @@ export const AliasRow = memo(function AliasRow({
   const deleted = alias.state === 'deleted';
   const muted = alias.state === 'disabled' || deleted;
   const host = siteHost(alias.forDomain);
-  const colour = muted ? null : tileColour(siteKey(alias.forDomain));
+  const key = siteKey(alias.forDomain);
+  const colour = muted ? null : tileColour(key);
   const tileStyle: TileStyle | undefined = colour === null ? undefined : { '--tile-bg': colour };
 
   const lastMail = alias.lastMessageAt === null ? null : new Date(alias.lastMessageAt);
@@ -75,7 +76,7 @@ export const AliasRow = memo(function AliasRow({
   const mailTitle =
     lastMail === null
       ? 'No mail yet'
-      : `Last mail ${relativeLong(lastMail, now)} · ${formatDateTime(lastMail)}`;
+      : `Last mail ${lowerFirst(relativeLong(lastMail, now))} · ${formatDateTime(lastMail)}`;
 
   const copyTitle = alias.description === '' ? alias.email : `${alias.email}\n${alias.description}`;
   const feedbackText =
@@ -102,7 +103,7 @@ export const AliasRow = memo(function AliasRow({
           style={tileStyle}
           aria-hidden="true"
         >
-          {tileLetter(alias.forDomain)}
+          {tileLetterFromKey(key)}
         </span>
         <span className="alias-row__text">
           <span className="alias-row__address mono">{alias.email}</span>

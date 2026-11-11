@@ -173,10 +173,6 @@
   background: var(--surface-grey);
 }
 
-.alias-row[data-state='disabled'] {
-  background: var(--surface-grey);
-}
-
 /* Faint text on grey cards uses --muted: --text-faint is 4.46:1 on --surface-grey (§12.2). */
 .alias-row[data-state='disabled'] .alias-row__address,
 .alias-row[data-state='disabled'] .alias-row__note,

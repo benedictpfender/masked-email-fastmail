@@ -13,7 +13,7 @@ export default defineConfig({
   vite: () => ({
     resolve: {
       alias: [
-        // Bundle size: tldts's ES source bundles to a 506 KB popup chunk, its prebuilt minified build to 367 KB.
+        // Bundle size: tldts's ES source bundles to a popup chunk of about 510 KB, its prebuilt minified build to about 371 KB (measured). Re-check this alias when upgrading tldts.
         { find: /^tldts$/, replacement: require.resolve('tldts/dist/index.esm.min.js') },
       ],
     },

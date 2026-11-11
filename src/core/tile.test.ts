@@ -16,9 +16,9 @@ function contrastWithWhite(hex: string): number {
 
 describe('TILE_PALETTE', () => {
   it.each(TILE_PALETTE.map((colour) => [colour]))(
-    '%s has at least 4.5:1 contrast with white',
+    '%s has at least 5:1 contrast with white',
     (colour) => {
-      expect(contrastWithWhite(colour)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastWithWhite(colour)).toBeGreaterThanOrEqual(5);
     },
   );
 });

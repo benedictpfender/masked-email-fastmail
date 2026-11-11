@@ -41,9 +41,13 @@ export function siteKey(forDomain: string): string | null {
   return parsed.domain ?? host;
 }
 
-/** The tile letter: first letter or digit of the site key (R40), upper case; "@" for no site. */
-export function tileLetter(forDomain: string): string {
-  const key = siteKey(forDomain);
+/** The tile letter for a site key: its first letter or digit (R40), upper case; "@" for none. */
+export function tileLetterFromKey(key: string | null): string {
   const match = key?.match(/[a-z0-9]/i);
   return match ? match[0].toUpperCase() : '@';
+}
+
+/** The tile letter for a `forDomain`: the first letter or digit of its site key. */
+export function tileLetter(forDomain: string): string {
+  return tileLetterFromKey(siteKey(forDomain));
 }

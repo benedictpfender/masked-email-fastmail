@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { siteHost, siteKey, tileLetter } from './site';
+import { siteHost, siteKey, tileLetter, tileLetterFromKey } from './site';
 
 describe('siteHost', () => {
   it.each([
@@ -49,5 +49,21 @@ describe('tileLetter', () => {
 
   it('shows @ when there is no site', () => {
     expect(tileLetter('')).toBe('@');
+  });
+});
+
+describe('tileLetterFromKey', () => {
+  it('uses the first letter or digit of the key, upper case', () => {
+    expect(tileLetterFromKey('github.com')).toBe('G');
+    expect(tileLetterFromKey('9gag.com')).toBe('9');
+  });
+
+  it('skips leading punctuation', () => {
+    expect(tileLetterFromKey('-x.com')).toBe('X');
+  });
+
+  it('shows @ for no site or a key with no letter or digit', () => {
+    expect(tileLetterFromKey(null)).toBe('@');
+    expect(tileLetterFromKey('--')).toBe('@');
   });
 });
