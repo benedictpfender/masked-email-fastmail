@@ -41,6 +41,6 @@ UI tests are `*.browser.test.tsx` beside the code. They cannot reproduce real po
 
 Inline `oxlint-disable` comments need a reason after `--`.
 
-A Claude Code Stop hook (`.claude/settings.json`) runs oxfmt and oxlint on the whole repo whenever Claude finishes a turn. Don't bypass the git pre-commit hook with `--no-verify`.
+A Claude Code Stop hook (`.claude/settings.json`) runs oxfmt and oxlint on the whole repo whenever Claude finishes a turn. Don't bypass the git pre-commit or pre-push hook with `--no-verify`.
 
 Add unit tests for every core module. Work in small commits.

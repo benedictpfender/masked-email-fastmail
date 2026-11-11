@@ -11,7 +11,7 @@ Component and hook tests that run in a real Gecko engine (Playwright's headless 
 ## Decisions already taken (owner, 2026-11-11)
 
 - **O28** The harness runs as a separate `pnpm test:ui`, wired to a **pre-push** hook. `pnpm check` and the pre-commit hook stay Node-only.
-- **O29** The Playwright Firefox binary (about 294 MB, Firefox 157) is installed by an explicit `pnpm browsers:install`. `pnpm install` never downloads it. A missing binary makes `test:ui` fail with a message that names that command.
+- **O29** The Playwright Firefox binary (about 294 MB, Firefox 157) is installed by an explicit `pnpm browsers:install`. `pnpm install` never downloads it. If the binary is missing, the pre-push hook prints "If Firefox is missing, run: pnpm browsers:install"; a direct `pnpm test:ui` shows Playwright's own error, which names `pnpm exec playwright install`.
 - **O30** Tests mount React with `vitest-browser-react@2.3.0` (`render`, `renderHook`).
 - **O31** Mutation checks: mutate to check a test only when needed; never commit a mutation, and write no note about one (no commit-message line, no test comment).
 - Location: `Name.browser.test.tsx` next to its component or hook. The node project keeps `*.test.ts`.
@@ -122,3 +122,11 @@ Files: `CLAUDE.md`, `docs/decisions.md`, `docs/plans/step-4-create.md` (one stat
 - Do not touch other rows.
 
 Commit: "Record the UI harness decisions O28-O31 and R99".
+
+## As built
+
+Three deviations from the plan above:
+
+- `optimizeDeps.include` in the `ui` project of `vitest.config.ts` (react, react-dom, react/jsx-dev-runtime, react-dom/client, vitest-browser-react, @radix-ui/react-dropdown-menu, tldts), added in commit dce3186 so the first run after a new import does not reload.
+- `.vitest/` is also in `.gitignore`: failure attachments go there.
+- O28–O31, R99 and P17 were written as a new section at the end of `docs/decisions.md` rather than as rows in the older tables.
