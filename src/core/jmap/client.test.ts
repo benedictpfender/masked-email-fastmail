@@ -329,10 +329,10 @@ describe('createMaskedEmail', () => {
               accountId: 'u123',
               create: {
                 c1: {
-                  state: 'enabled',
                   forDomain: 'https://example.com',
                   description: 'Shop',
                   emailPrefix: 'shop',
+                  state: 'enabled',
                 },
               },
             },
@@ -341,6 +341,16 @@ describe('createMaskedEmail', () => {
         ],
       }),
     );
+  });
+
+  it('sends state enabled even when the args smuggle in another state', async () => {
+    const { fetch, calls } = fakeFetch(() => Promise.resolve(created()));
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- CreateArgs has no state key; this simulates a stray one
+    const stray = { state: 'disabled', description: 'Shop' } as never;
+    await createJmapClient({ fetch }).createMaskedEmail(session, 'tok', stray);
+    const body = String(calls[0]?.init.body);
+    expect(body).toContain('"c1":{"state":"enabled","description":"Shop"}');
+    expect(body).not.toContain('disabled');
   });
 
   it('omits args keys that are absent and always sends state enabled', async () => {
@@ -359,7 +369,7 @@ describe('createMaskedEmail', () => {
       description: 'Only this',
     });
     expect(partial.calls[0]?.init.body).toBe(
-      bodyFor({ state: 'enabled', description: 'Only this' }),
+      bodyFor({ description: 'Only this', state: 'enabled' }),
     );
   });
 

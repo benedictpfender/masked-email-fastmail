@@ -214,7 +214,7 @@ export function createJmapClient(deps: { fetch: FetchLike; timeoutMs?: number })
         methodCalls: [
           [
             'MaskedEmail/set',
-            { accountId: session.accountId, create: { c1: { state: 'enabled', ...args } } },
+            { accountId: session.accountId, create: { c1: { ...args, state: 'enabled' } } },
             '0',
           ],
         ],
