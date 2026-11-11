@@ -313,10 +313,20 @@ describe('useCreate panel', () => {
       result.current.onEditing('note');
     });
     expect(result.current.open).toBe(true);
+    expect(result.current.editing).toBe('note');
     await act(() => {
       result.current.onToggleOpen();
     });
     expect(result.current.open).toBe(false);
     expect(result.current.editing).toBeNull();
+  });
+
+  it('does not toggle when the chevron is disabled', async () => {
+    const { result, act } = await setup({ status: 'not-set-up' });
+    expect(result.current.view.chevronDisabled).toBe(true);
+    await act(() => {
+      result.current.onToggleOpen();
+    });
+    expect(result.current.open).toBe(false);
   });
 });
