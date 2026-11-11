@@ -126,7 +126,7 @@ describe('FunnelMenu opening from the keyboard', () => {
 
     await expect.element(menu()).toBeVisible();
     await expect.element(trigger()).toHaveAttribute('aria-expanded', 'true');
-    expect(menu().element().contains(document.activeElement)).toBe(true);
+    await expect.element(item(FILTER_LABEL.all)).toHaveFocus();
   });
 });
 
@@ -159,7 +159,8 @@ describe('FunnelMenu closing', () => {
 
     await expect.element(menu()).not.toBeInTheDocument();
     // Radix hands focus back from a zero-delay timer queued as the menu unmounts. Nothing can be
-    // awaited for focus that must not move, so let that timer run before asserting.
+    // awaited for focus that must not move. This timer is queued after Radix's, so it runs after
+    // it, and the assertion below sees the final focus.
     await new Promise((resolve) => setTimeout(resolve, 0));
     await expect.element(elsewhere()).toHaveFocus();
   });
