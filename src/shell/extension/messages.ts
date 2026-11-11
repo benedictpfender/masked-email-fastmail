@@ -1,5 +1,6 @@
-import { isLegalHost } from '../../core/create/domain';
+import { isLegalHost } from '../../core/create/host';
 import type { CreateResult } from '../../core/create/service';
+import { MAX_NOTE, MAX_PREFIX } from '../../core/create/wording';
 import type { CreateArgs, MaskedEmail } from '../../core/types';
 
 /** Popup-to-background messages. They may carry the token: never log them. */
@@ -37,8 +38,7 @@ export interface CreateMessage {
   options: CreateArgs;
 }
 
-const PREFIX = /^[a-z0-9_]{1,64}$/;
-const MAX_NOTE_LENGTH = 200;
+const PREFIX = new RegExp(`^[a-z0-9_]{1,${MAX_PREFIX}}$`);
 const CREATE_KEYS: ReadonlySet<string> = new Set(['forDomain', 'description', 'emailPrefix']);
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -71,11 +71,7 @@ export function isCreateMessage(value: unknown): value is CreateMessage {
   }
   if (
     description !== undefined &&
-    !(
-      typeof description === 'string' &&
-      description.length >= 1 &&
-      description.length <= MAX_NOTE_LENGTH
-    )
+    !(typeof description === 'string' && description.length >= 1 && description.length <= MAX_NOTE)
   ) {
     return false;
   }

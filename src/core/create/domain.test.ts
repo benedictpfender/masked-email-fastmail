@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { siteHost } from '../site';
-import { autoPrefix, defaultDomain, isLegalHost, isValidDomain, normaliseDomain } from './domain';
+import { autoPrefix, defaultDomain, isValidDomain, normaliseDomain } from './domain';
+import { isLegalHost } from './host';
 
 describe('normaliseDomain (R73)', () => {
   it.each([
@@ -57,56 +58,6 @@ describe('normaliseDomain edge cases (pinned behaviour)', () => {
     expect(normaliseDomain('256.0.0.1')).toEqual({ host: '256.0.0.1', trimmed: false });
     expect(isLegalHost('256.0.0.1')).toBe(true);
     expect(isValidDomain('256.0.0.1', null)).toBe(true);
-  });
-});
-
-describe('isLegalHost', () => {
-  it.each([
-    'github.com',
-    'login.github.com',
-    'bbc.co.uk',
-    'localhost',
-    'github',
-    '127.0.0.1',
-    '[::1]',
-    '[2001:db8::1]',
-    'example.xn--p1ai',
-    'xn--p1ai',
-    'my-site.com',
-    '1password.com',
-    `${'a'.repeat(63)}.com`,
-  ])('%s is legal', (host) => {
-    expect(isLegalHost(host)).toBe(true);
-  });
-
-  it.each([
-    '',
-    'a b.com',
-    '-a.com',
-    'a-.com',
-    'a..com',
-    'github.com.',
-    '.github.com',
-    `${'a'.repeat(64)}.com`,
-    'a_b.com',
-    'exa$mple.com',
-    '[dead]',
-    '[:::]',
-    '[1]',
-    '[.]',
-    '[]',
-    '[::1',
-    Array.from({ length: 64 }, () => 'abcd').join('.'),
-  ])('%j is not legal', (host) => {
-    expect(isLegalHost(host)).toBe(false);
-  });
-
-  it('accepts 253 characters and rejects 254', () => {
-    const label = 'a'.repeat(63);
-    const at253 = [label, label, label, label.slice(0, 61)].join('.');
-    expect(at253).toHaveLength(253);
-    expect(isLegalHost(at253)).toBe(true);
-    expect(isLegalHost(`${at253}a`)).toBe(false);
   });
 });
 

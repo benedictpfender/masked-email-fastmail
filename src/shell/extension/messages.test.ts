@@ -13,6 +13,7 @@ describe('isCreateMessage', () => {
     ).toBe(true);
     expect(isCreateMessage(create({ description: 'Only a note' }))).toBe(true);
     expect(isCreateMessage(create({ forDomain: 'https://sub.example.co.uk' }))).toBe(true);
+    expect(isCreateMessage(create({ forDomain: 'https://[::1]' }))).toBe(true);
     expect(isCreateMessage(create({}))).toBe(true);
   });
 
