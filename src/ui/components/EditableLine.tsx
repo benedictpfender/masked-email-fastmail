@@ -30,6 +30,11 @@ interface EditableLineProps {
   problem?: boolean;
   /** A small × at the end of the line, kept in place across both modes so focus on it survives. */
   clear?: { label: string; onClear: () => void };
+  /**
+   * Editing is blocked (a create is running): the text button and the × are `aria-disabled` and
+   * ignore presses, and the field cannot be reopened. Never the `disabled` attribute (R11).
+   */
+  disabled?: boolean;
 }
 
 /**
@@ -55,6 +60,7 @@ export function EditableLine({
   after,
   problem = false,
   clear,
+  disabled = false,
 }: EditableLineProps) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -131,9 +137,12 @@ export function EditableLine({
         <button
           ref={buttonRef}
           type="button"
-          className="create-line__text"
+          className={`create-line__text${disabled ? ' create-line__text--inert' : ''}`}
           aria-label={textLabel}
-          onClick={onStartEditing}
+          aria-disabled={disabled || undefined}
+          onClick={() => {
+            if (!disabled) onStartEditing();
+          }}
         >
           {text}
         </button>
@@ -141,14 +150,16 @@ export function EditableLine({
       {clear ? (
         <button
           type="button"
-          className="create-line__clear"
+          className={`create-line__clear${disabled ? ' create-line__clear--inert' : ''}`}
           aria-label={clear.label}
+          aria-disabled={disabled || undefined}
           title={clear.label}
           // Keeps focus in the field, so the press is not preceded by a blur that would end the edit.
           onMouseDown={(event: MouseEvent) => {
             event.preventDefault();
           }}
           onClick={() => {
+            if (disabled) return;
             clear.onClear();
             // In text mode the × is about to disappear; do not strand focus on the page.
             if (editing) inputRef.current?.focus();

@@ -110,20 +110,25 @@ export function useCreate({
     };
   }, []);
 
+  // Editing is blocked while a create runs (R84): the handlers below are a second line of defence
+  // behind the disabled lines, and read the ref so a press in the same tick is also blocked.
   const onTypePrefix = useCallback(
     (value: string) => {
+      if (phaseRef.current === 'creating') return;
       setOptions((current) => typePrefixOption(current, value));
     },
     [setOptions],
   );
   const onTypeNote = useCallback(
     (value: string) => {
+      if (phaseRef.current === 'creating') return;
       setOptions((current) => typeNoteOption(current, value));
     },
     [setOptions],
   );
   const onTypeDomain = useCallback(
     (value: string) => {
+      if (phaseRef.current === 'creating') return;
       setOptions((current) => typeDomainOption(current, value));
       // The grey "Trimmed" line described the committed text; typing makes it stale.
       setTrimmed(false);
@@ -132,6 +137,7 @@ export function useCreate({
   );
 
   const onCommitDomain = useCallback(() => {
+    if (phaseRef.current === 'creating') return;
     const result = commitDomainOption(options);
     setOptions(result.options);
     setTrimmed(result.trimmed);
@@ -139,6 +145,7 @@ export function useCreate({
   }, [options, setOptions]);
 
   const onClearDomain = useCallback(() => {
+    if (phaseRef.current === 'creating') return;
     setOptions((current) => clearDomainOption(current));
     setTrimmed(false);
     setDomainFlagged(false);
@@ -149,6 +156,12 @@ export function useCreate({
     if (open) setEditing(null);
     setOpen(!open);
   }, [view.chevronDisabled, open]);
+
+  const onEditing = useCallback((next: CreateModel['editing']) => {
+    // Closing a field is always allowed (the press on Create blurs it); opening one is not while creating.
+    if (next !== null && phaseRef.current === 'creating') return;
+    setEditing(next);
+  }, []);
 
   const onCreate = useCallback(() => {
     if (phaseRef.current !== 'idle') return;
@@ -213,7 +226,7 @@ export function useCreate({
     onCommitDomain,
     onClearDomain,
     onToggleOpen,
-    onEditing: setEditing,
+    onEditing,
     onCreate,
     onErrorEnd,
   };

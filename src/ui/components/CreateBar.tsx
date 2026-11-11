@@ -135,6 +135,8 @@ export function CreateBar({
   const reasonId = useId();
   const panelId = useId();
 
+  // Editing is blocked while a create runs (R84, O27).
+  const creating = phase === 'creating';
   const off = view.disabledReason !== null;
   const panelShown = open && !view.chevronDisabled;
   // The failure footer waits for the next attempt to end, as the prototype does.
@@ -242,6 +244,7 @@ export function CreateBar({
                 )
               }
               problem={view.prefixProblem !== null}
+              disabled={creating}
             />
             {view.prefixProblem ? (
               <span className="create-line__message create-line__message--problem">
@@ -273,6 +276,7 @@ export function CreateBar({
             placeholder={NOTE_PLACEHOLDER}
             maxLength={MAX_NOTE}
             spellCheck
+            disabled={creating}
           />
 
           <div className="create__group">
@@ -306,6 +310,7 @@ export function CreateBar({
               placeholder={DOMAIN_PLACEHOLDER}
               mono
               problem={domainShown !== null}
+              disabled={creating}
               {...(hasDomain
                 ? { clear: { label: LABEL_CLEAR_DOMAIN, onClear: onClearDomain } }
                 : {})}
