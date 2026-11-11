@@ -138,6 +138,19 @@ describe('the domain line', () => {
     expect(state.domainFlagged).toBe(false);
   });
 
+  it('commitDomain clears a flag set earlier when the committed domain is empty', () => {
+    const context: MachineContext = { disabledReason: REASON_DOMAIN, chevronDisabled: false };
+    const flagged = transition(
+      run(initialMachine(ORIGIN), [{ type: 'typeDomain', value: 'nodot' }]),
+      { type: 'press' },
+      context,
+    );
+    expect(flagged.domainFlagged).toBe(true);
+    const state = run(flagged, [{ type: 'typeDomain', value: '' }, { type: 'commitDomain' }]);
+    expect(state.options.domain).toBe('');
+    expect(state.domainFlagged).toBe(false);
+  });
+
   it('typeDomain clears trimmed but leaves the flag', () => {
     const committed = run(initialMachine(ORIGIN), [
       { type: 'typeDomain', value: 'https://shop.example.com/cart' },
