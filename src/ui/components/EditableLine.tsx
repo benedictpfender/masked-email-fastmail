@@ -137,7 +137,7 @@ export function EditableLine({
         <button
           ref={buttonRef}
           type="button"
-          className={`create-line__text${disabled ? ' create-line__text--inert' : ''}`}
+          className="create-line__text"
           aria-label={textLabel}
           aria-disabled={disabled || undefined}
           onClick={() => {
@@ -150,7 +150,7 @@ export function EditableLine({
       {clear ? (
         <button
           type="button"
-          className={`create-line__clear${disabled ? ' create-line__clear--inert' : ''}`}
+          className="create-line__clear"
           aria-label={clear.label}
           aria-disabled={disabled || undefined}
           title={clear.label}
@@ -162,8 +162,7 @@ export function EditableLine({
             if (disabled) return;
             clear.onClear();
             // In text mode the × is about to disappear; do not strand focus on the page.
-            if (editing) inputRef.current?.focus();
-            else buttonRef.current?.focus();
+            if (!editing) buttonRef.current?.focus();
           }}
         >
           <CloseIcon size={14} />

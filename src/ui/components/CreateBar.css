@@ -194,13 +194,13 @@
   white-space: nowrap;
 }
 
-.create-line__text:hover:not(.create-line__text--inert) .create-line__label {
+.create-line__text:hover:not([aria-disabled='true']) .create-line__label {
   border-bottom-color: var(--ink);
 }
 
 /* Editing is blocked while a create runs: the text stays, the press does nothing. */
-.create-line__text--inert,
-.create-line__clear--inert {
+.create-line__text[aria-disabled='true'],
+.create-line__clear[aria-disabled='true'] {
   cursor: default;
 }
 
@@ -260,7 +260,7 @@
   color: var(--muted);
 }
 
-.create-line__clear:hover:not(.create-line__clear--inert) {
+.create-line__clear:hover:not([aria-disabled='true']) {
   background: var(--chip-tint);
   color: var(--ink);
 }
