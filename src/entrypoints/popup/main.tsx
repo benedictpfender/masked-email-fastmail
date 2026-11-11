@@ -18,18 +18,23 @@ function inExtension(): boolean {
 async function start(): Promise<void> {
   let platform: Platform = extensionPlatform;
   let initialView: 'list' | 'settings' | null = null;
+  let initialJustCreatedId: string | null = null;
   if (!inExtension()) {
     // Plain page (screenshots, design review): the sample-data platform lives in its own chunk,
     // which the installed extension never loads.
     const preview = await import('../../shell/preview/platform');
     const options = preview.parsePreviewOptions(window.location.search);
-    platform = preview.createPreviewPlatform(options.state);
+    platform = preview.createPreviewPlatform(options);
     initialView = options.view;
+    initialJustCreatedId = options.justCreated;
   }
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <PlatformProvider platform={platform}>
-        {initialView ? <App initialView={initialView} /> : <App />}
+        <App
+          {...(initialView ? { initialView } : {})}
+          {...(initialJustCreatedId ? { initialJustCreatedId } : {})}
+        />
       </PlatformProvider>
     </StrictMode>,
   );
