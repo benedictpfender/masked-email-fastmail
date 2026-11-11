@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from 'vitest-browser-react';
 import type { ConnectionStatus } from '../../core/connection/state';
@@ -48,7 +49,7 @@ interface HookProps {
 }
 
 /** A hook under test whose `createAlias` and `onCreated` stay pending until the test settles them. */
-async function setup(props: Partial<HookProps> = {}) {
+async function setup(props: Partial<HookProps> = {}, wrapper?: typeof StrictMode) {
   const request = deferred<CreateResult>();
   const copy = deferred<boolean>();
   const createAlias = vi.fn<(args: CreateArgs) => Promise<CreateResult>>(() => request.promise);
@@ -63,7 +64,7 @@ async function setup(props: Partial<HookProps> = {}) {
         createAlias,
         onCreated,
       }),
-    { initialProps },
+    { initialProps, ...(wrapper ? { wrapper } : {}) },
   );
   return { ...hook, request, copy, createAlias, onCreated };
 }
@@ -105,6 +106,28 @@ describe('useCreate origin', () => {
     const { result, rerender } = await setup();
     await rerender({ origin: OTHER_ORIGIN, status: 'connected' });
     expect(result.current.options).toEqual(initialOptions(OTHER_ORIGIN));
+  });
+
+  it('follows an origin that arrives late under StrictMode, and a press sends it', async () => {
+    const hook = await setup({ origin: null }, StrictMode);
+    await hook.rerender({ origin: ORIGIN, status: 'connected' });
+    expect(hook.result.current.options).toEqual(initialOptions(ORIGIN));
+    await startCreate(hook);
+    expect(hook.createAlias).toHaveBeenCalledExactlyOnceWith(
+      buildCreateArgs(initialOptions(ORIGIN)),
+    );
+  });
+
+  it('keeps an edit through an origin change under StrictMode, and a press sends it', async () => {
+    const hook = await setup({}, StrictMode);
+    await hook.act(() => {
+      hook.result.current.onTypeNote('Newsletter');
+    });
+    const edited = hook.result.current.options;
+    await hook.rerender({ origin: OTHER_ORIGIN, status: 'connected' });
+    expect(hook.result.current.options).toEqual(edited);
+    await startCreate(hook);
+    expect(hook.createAlias).toHaveBeenCalledExactlyOnceWith(buildCreateArgs(edited));
   });
 });
 

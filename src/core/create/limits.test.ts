@@ -58,6 +58,6 @@ describe('stripToPrefix', () => {
 
 describe('PREFIX_PROBLEM', () => {
   it('names the longest prefix', () => {
-    expect(PREFIX_PROBLEM).toContain(String(MAX_PREFIX));
+    expect(PREFIX_PROBLEM).toBe('Letters, numbers and _ only (max 64)');
   });
 });

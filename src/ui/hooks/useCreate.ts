@@ -69,6 +69,7 @@ export function useCreate({
   // The ref follows every transition synchronously, so two events in one tick see the same state.
   const [state, setState] = useState(() => initialMachine(origin));
   const ref = useRef(state);
+  // The async tail of onCreate dispatches from the press-time dispatch, whose status/addressDomain/tabHost may be stale; harmless, as createSucceeded, createFailed and doneElapsed do not read the context.
   const dispatch = useCallback(
     (event: MachineEvent): MachineState => {
       const { disabledReason, chevronDisabled } = createView(
@@ -87,7 +88,7 @@ export function useCreate({
 
   // The tab is read asynchronously, so while the options are untouched they follow `origin` once it
   // arrives (R72, O24). The machine ignores an origin it has already seen, so a re-run changes nothing.
-  // oxlint-disable-next-line react/refs -- dispatch updates the hook's own state and keeps the ref in step, which React allows during render
+  // oxlint-disable-next-line react/refs -- setState during render is allowed; the ref write is only safe because transition returns the same state for a seen origin, so a re-run changes nothing
   if (state.seenOrigin !== origin) dispatch({ type: 'originChanged', origin });
 
   const view = useMemo(
