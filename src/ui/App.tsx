@@ -18,6 +18,7 @@ import { useCreate } from './hooks/useCreate';
 import { useListView } from './hooks/useListView';
 import { useNow } from './hooks/useNow';
 import { useStored } from './hooks/useStored';
+import { useUnseenCreate } from './hooks/useUnseenCreate';
 import { usePlatform } from './platform';
 import './App.css';
 
@@ -51,13 +52,19 @@ export function App({ initialView, initialJustCreatedId }: AppProps = {}) {
   );
   const list = useListView(aliases, initialJustCreatedId ?? null);
   const { showCreated, copy } = list;
+  // An alias created while no popup was waiting is pinned on the next open, not copied (O27, R96).
+  const unseen = useUnseenCreate(aliases, showCreated);
+  const { drop: dropUnseen } = unseen;
   // The new alias is pinned first, then copied; the copy result decides "Copied" or "Created" (R83).
+  // The marker is dropped after the copy has started, so the storage read never delays the clipboard write.
   const onCreated = useCallback(
     async (alias: MaskedEmail): Promise<boolean> => {
       showCreated(alias);
-      return copy(alias);
+      const copying = copy(alias);
+      await dropUnseen(alias.id);
+      return copying;
     },
-    [showCreated, copy],
+    [showCreated, copy, dropUnseen],
   );
   const createAlias = useCallback((args: CreateArgs) => platform.aliases.create(args), [platform]);
   const create = useCreate({
@@ -70,8 +77,15 @@ export function App({ initialView, initialJustCreatedId }: AppProps = {}) {
   // Wait for everything the first paint depends on, so the list never flashes "No aliases yet"
   // over a populated cache, shows the default sort and then jumps, or switches to the site groups.
   // The address domain is part of it: the Create button label shows it.
-  const loaded = connectionLoaded && aliasesLoaded && addressDomainLoaded && list.ready;
+  // A marker waiting to be pinned holds the first paint too, so Just created never appears a frame late.
   const [view, setView] = useState<View | null>(null);
+  const loaded =
+    connectionLoaded &&
+    aliasesLoaded &&
+    addressDomainLoaded &&
+    list.ready &&
+    unseen.loaded &&
+    (view !== null || !unseen.pending);
   const [justSynced, setJustSynced] = useState(false);
 
   // lastSyncedAt at the time the user pressed a footer sync button; null when none is pending.
