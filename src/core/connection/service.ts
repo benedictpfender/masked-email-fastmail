@@ -103,6 +103,8 @@ export function createConnectionService(deps: {
     try {
       const session = await client.getSession(token);
       const aliases = await client.getMaskedEmails(session, token);
+      // A new account has no use for the old one's notes of changes (R103).
+      await store.remove([KEYS.changes]);
       await store.set({
         [KEYS.token]: token,
         [KEYS.session]: session,
@@ -147,7 +149,7 @@ export function createConnectionService(deps: {
   }
 
   async function clearToken(): Promise<void> {
-    await store.remove([KEYS.token, KEYS.session, KEYS.aliases, KEYS.unseenCreateId]);
+    await store.remove([KEYS.token, KEYS.session, KEYS.aliases, KEYS.unseenCreateId, KEYS.changes]);
     await store.set({ [KEYS.connection]: INITIAL_CONNECTION });
   }
 

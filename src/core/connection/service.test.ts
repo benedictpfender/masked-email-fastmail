@@ -181,6 +181,22 @@ describe('saveToken', () => {
   });
 });
 
+describe('saveToken and the change records (R103)', () => {
+  it('drops the previous account’s change records on success', async () => {
+    const { store, service } = setup({
+      [KEYS.token]: 'fmu1-old',
+      [KEYS.aliases]: OLD_ALIASES,
+      [KEYS.changes]: {
+        old: { kind: 'note', patch: { description: 'x' }, status: 'failed', at: 1 },
+      },
+      [KEYS.connection]: connected(),
+    });
+    await service.saveToken(TOKEN);
+    expect(await store.get(KEYS.changes)).toBeUndefined();
+    expect(await store.get(KEYS.token)).toBe(TOKEN);
+  });
+});
+
 describe('saveToken replacing a token', () => {
   it('drops the old token’s session when the new token cannot be verified', async () => {
     const { store, client, service } = setup({
@@ -208,6 +224,23 @@ describe('clearToken', () => {
       [KEYS.addressDomain]: 'example.org',
       [KEYS.connection]: INITIAL_CONNECTION,
     });
+  });
+});
+
+describe('clearToken and the change records (R103)', () => {
+  it('removes the change records with the aliases', async () => {
+    const { store, service } = setup({
+      [KEYS.token]: TOKEN,
+      [KEYS.session]: SESSION,
+      [KEYS.aliases]: OLD_ALIASES,
+      [KEYS.changes]: {
+        old: { kind: 'note', patch: { description: 'x' }, status: 'failed', at: 1 },
+      },
+      [KEYS.connection]: connected(),
+    });
+    await service.clearToken();
+    expect(await store.get(KEYS.changes)).toBeUndefined();
+    expect(store.dump()).toEqual({ [KEYS.connection]: INITIAL_CONNECTION });
   });
 });
 

@@ -1,0 +1,22 @@
+import type { ChangeKind } from './types';
+
+/** Strip and Undo bar strings of the row actions, exactly as ruled in docs/decisions.md. */
+
+const FAILURE_TEXT: Record<ChangeKind, string> = {
+  enable: 'Couldn’t enable',
+  disable: 'Couldn’t disable',
+  delete: 'Couldn’t delete',
+  note: 'Couldn’t save note',
+  restore: 'Couldn’t restore',
+  undo: 'Couldn’t undo',
+};
+
+export function failureText(kind: ChangeKind): string {
+  return FAILURE_TEXT[kind];
+}
+
+export function undoText(address: string): string {
+  return `${address} deleted`;
+}
+
+export const CONFIRM_TEXT = 'Still getting mail. Delete anyway?';
