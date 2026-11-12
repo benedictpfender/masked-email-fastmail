@@ -61,6 +61,18 @@ export interface ListViewModel {
   showCreated: (alias: MaskedEmail) => void;
 }
 
+const NO_HELD: ReadonlySet<string> = new Set();
+
+interface ListViewOptions {
+  /** Rows the user acted on; they stay in the list although they no longer match (R108). */
+  heldIds?: ReadonlySet<string>;
+  /**
+   * The view changed: a different filter, sort or search. Called exactly when "Just created"
+   * is released (R36, R71), so held rows, Undo bars and failure strips go with it.
+   */
+  onViewChange?: () => void;
+}
+
 /**
  * The list view's state and handlers (handoff §4, §5.3, §6). Filter, search, expansion, collapse
  * and "Just created" are per open and live only in memory (§19); the sort persists.
@@ -68,6 +80,7 @@ export interface ListViewModel {
 export function useListView(
   aliases: readonly MaskedEmail[],
   initialJustCreatedId: string | null,
+  { heldIds = NO_HELD, onViewChange }: ListViewOptions = {},
 ): ListViewModel {
   const { clipboard } = usePlatform();
   const { origin, loaded: siteLoaded } = useCurrentSite();
@@ -85,8 +98,9 @@ export function useListView(
   const chipRef = useRef<HTMLButtonElement>(null);
 
   const view = useMemo(
-    () => buildListView({ aliases, currentSite: origin, filter, sort, query, justCreatedId }),
-    [aliases, origin, filter, sort, query, justCreatedId],
+    () =>
+      buildListView({ aliases, currentSite: origin, filter, sort, query, justCreatedId, heldIds }),
+    [aliases, origin, filter, sort, query, justCreatedId, heldIds],
   );
 
   // The latest sort, including a choice whose storage write has not come back yet, so two quick
@@ -110,7 +124,8 @@ export function useListView(
 
   const release = useCallback(() => {
     setJustCreatedId(null);
-  }, []);
+    onViewChange?.();
+  }, [onViewChange]);
 
   const toggleExpand = useCallback((id: string) => {
     setExpandedId((current) => (current === id ? null : id));

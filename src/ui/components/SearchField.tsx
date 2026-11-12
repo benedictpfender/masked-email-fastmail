@@ -6,6 +6,7 @@ import {
   type FocusEvent,
   type KeyboardEvent,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import { commandKey, commandOptions, isCommandInput } from '../../core/list/commands';
 import type { Filter, FilterCounts } from '../../core/list/filter';
@@ -25,6 +26,8 @@ interface SearchFieldProps {
   label: string;
   /** Rendered after the divider: the funnel trigger and menu. */
   funnel: ReactNode;
+  /** For the list to move focus here when the row it was on goes away (R109). */
+  inputRef?: RefObject<HTMLInputElement | null>;
 }
 
 const CHIP_ICON: Record<Filter, ReactNode> = {
@@ -59,9 +62,11 @@ export function SearchField({
   placeholder,
   label,
   funnel,
+  inputRef: sharedInputRef,
 }: SearchFieldProps) {
   const listId = useId();
-  const inputRef = useRef<HTMLInputElement>(null);
+  const ownInputRef = useRef<HTMLInputElement>(null);
+  const inputRef = sharedInputRef ?? ownInputRef;
   const clearRef = useRef<HTMLButtonElement>(null);
   // The input shows command text (':d') that is never passed up, so it keeps its own value.
   const [value, setValue] = useState(query);
@@ -91,7 +96,7 @@ export function SearchField({
     return () => {
       document.removeEventListener('keydown', onDocumentKeyDown);
     };
-  }, []);
+  }, [inputRef]);
 
   function edit(next: string) {
     const passedUp = isCommandInput(next) ? '' : next;

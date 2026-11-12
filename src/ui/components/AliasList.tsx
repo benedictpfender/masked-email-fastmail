@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type RefObject } from 'react';
+import { useEffect, useId, useMemo, useRef, type RefObject } from 'react';
 import type { SortPrefs } from '../../core/list/sort';
 import type { ListView } from '../../core/list/view';
 import { sortChipText, sortChipTooltip } from '../../core/list/wording';
@@ -7,23 +7,6 @@ import type { CopyFeedback } from '../hooks/useListView';
 import { AliasRow, type RowActions, type RowState } from './AliasRow';
 import { SectionHeader } from './SectionHeader';
 import './AliasList.css';
-
-/** Until the row actions are wired in, every row is idle and its handlers do nothing. */
-const IDLE_ROW: RowState = { undo: false, confirming: false, failure: null };
-const idleRowState = (): RowState => IDLE_ROW;
-const NO_ACTIONS: RowActions = {
-  onSwitch: () => undefined,
-  onDelete: () => undefined,
-  onDeleteAnyway: () => undefined,
-  onCancelDelete: () => undefined,
-  onUndo: () => undefined,
-  onUndoExpired: () => undefined,
-  onRestore: () => undefined,
-  onSaveNote: () => undefined,
-  onRetry: () => undefined,
-  onDismissFailure: () => undefined,
-  onUse: () => undefined,
-};
 
 interface AliasListProps {
   view: ListView;
@@ -44,9 +27,41 @@ interface AliasListProps {
   onToggleSortMenu: () => void;
   sortChipRef: RefObject<HTMLButtonElement | null>;
   /** What each row shows beyond its alias; stable per row so memo holds. */
-  rowState?: (id: string) => RowState;
+  rowState: (id: string) => RowState;
   /** The rows' handlers, one stable object. */
-  actions?: RowActions;
+  actions: RowActions;
+  /** The search field, where focus lands when the last row goes away (R109). */
+  searchRef: RefObject<HTMLInputElement | null>;
+}
+
+function copyOf(row: HTMLElement): HTMLElement | null {
+  return row.querySelector<HTMLElement>('.alias-row__copy');
+}
+
+/**
+ * The copy button of the first row after (or else before) `rowId` that has one, else the search
+ * field. Only rows on screen count; a collapsed group is hidden and cannot take focus.
+ */
+function focusNeighbour(list: HTMLElement, rowId: string, search: HTMLInputElement | null): void {
+  const rows = Array.from(list.querySelectorAll<HTMLElement>('li.alias-row')).filter(
+    (row) => row.closest('[hidden]') === null,
+  );
+  const index = rows.findIndex((row) => row.dataset.aliasId === rowId);
+  const row = rows[index];
+  // Only a bar that has focus inside it strands anything.
+  if (row === undefined || !row.contains(document.activeElement)) return;
+  const target =
+    rows
+      .slice(index + 1)
+      .map(copyOf)
+      .find((button) => button !== null) ??
+    rows
+      .slice(0, index)
+      .toReversed()
+      .map(copyOf)
+      .find((button) => button !== null) ??
+    search;
+  target?.focus();
 }
 
 /** The scrolling list: each group's header, then its rows or its empty text (handoff §4, R23). */
@@ -65,11 +80,26 @@ export function AliasList({
   onCopy,
   onToggleSortMenu,
   sortChipRef,
-  rowState = idleRowState,
-  actions = NO_ACTIONS,
+  rowState,
+  actions,
+  searchRef,
 }: AliasListProps) {
   const baseId = useId();
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  // A bar that expires while focus is inside it takes its Undo button away: focus moves first (R109).
+  const rowActions = useMemo<RowActions>(
+    () => ({
+      ...actions,
+      onUndoExpired(id) {
+        if (scrollRef.current !== null) {
+          focusNeighbour(scrollRef.current, id, searchRef.current);
+        }
+        actions.onUndoExpired(id);
+      },
+    }),
+    [actions, searchRef],
+  );
 
   // The alias may reach the list one render after showCreated (storage.onChanged), so the jump waits
   // for the Just created row to exist. Jumping twice is harmless; it is instant, never smooth.
@@ -122,21 +152,25 @@ export function AliasList({
                 <p className="alias-list__empty">{group.emptyText}</p>
               ) : (
                 <ul className="alias-list__rows">
-                  {group.rows.map((alias) => (
-                    <AliasRow
-                      key={alias.id}
-                      alias={alias}
-                      now={now}
-                      query={query}
-                      expanded={expandedId === alias.id}
-                      onToggleExpand={onToggleExpand}
-                      onCopy={onCopy}
-                      feedback={copyFeedback?.id === alias.id ? copyFeedback.kind : null}
-                      justCreated={group.id === 'just-created' && alias.id === justCreatedId}
-                      row={rowState(alias.id)}
-                      actions={actions}
-                    />
-                  ))}
+                  {group.rows.map((alias) => {
+                    const row = rowState(alias.id);
+                    return (
+                      <AliasRow
+                        key={alias.id}
+                        alias={alias}
+                        now={now}
+                        query={query}
+                        // The question needs its footer on screen to be announced, so it opens the row.
+                        expanded={row.confirming || (!row.undo && expandedId === alias.id)}
+                        onToggleExpand={onToggleExpand}
+                        onCopy={onCopy}
+                        feedback={copyFeedback?.id === alias.id ? copyFeedback.kind : null}
+                        justCreated={group.id === 'just-created' && alias.id === justCreatedId}
+                        row={row}
+                        actions={rowActions}
+                      />
+                    );
+                  })}
                 </ul>
               )}
             </div>

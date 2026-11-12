@@ -1,4 +1,4 @@
-import { memo, useId, type CSSProperties, type ReactNode } from 'react';
+import { memo, useEffect, useId, useRef, type CSSProperties, type ReactNode } from 'react';
 import type { MaskedEmail } from '../../core/types';
 import { highlight } from '../../core/list/search';
 import { formatDateTime, relativeLong, relativeShort } from '../../core/relativeTime';
@@ -112,6 +112,19 @@ export const AliasRow = memo(function AliasRow({
   actions,
 }: AliasRowProps) {
   const detailsId = useId();
+  // Where focus goes once the action just taken has changed the row (R109): the control it was on
+  // is gone by then. Set in the handler, used after the next render, then forgotten.
+  const copyRef = useRef<HTMLButtonElement>(null);
+  const undoRef = useRef<HTMLButtonElement>(null);
+  const deleteRef = useRef<HTMLButtonElement>(null);
+  const focusAfter = useRef<'undo' | 'copy' | 'delete' | null>(null);
+  useEffect(() => {
+    const target = focusAfter.current;
+    focusAfter.current = null;
+    if (target === 'undo') undoRef.current?.focus();
+    else if (target === 'copy') copyRef.current?.focus();
+    else if (target === 'delete') deleteRef.current?.focus();
+  });
   const copy = () => {
     onCopy(alias);
     actions.onUse(alias.id);
@@ -141,10 +154,12 @@ export const AliasRow = memo(function AliasRow({
 
   if (row.undo) {
     return (
-      <li className="alias-row" data-state={alias.state} data-undo="true">
+      <li className="alias-row" data-alias-id={alias.id} data-state={alias.state} data-undo="true">
         <UndoBar
           address={alias.email}
+          buttonRef={undoRef}
           onUndo={() => {
+            focusAfter.current = 'copy';
             actions.onUndo(alias.id);
           }}
           onExpired={() => {
@@ -158,6 +173,7 @@ export const AliasRow = memo(function AliasRow({
   return (
     <li
       className="alias-row"
+      data-alias-id={alias.id}
       data-state={alias.state}
       data-expanded={expanded}
       data-just-created={justCreated}
@@ -165,6 +181,7 @@ export const AliasRow = memo(function AliasRow({
     >
       <div className="alias-row__head">
         <button
+          ref={copyRef}
           type="button"
           className="alias-row__copy"
           aria-label={`Copy ${alias.email}`}
@@ -303,7 +320,10 @@ export const AliasRow = memo(function AliasRow({
               <button
                 type="button"
                 className="alias-row__action alias-row__action--cancel"
-                onClick={actions.onCancelDelete}
+                onClick={() => {
+                  focusAfter.current = 'delete';
+                  actions.onCancelDelete();
+                }}
               >
                 Cancel
               </button>
@@ -311,6 +331,7 @@ export const AliasRow = memo(function AliasRow({
                 type="button"
                 className="alias-row__action alias-row__action--danger"
                 onClick={() => {
+                  focusAfter.current = 'undo';
                   actions.onDeleteAnyway(alias);
                 }}
               >
@@ -328,6 +349,7 @@ export const AliasRow = memo(function AliasRow({
                   type="button"
                   className="alias-row__action alias-row__action--restore"
                   onClick={() => {
+                    focusAfter.current = 'copy';
                     actions.onRestore(alias);
                   }}
                 >
@@ -336,11 +358,13 @@ export const AliasRow = memo(function AliasRow({
                 </button>
               ) : (
                 <button
+                  ref={deleteRef}
                   type="button"
                   className="alias-row__action alias-row__action--danger"
                   aria-label="Delete alias"
                   title="Delete alias (you can undo)"
                   onClick={() => {
+                    focusAfter.current = 'undo';
                     actions.onDelete(alias);
                   }}
                 >

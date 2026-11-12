@@ -7,6 +7,7 @@ import {
   KEYS,
   type ConnectionState,
 } from '../core/connection/state';
+import type { ChangeRecords } from '../core/changes/types';
 import type { CreateArgs, MaskedEmail } from '../core/types';
 import { AliasList } from './components/AliasList';
 import { CreateBar } from './components/CreateBar';
@@ -17,6 +18,7 @@ import { Settings } from './components/Settings';
 import { useCreate } from './hooks/useCreate';
 import { useListView } from './hooks/useListView';
 import { useNow } from './hooks/useNow';
+import { useRowActions } from './hooks/useRowActions';
 import { useStored } from './hooks/useStored';
 import { useUnseenCreate } from './hooks/useUnseenCreate';
 import { usePlatform } from './platform';
@@ -25,6 +27,7 @@ import './App.css';
 type View = 'list' | 'settings';
 
 const NO_ALIASES: MaskedEmail[] = [];
+const NO_CHANGES: ChangeRecords = {};
 const STALE_AFTER_MS = 60_000;
 const AUTO_RETRY_MS = 30_000;
 const JUST_SYNCED_MS = 2_500;
@@ -50,7 +53,17 @@ export function App({ initialView, initialJustCreatedId }: AppProps = {}) {
     KEYS.addressDomain,
     DEFAULT_ADDRESS_DOMAIN,
   );
-  const list = useListView(aliases, initialJustCreatedId ?? null);
+  const { value: changes, loaded: changesLoaded } = useStored<ChangeRecords>(
+    KEYS.changes,
+    NO_CHANGES,
+  );
+  const rows = useRowActions({ aliases, records: changes });
+  // The list shows the cache with the overlay applied; held rows stay until the view changes (R108).
+  const list = useListView(rows.aliases, initialJustCreatedId ?? null, {
+    heldIds: rows.held,
+    onViewChange: rows.onViewChange,
+  });
+  const searchRef = useRef<HTMLInputElement>(null);
   const { showCreated, copy } = list;
   // An alias created while no popup was waiting is pinned on the next open, not copied (O27, R96).
   const unseen = useUnseenCreate(aliases, showCreated);
@@ -82,6 +95,7 @@ export function App({ initialView, initialJustCreatedId }: AppProps = {}) {
   const loaded =
     connectionLoaded &&
     aliasesLoaded &&
+    changesLoaded &&
     addressDomainLoaded &&
     list.ready &&
     unseen.loaded &&
@@ -207,6 +221,7 @@ export function App({ initialView, initialJustCreatedId }: AppProps = {}) {
           counts={list.view.counts}
           placeholder={list.view.placeholder}
           label={list.view.searchLabel}
+          inputRef={searchRef}
           funnel={
             <FunnelMenu
               open={list.menuOpen}
@@ -238,6 +253,9 @@ export function App({ initialView, initialJustCreatedId }: AppProps = {}) {
           onCopy={list.copy}
           onToggleSortMenu={list.toggleMenuFromChip}
           sortChipRef={list.chipRef}
+          rowState={rows.rowState}
+          actions={rows.actions}
+          searchRef={searchRef}
         />
       </main>
       {/* Copy announcements live here, not in the rows: two persistent regions, like the footer's. */}
