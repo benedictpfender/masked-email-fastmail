@@ -33,7 +33,7 @@ Stack (decided; details in sections 15 to 17):
 | ---------------------- | --------------------------------------------------------------------------------------------- |
 | Extension framework    | WXT (Vite-based: manifest, dev loop, Firefox build, source zip for add-on review)             |
 | Language               | TypeScript                                                                                    |
-| UI                     | React 19, using its built-in optimistic-update support for instant UI feedback                |
+| UI                     | React 19, with a plain reducer for instant UI feedback, not `useOptimistic` (R102)            |
 | Behavioural primitives | Radix primitives (unstyled), used only where behaviour is hard to get right (the funnel menu) |
 | Styling                | Plain CSS with variables for the tokens in section 10; no UI kit, no Tailwind                 |
 | Manifest               | MV3, with an event-page background script                                                     |
@@ -106,8 +106,8 @@ Expanded row (below a 1 px divider): the note (dashed-underline text that turns 
 
 Delete:
 
-- Quiet aliases (no mail in the last 7 days): Delete turns the row into the Undo bar for 6 s, then it leaves the list. The line pauses while the pointer or focus is on it.
-- Aliases with mail in the last 7 days ask once: the "Last mail …" line gets a yellow highlight (`#FFF2C2`, text `#7A4E00`, semibold) and the footer becomes Cancel and Delete anyway (the same quiet buttons, no extra warning text).
+- Quiet aliases (no mail in the last 7 days): Delete turns the row into the Undo bar for 6 s, then it leaves the list. The line pauses while the pointer is on the bar or keyboard focus is inside it (R118).
+- Aliases with mail in the last 7 days ask once: the "Last mail …" line gets a yellow highlight (`#FFF2C2`, text `#7A4E00`, semibold) and the footer becomes Cancel and Delete anyway (the same quiet buttons, no extra warning text; a screen reader hears the question, R117).
 - Deleted is not final: Fastmail bounces mail to a deleted alias, and Restore sets it back to enabled.
 
 ### 5.2 Create bar and options panel
@@ -160,7 +160,7 @@ The icon colour is the only mark; the text says what is wrong. Token errors take
 
 ## 7. Errors
 
-A failed switch, delete, note, restore or undo reverts in place. The row gets a red strip: "Couldn’t disable" / "Couldn’t delete" / "Couldn’t save note" / "Couldn’t restore" / "Couldn’t undo", with a quiet red **Retry** button and a × to dismiss. The strip stays until you change the view, reopen the popup, use the row (switch, chevron, copy, note, delete) or dismiss it.
+A failed switch, delete, note, restore or undo reverts in place. The row gets a red strip: "Couldn’t disable" / "Couldn’t delete" / "Couldn’t save note" / "Couldn’t restore" / "Couldn’t undo", with a quiet red **Retry** button and a × to dismiss. The strip stays until you change the view, reopen the popup, use the row (switch, chevron, copy, note, delete) or dismiss it. In step 5 a stored strip also survives a reopen, because the seen-handshake that clears it belongs to step 6: it goes when you dismiss it, retry it, change that alias again, change the view or clear the token (O34). "Couldn’t enable" is added to the list for a failed switch to enabled (R113).
 
 If the failed row is not on screen (filtered out, collapsed group, scrolled away), a red bar sits directly above the footer (the footer keeps the sync status and the gear): "Couldn’t disable github.x7p2q · Show", or "N changes didn’t save · Show". The whole line is one button that clears the filter and search, opens the groups and outlines the row with its strip. The × closes it, and it fades by itself after about 9 s (any pointer movement over it restarts that, and keyboard focus inside it pauses it).
 
@@ -263,6 +263,19 @@ The step 3 and step 4 builds depart from the handoff or the prototype in these p
 - R78: the button's suffix is white at 85%, and the focus ring on the blue button is `--ink`.
 - R90: each panel line button's accessible name is "<action>: <visible text>" (for example "Edit note: Receipts").
 
+### Open conflicts from step 5 (for the designer)
+
+The step 5 build departs from the handoff or the prototype in these places. Each is a ruling or an owner decision in `docs/decisions.md`, awaiting the designer's agreement.
+
+- R104, R108: a row you change stays in the list (held) when it no longer matches the filter or search, without the fade of §6, until the view changes. The fade and its timers are step 6.
+- O34, R113: a failure strip survives a reopen until it is dismissed (§7 clears it on reopen), and "Couldn’t enable" is a new wording.
+- O6, R107: Undo returns an alias to its previous state, enabled or disabled, not always enabled (§16).
+- R110: "mail in the last 7 days" is exactly 7 x 24 hours, not whole days, and a last-mail time in the future or that does not parse counts as recent.
+- R117: the delete confirm question is a hidden alert; the yellow Last mail line is the only visible signal (as in the prototype).
+- R112, R118: the Undo line pauses for hover and for keyboard focus, not for a pointer Delete's focus on the Undo button; under reduced motion the line is hidden and the 6 s window stays (O39).
+- R109: focus moves to Undo after Delete, to the copy target after Undo or Restore, and to a neighbouring row when the bar expires under focus.
+- R119: the Undo bar is as tall as the collapsed card (the prototype's is about 40 px), and a retried delete shows the Undo bar again only while the popup that deleted is still open.
+
 ## 13. Suggested build order
 
 1. Project scaffold with WXT: manifest, popup, background/event page, `web-ext run`, bundled fonts, tokens as CSS variables, and the core / UI / shell folder split from section 17.
@@ -307,14 +320,14 @@ The minimum design:
 3. On success it updates the cached list in `storage.local`. On failure it writes a failure record (alias id, message such as "Couldn’t disable") to storage.
 4. The popup renders from storage and listens to `storage.onChanged`.
 
-For instant feedback, the popup shows the change immediately (React's optimistic-update support, or a plain store) and drops back to the stored value if the background reports a failure. The failure record drives the red strip on the row and the footer bar from section 7.
+For instant feedback, the popup shows the change immediately (a plain reducer over the stored list and records, not React's `useOptimistic`: R102) and drops back to the stored value if the background reports a failure. The failure record drives the red strip on the row and the footer bar from section 7.
 
 Rules, kept deliberately small:
 
-- One request in flight per alias; if the user changes the same alias again, the latest change wins. Setting a state is idempotent, so a duplicate or out-of-order retry does no harm.
-- A sync that lands while a change is pending must not flicker the row back; apply pending changes over the fresh list.
+- One request in flight per alias, with at most one waiting behind it: if the user changes the same alias again, the newer change replaces the waiting one and the latest wins (R116). Different aliases, sync and create run concurrently; a short in-memory lock guards every read-modify-write of the cached list and the records, and never a network request (O37, R115). Setting a state is idempotent, so a duplicate or out-of-order retry does no harm.
+- A sync that lands while a change is pending must not flicker the row back; apply pending changes over the fresh list, and keep any cached row that changed while the sync ran (R79, O37).
 - Create is not optimistic. A create is decided by Fastmail's response alone (O26): a `created` answer is success, and a `notCreated` answer, a 4xx or a method error is a definite failure. After a timeout or network error there is no refetch-and-match; the user sees the failure footer and can press Create again, so a timed-out create that did reach Fastmail can leave a duplicate (O26, P13). After any failure the background runs the ordinary sync (R80).
-- Undo and Restore are state changes back to enabled; delete is optimistic and may be sent straight away (see the verification note in section 3).
+- Undo returns the alias to the state it had before the delete (enabled or disabled, O6), and Restore sets it to enabled; delete is optimistic and may be sent straight away (see the verification note in section 3).
 - The request batching and `ifInState` concurrency checks that JMAP offers are worth adding only if problems show up. After a failure, a resync covers the case where the list changed in the Fastmail web app.
 - Do not add a data-fetching library such as TanStack Query: its persisted and paused mutations run in the popup, which is the part that dies, and its cache would duplicate the one the background script already holds.
 
@@ -392,7 +405,7 @@ Three different things can "close", and each behaves differently.
 **The background script goes idle.** In Firefox MV3 the background is an event page (not a service worker). It is suspended when idle, losing everything in memory, and woken by messages, alarms and other events. I believe the idle timeout is on the order of 30 seconds; verify in current Firefox documentation.
 
 - Treat the background script as stateless. Keep the token, cache, pending changes and failure records in storage, and reload them whenever it wakes.
-- Write a pending change to storage before sending its request. If the page is suspended mid-request, the next wake finds the pending record, resyncs, and either clears it (the change landed) or retries it. Retrying a state change is safe because setting a state is idempotent.
+- Write a pending change to storage before sending its request. The record is written when the change's job starts, so a change still waiting behind the same alias's running request has no record yet (R103). If the page is suspended mid-request, the next wake finds the pending record, resyncs, and either clears it (the change landed) or turns it into a failed record with Retry (O33); nothing is resent automatically.
 - Keep requests short, with a timeout. It is not certain that Firefox keeps an event page alive while a request is in flight, so do a short spike early: send a request, close the popup, and check that the change lands and the failure path works.
 - Never retry a create automatically. A create is decided by the response alone, with no check for a matching alias (O26, section 16).
 - Optional background refresh: use the `alarms` API at a low frequency (for example every 15 to 30 minutes), and always sync when the popup opens if the cache is stale.
@@ -466,3 +479,16 @@ Each item points to its record in `docs/decisions.md`.
 | Menu over the sort chip | At 380 px the open funnel menu covers the site group's sort chip. | P11 |
 | Highlight under the ellipsis | A search match late in a long note can be hidden by the note's ellipsis. | P12 |
 | e2e coverage | Keyboard behaviour inside the real toolbar popup (including a real Esc), the Address sort, collapsing Other aliases and the "Couldn’t copy" path are not e2e-tested. The create flow, the Just created group and the footer failure path are, by `spikes/e2e_popup_create.py` against a fake Fastmail. The scripts rely on Firefox internals (written against 159.0.1) and write an alias address to the system clipboard on every run. | P9, P10 |
+
+**Open questions after step 5**
+
+Each item points to its record in `docs/decisions.md`.
+
+| Item                              | Note                                                                                                                                                                                                                                                                                                                               | Record                                                        |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Popup open time                   | With 500 aliases the popup now opens in about 110 ms (median, against about 95 ms before step 5), over the 100 ms target. The popup chunk is 502.06 kB and, with the preloaded `storage` chunk (8.68 kB), the popup loads 510.74 kB. Step 5 reports it and does not fix it. Decide: accept, profile the row render, or virtualise. | P20, P8, R120, O23                                            |
+| Live row actions                  | Enable, disable, delete and clearing a note through `MaskedEmail/set` update have not been run against a live Fastmail account. One switch, one note edit (including clearing it), one delete and one restore with a real token would settle it, and the live create check above closes P6.                                        | P19, P6                                                       |
+| Failure bar, fade and reopen rule | The bar above the footer, its 9 s timer and "Show", the row fade and the reopen rule are step 6. Until then a failed Restore is invisible until the Deleted filter is chosen, strips persist across reopens, and a disabled row stays under the Active filter until the view changes.                                              | P18, O34, R108                                                |
+| Row focus and stale Undo          | Focus is stranded on the page if a delete fails while focus is on the Undo button (an accessibility pass item); a failed delete that actually landed later can show an unexpected Undo bar; a quiet Delete on one row leaves another row's confirm open.                                                                           | P21, R119                                                     |
+| Esc in the note editor            | The e2e checks Esc in the row note editor in a tab only, because a real Esc closes the real popup first. Check it with the Esc checks above in a headed Firefox.                                                                                                                                                                   | P15, R114                                                     |
+| Designer sign-off                 | The step 5 departures from the handoff and the prototype, listed in §12 "Open conflicts from step 5".                                                                                                                                                                                                                              | R104, R107, R108, R110, R112, R113, R117, R118, R119, O6, O34 |
