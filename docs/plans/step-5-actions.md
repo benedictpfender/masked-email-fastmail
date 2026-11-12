@@ -1,8 +1,8 @@
 # Plan: Step 5: row actions with optimistic updates
 
-> **Status: written 2026-11-12 on `step-5-plan`; awaiting the owner's approval. No step 5 code exists.** Owner decisions are O32–O34, O37 and O38 (O35 and O36 are superseded) and rulings R102–R116 in `docs/decisions.md` (they win over this plan where they differ); known gaps P18–P19.
+> **Status: written 2026-11-12 on `step-5-plan`; awaiting the owner's approval. No step 5 code exists.** Owner decisions are O32–O34, O37 and O39 (O35, O36 and O38 are superseded) and rulings R102–R116 in `docs/decisions.md` (they win over this plan where they differ); known gaps P18–P19.
 
-Spec: `design/handoff.md` §5.1 (alias row, expanded row, delete), §6, §7, §8, §11, §12, §14, §16, §19, §20. Owner decisions O1–O38, rulings R1–R116. Repo rules: `CLAUDE.md`. Prototype reference: the Alias row component and the Popup component's `attempt` logic (unpacked into scratch for reading only; nothing is copied).
+Spec: `design/handoff.md` §5.1 (alias row, expanded row, delete), §6, §7, §8, §11, §12, §14, §16, §19, §20. Owner decisions O1–O39, rulings R1–R116. Repo rules: `CLAUDE.md`. Prototype reference: the Alias row component and the Popup component's `attempt` logic (unpacked into scratch for reading only; nothing is copied).
 
 ## Goal
 
@@ -11,7 +11,7 @@ Every alias row works. The switch enables and disables. The expanded row edits t
 ## Out of scope
 
 - The failure bar above the footer, its 9 s timer and "Show", the row fade and its timers, and handoff §7's "reopen dismisses the strip" rule: step 6 (O34, R108).
-- Saved site icons: step 7. The accessibility pass: step 8. Reduced-motion handling is not built; the existing handling is removed (O38, Task 10).
+- Saved site icons: step 7. The accessibility pass: step 8. Reduced motion stays as it is, and the new motion follows it (O39).
 - Automatic resend of a change (O33). Batching and `ifInState` (handoff §16).
 
 ## Architecture
@@ -52,7 +52,7 @@ Storage gains one key, `changes` (R103). The cache holds confirmed values only. 
 
 ## Decisions already taken
 
-O32–O34, O37, O38 and R102–R116 in `docs/decisions.md`. In one line each: records plus a popup overlay, single writer (O32); a dead page's pending record is cleared or failed after the resync, never resent (O33); a failed record persists until dismissed, retried or superseded (O34); concurrent requests, a queue per alias with coalescing, a storage lock and a generalised sync merge (O37); reduced-motion handling removed from the project (O38).
+O32–O34, O37, O39 and R102–R116 in `docs/decisions.md`. In one line each: records plus a popup overlay, single writer (O32); a dead page's pending record is cleared or failed after the resync, never resent (O33); a failed record persists until dismissed, retried or superseded (O34); concurrent requests, a queue per alias with coalescing, a storage lock and a generalised sync merge (O37); existing reduced-motion handling kept, new motion follows it (O39).
 
 ## Findings from reading the code (they shape the tasks)
 
@@ -61,7 +61,7 @@ O32–O34, O37, O38 and R102–R116 in `docs/decisions.md`. In one line each: re
 - `sync()` reads `cachedNow`, merges and writes with awaits between (`connection/service.ts`), and `create` reads, merges and writes the same way: two read-modify-writes of `aliases` that can interleave with a settle. The lock closes that window (P13) for all three.
 - A `get` that read the server before a `set` landed can finish after the settle and write the old row back; the merge rule "keep the cached row if it changed during the sync" covers it, because a successful settle always changes the cached row.
 - `EditableLine` ends an edit the same way for Enter, Esc and blur (`onCommit` then `onStopEditing`); the row note needs Esc to cancel (R111).
-- The `--t-undo: 6s` token already exists. The three reduced-motion blocks and the tokens only they use are removed (O38).
+- The `--t-undo: 6s` token already exists. Reduced motion is handled by `@media (prefers-reduced-motion)` blocks in `tokens.css`, `CreateBar.css` and `Footer.css`, and `--t-quick` goes to 0 s under it; the Undo bar line follows the same rule (O39).
 - The fake Fastmail in `spikes/e2e_popup_create.py` handles only `create` in `MaskedEmail/set`.
 - A startup that finds a `pending` record must sync before reconciling, but `startup()` only asks for a sync after a schema change or a dead sync. Task 6 adds the pending check.
 - A change must not write its pending record before the dead-page reconcile has run, or the reconcile would fail a live job's record. Change and dismiss messages therefore wait for startup to finish (`ready`); create still waits only for `started` (R95).
@@ -150,11 +150,11 @@ Files: `src/ui/components/AliasRow.tsx` and `AliasRow.css`; `UndoBar.tsx`, `Fail
 
 1. `AliasRow` props gain `row: { undo: boolean; confirming: boolean; failure: string | null }` and a stable `actions` object `{ onSwitch(alias), onDelete(alias), onDeleteAnyway(alias), onCancelDelete(), onUndo(id), onUndoExpired(id), onRestore(alias), onSaveNote(alias, text), onRetry(id), onDismissFailure(id), onUse(id) }`; it stays `memo`-friendly.
 2. Switch: `onClick` calls `onSwitch`; `aria-checked` and the title follow the displayed state, which is already optimistic. The chevron, the copy target and the note call `onUse(id)` so a strip goes away (R113).
-3. Undo bar (`undo` true): replaces the card (`role="status"`), "<address> deleted", an Undo button, and the 2 px line along the bottom animating `--t-undo`; `animation-play-state: paused` while hovered or `:focus-within`; `onAnimationEnd` calls `onUndoExpired`.
+3. Undo bar (`undo` true): replaces the card (`role="status"`), "<address> deleted", an Undo button, and the 2 px line along the bottom animating `--t-undo`; `animation-play-state: paused` while hovered or `:focus-within`; `onAnimationEnd` calls `onUndoExpired`. Under `prefers-reduced-motion: reduce` the line is hidden (`visibility`, not `animation: none`, so the animation still ends and the window is still 6 s) (O39).
 4. Expanded footer: Created on the left; Delete on the right ("Delete alias", title "Delete alias (you can undo)"); for a deleted alias, Restore. With `confirming`, the Last mail line gets the yellow highlight (`--warning-highlight`, `--warning-text`, semibold), the footer reads the confirm text as `role="alert"` with Cancel and Delete anyway.
 5. Failure strip (`failure` non-null): below the head, `role="alert"`, the text, a quiet red Retry, and an × named "Dismiss message".
 6. `RowNote` (R111): in the expanded row, a dashed-underline button named "Edit note: <text>" ("Add a note" when empty) becomes a 30 px field, selected and focused. Enter and blur save, Esc cancels, an IME composition's Enter/Esc is ignored, the counter shows from 180 ("Notes can be up to 200 characters" at 200). Deleted rows show the note as text.
-7. Browser tests: the switch role, `aria-checked` and keyboard (Space and Enter) call `onSwitch` once; a deleted row has no switch; the Undo bar is announced, pauses on focus-within (computed `animation-play-state`) and calls `onUndoExpired` when the token is overridden to a few milliseconds; the confirm shows the alert, Cancel and Delete anyway and the highlight; the strip's role, button names and handlers; `RowNote` Enter, Esc, blur, unchanged-note, counter, IME, maxLength; the card's height does not change when the switch flips; the strip does not move the head.
+7. Browser tests: the switch role, `aria-checked` and keyboard (Space and Enter) call `onSwitch` once; a deleted row has no switch; the Undo bar is announced, pauses on focus-within (computed `animation-play-state`) and calls `onUndoExpired` when the token is overridden to a few milliseconds; the confirm shows the alert, Cancel and Delete anyway and the highlight; the strip's role, button names and handlers; `RowNote` Enter, Esc, blur, unchanged-note, counter, IME, maxLength; the card's height does not change when the switch flips; the strip does not move the head. If the harness can emulate `prefers-reduced-motion`, assert the line is hidden and the bar still expires; if it cannot, say so in the report and leave it to the e2e or a hand check.
 8. Commit in two or three steps (bar and strip; footer and confirm; note).
 
 ### Task 9: `useRowActions`, App wiring and focus
@@ -167,15 +167,7 @@ Files: `src/ui/hooks/useRowActions.ts` and `useRowActions.browser.test.tsx` (new
 4. Browser tests (`renderHook` and a small list): the overlay shows the change at once and is dropped on the reply and on a rejected send; a reply from an older click does not drop a newer overlay; a pending record keeps the row changed after the overlay is gone; a failed record gives the strip and no row change; Retry sends the recorded patch; `viewChanged` sends one dismiss with the failed ids; focus after Delete, Undo, expiry (with and without a next row), Cancel and Restore; a held row stays under the wrong filter and goes on a filter change.
 5. Commit: "Wire row actions into the popup".
 
-### Task 10: Remove the reduced-motion handling (O38)
-
-Files: `src/ui/styles/tokens.css`, `src/ui/components/CreateBar.css`, `src/ui/components/Footer.css`, `src/ui/icons.tsx` (comment), `docs/plans/step-2-settings-sync.md` is history and stays.
-
-1. Delete the three `@media (prefers-reduced-motion: reduce)` blocks, the tokens `--t-create-failure-reduced` and `--t-create-failure-delay`, the `--t-quick: 0s` override and the "replaced by short delays" comment; fix the `SpinnerIcon` comment. Nothing else changes: `--t-quick` stays at 0.12 s, the create failure still fades after `--t-create-failure`.
-2. `grep -rni "reduced" src` finds nothing. `pnpm check` and `pnpm test:ui` green (no test mentions it). Update the R84 wording in `docs/decisions.md` only by adding "Reduced-motion path removed by O38"; do not rewrite it.
-3. Commit: "Remove the reduced-motion handling".
-
-### Task 11: Fake Fastmail update and the e2e
+### Task 10: Fake Fastmail update and the e2e
 
 Files: `spikes/e2e_popup_actions.py` (new, Marionette port 2855), and the fake's `update` branch (copied into it, as the helpers are). Read `spikes/e2e_popup_create.py`; build first (`pnpm build`) and use an empty work dir per run; do not touch another Firefox; the script writes an alias address to the system clipboard (P9).
 
@@ -184,9 +176,9 @@ Files: `spikes/e2e_popup_actions.py` (new, Marionette port 2855), and the fake's
 3. Run `spikes/e2e_popup_create.py` and `spikes/e2e_popup_list.py` as well: sync and create now take the lock, so their request order must not change. Report the counts; no check may be weakened.
 4. Commit: "Add the row actions e2e".
 
-### Task 12: Documentation, sizes and wrap-up
+### Task 11: Documentation, sizes and wrap-up
 
-1. `design/handoff.md`: §2 and §16 (no `useOptimistic`, R102; per-alias queues and the lock, O37; "Undo and Restore" per O6), §5.1 and §7 (O34: strips persist until dismissed), §10, §11, §13 step 8 and §14 (reduced motion removed, O38), §12 "Open conflicts" (R104–R113 where they depart from the prototype), §19 (the record is written when its job starts), §20 "Open questions after step 5". Pad any Markdown table by hand (oxfmt ignores `design/`).
+1. `design/handoff.md`: §2 and §16 (no `useOptimistic`, R102; per-alias queues and the lock, O37; "Undo and Restore" per O6), §5.1 and §7 (O34: strips persist until dismissed), §12 "Open conflicts" (R104–R113 where they depart from the prototype), §19 (the record is written when its job starts), §20 "Open questions after step 5". Pad any Markdown table by hand (oxfmt ignores `design/`).
 2. `docs/decisions.md`: set the plan's status; add whatever rulings the build produced (R117 onwards); P18–P19 stay accurate; P13's non-atomic window is closed by the lock (say so). No note about mutation checks (O31).
 3. This plan: status line, an "As built" section, "Known limitations".
 4. Sizes: popup chunk and the shared chunk before and after (baseline from P8: popup 488.56 kB, `storage` 7.57 kB, `background.js` 6.05 kB); no new dependency. `pnpm lint:ext` clean apart from the two known React `innerHTML` warnings.
@@ -195,8 +187,8 @@ Files: `spikes/e2e_popup_actions.py` (new, Marionette port 2855), and the fake's
 ## Verification
 
 - `pnpm check` on every commit; `pnpm test:ui` before every push; core tests for every module in the table.
-- The three e2e scripts after Tasks 4, 9 and 11.
-- The edge cases the tests must pin, each in the task that owns it: a burst of clicks on one alias (coalesced, last wins: Tasks 3, 5, 11); a sync overlapping a change, in both orders (Tasks 4, 5); Delete then Undo while the delete is still queued (Tasks 5, 7, 11); a note of 200 characters, only spaces, an emoji and an unchanged note (Tasks 7, 8); an alias that left the cache between the click and the job (Task 5); the token cleared mid-job (Task 5); a dead page with a record that landed and one that did not (Tasks 5, 6).
+- The three e2e scripts after Tasks 4, 9 and 10.
+- The edge cases the tests must pin, each in the task that owns it: a burst of clicks on one alias (coalesced, last wins: Tasks 3, 5, 10); a sync overlapping a change, in both orders (Tasks 4, 5); Delete then Undo while the delete is still queued (Tasks 5, 7, 10); a note of 200 characters, only spaces, an emoji and an unchanged note (Tasks 7, 8); an alias that left the cache between the click and the job (Task 5); the token cleared mid-job (Task 5); a dead page with a record that landed and one that did not (Tasks 5, 6).
 - Event-page budget: each job writes its record before the request and settles after it, so the 30 s idle timer cannot run out between requests; a waiting job is safe for the same reason. Not measured end to end.
 
 ## Flaws in the brief and the design that I am carrying, not hiding
@@ -206,7 +198,6 @@ Files: `spikes/e2e_popup_actions.py` (new, Marionette port 2855), and the fake's
 - **A waiting change has no record.** A popup reopened while a change waits behind the same alias's running request shows the old value until the job starts (R103, P18).
 - **Held rows without the fade.** Until step 6 a disabled row stays under the Active filter until the view changes (R108).
 - **Strips outlive a reopen** and a failed Restore is invisible until the Deleted filter is chosen (O34, P18). Both are closed by step 6.
-- **Reduced motion is removed, not just skipped,** against handoff §10, §11/§14 and §13 step 8 (O38). It is an accessibility feature; the owner decided.
 - **The handoff names `useOptimistic`;** the plan does not use it (R102).
 - **A third copy of the e2e helpers** (P16 candidate 7 is parked).
 - **Unverified against live Fastmail:** enable, disable, delete and a cleared description through `update` (P19).
