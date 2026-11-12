@@ -15,6 +15,7 @@ import {
   UndoIcon,
 } from '../icons';
 import { FailureStrip } from './FailureStrip';
+import { RowNote } from './RowNote';
 import { UndoBar } from './UndoBar';
 import './AliasRow.css';
 
@@ -241,15 +242,29 @@ export const AliasRow = memo(function AliasRow({
       )}
       <div id={detailsId} className="alias-row__details" hidden={!expanded}>
         <div className="alias-row__lines">
-          <DetailLine icon={<NoteIcon size={14} />}>
-            {alias.description === '' ? (
-              <span className="alias-row__empty">No note</span>
-            ) : (
-              <span className="alias-row__line-text">
-                <Highlighted text={alias.description} query={query} />
-              </span>
-            )}
-          </DetailLine>
+          {deleted ? (
+            <DetailLine icon={<NoteIcon size={14} />}>
+              {alias.description === '' ? (
+                <span className="alias-row__empty">No note</span>
+              ) : (
+                <span className="alias-row__line-text">
+                  <Highlighted text={alias.description} query={query} />
+                </span>
+              )}
+            </DetailLine>
+          ) : (
+            <RowNote
+              value={alias.description}
+              onStart={() => {
+                actions.onUse(alias.id);
+              }}
+              onSave={(text) => {
+                actions.onSaveNote(alias, text);
+              }}
+            >
+              <Highlighted text={alias.description} query={query} />
+            </RowNote>
+          )}
           <DetailLine icon={<GlobeIcon size={14} />}>
             {host === null ? (
               <span className="alias-row__empty">No site</span>

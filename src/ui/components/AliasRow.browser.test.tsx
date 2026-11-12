@@ -396,3 +396,27 @@ describe('AliasRow footer', () => {
     });
   });
 });
+
+describe('AliasRow note', () => {
+  it('edits the note in the expanded row, reports the use and saves with the alias', async () => {
+    const actions = makeActions();
+    const alias = makeAlias();
+    await render(<Row alias={alias} actions={actions} expanded />);
+
+    await userEvent.click(page.getByRole('button', { name: 'Edit note: Receipts' }));
+    expect(actions.onUse).toHaveBeenCalledWith('a1');
+    await userEvent.fill(page.getByRole('textbox', { name: 'Note' }), 'Newsletter');
+    await userEvent.keyboard('{Enter}');
+
+    expect(actions.onSaveNote).toHaveBeenCalledTimes(1);
+    expect(actions.onSaveNote).toHaveBeenCalledWith(alias, 'Newsletter');
+  });
+
+  it('shows a deleted row note as plain text, without an editor', async () => {
+    const actions = makeActions();
+    await render(<Row alias={makeAlias({ state: 'deleted' })} actions={actions} expanded />);
+
+    expect(page.getByRole('button', { name: /^Edit note/ }).elements()).toEqual([]);
+    await expect.element(page.getByText('Receipts', { exact: true }).first()).toBeVisible();
+  });
+});
