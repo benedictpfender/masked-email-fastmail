@@ -80,18 +80,35 @@ describe('UndoBar', () => {
     expect(onExpired).toHaveBeenCalledTimes(1);
   });
 
-  it('pauses while focus is inside and carries on when focus leaves', async () => {
+  it('pauses while keyboard focus is inside and carries on when focus leaves', async () => {
     const onExpired = vi.fn<() => void>();
     const { container } = await render(<Bar window="300ms" onExpired={onExpired} />);
-    page.getByRole('button', { name: 'Undo' }).element().focus();
+    await userEvent.keyboard('{Tab}');
+    expect(document.activeElement).toBe(page.getByRole('button', { name: 'Undo' }).element());
 
     await expect.poll(() => playState(container)).toBe('paused');
     await new Promise((resolve) => setTimeout(resolve, 600));
     expect(onExpired).not.toHaveBeenCalled();
 
-    page.getByRole('button', { name: 'Elsewhere' }).element().focus();
+    await userEvent.keyboard('{Tab}');
+    expect(document.activeElement).toBe(page.getByRole('button', { name: 'Elsewhere' }).element());
 
     await expect.poll(() => playState(container)).toBe('running');
+    await expect.poll(() => onExpired.mock.calls.length).toBe(1);
+  });
+
+  it('does not pause for a programmatic focus after a pointer click (not :focus-visible)', async () => {
+    const onExpired = vi.fn<() => void>();
+    const { container } = await render(<Bar window="300ms" onExpired={onExpired} />);
+    await userEvent.click(page.getByRole('button', { name: 'Elsewhere' }));
+    // What the row does after a pointer Delete (R109): focus moves to Undo from code.
+    page.getByRole('button', { name: 'Undo' }).element().focus();
+    expect(document.activeElement).toBe(page.getByRole('button', { name: 'Undo' }).element());
+    expect(page.getByRole('button', { name: 'Undo' }).element().matches(':focus-visible')).toBe(
+      false,
+    );
+
+    expect(playState(container)).toBe('running');
     await expect.poll(() => onExpired.mock.calls.length).toBe(1);
   });
 

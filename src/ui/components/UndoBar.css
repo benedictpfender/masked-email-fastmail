@@ -71,8 +71,9 @@
   animation: undo-line var(--t-undo) linear forwards;
 }
 
+/* Hover or keyboard focus (R-I): a programmatic focus after a pointer click must not hold the bar. */
 .undo-bar:hover .undo-bar__line,
-.undo-bar:focus-within .undo-bar__line {
+.undo-bar:has(:focus-visible) .undo-bar__line {
   animation-play-state: paused;
 }
 
