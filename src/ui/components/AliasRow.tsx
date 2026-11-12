@@ -5,7 +5,38 @@ import { formatDateTime, relativeLong, relativeShort } from '../../core/relative
 import { siteHost, siteKey, tileLetterFromKey } from '../../core/site';
 import { tileColour } from '../../core/tile';
 import { BlockIcon, ChevronDownIcon, GlobeIcon, MailIcon, NoteIcon } from '../icons';
+import { FailureStrip } from './FailureStrip';
+import { UndoBar } from './UndoBar';
 import './AliasRow.css';
+
+/** What a row shows beyond the alias itself (R104, R107, R113); the hook computes it. */
+export interface RowState {
+  /** The Undo bar replaces the card. */
+  undo: boolean;
+  /** The "Still getting mail" confirmation is open. */
+  confirming: boolean;
+  /** The strip's wording, or null for no strip. */
+  failure: string | null;
+}
+
+/**
+ * Everything a row can do. One stable object (not a closure per render) so `memo` can skip rows
+ * that did not change; the handlers take the row's own id or alias.
+ */
+export interface RowActions {
+  onSwitch: (alias: MaskedEmail) => void;
+  onDelete: (alias: MaskedEmail) => void;
+  onDeleteAnyway: (alias: MaskedEmail) => void;
+  onCancelDelete: () => void;
+  onUndo: (id: string) => void;
+  onUndoExpired: (id: string) => void;
+  onRestore: (alias: MaskedEmail) => void;
+  onSaveNote: (alias: MaskedEmail, text: string) => void;
+  onRetry: (id: string) => void;
+  onDismissFailure: (id: string) => void;
+  /** The row was used (chevron, copy target, note), which replaces or dismisses its strip (R113). */
+  onUse: (id: string) => void;
+}
 
 interface AliasRowProps {
   alias: MaskedEmail;
@@ -19,6 +50,8 @@ interface AliasRowProps {
   onCopy: (alias: MaskedEmail) => unknown;
   feedback: 'copied' | 'copy-failed' | null;
   justCreated: boolean;
+  row: RowState;
+  actions: RowActions;
 }
 
 /** A style object that may carry the tile's custom property, without a type assertion. */
@@ -56,13 +89,17 @@ export const AliasRow = memo(function AliasRow({
   onCopy,
   feedback,
   justCreated,
+  row,
+  actions,
 }: AliasRowProps) {
   const detailsId = useId();
   const copy = () => {
     onCopy(alias);
+    actions.onUse(alias.id);
   };
   const toggleExpand = () => {
     onToggleExpand(alias.id);
+    actions.onUse(alias.id);
   };
   const enabled = alias.state === 'enabled';
   const deleted = alias.state === 'deleted';
@@ -83,12 +120,29 @@ export const AliasRow = memo(function AliasRow({
   const feedbackText =
     feedback === 'copied' ? '✓ Copied' : feedback === 'copy-failed' ? 'Couldn’t copy' : '';
 
+  if (row.undo) {
+    return (
+      <li className="alias-row" data-state={alias.state} data-undo="true">
+        <UndoBar
+          address={alias.email}
+          onUndo={() => {
+            actions.onUndo(alias.id);
+          }}
+          onExpired={() => {
+            actions.onUndoExpired(alias.id);
+          }}
+        />
+      </li>
+    );
+  }
+
   return (
     <li
       className="alias-row"
       data-state={alias.state}
       data-expanded={expanded}
       data-just-created={justCreated}
+      data-failed={row.failure !== null}
     >
       <div className="alias-row__head">
         <button
@@ -136,6 +190,9 @@ export const AliasRow = memo(function AliasRow({
             aria-label={enabled ? 'Disable alias' : 'Enable alias'}
             title={enabled ? 'Active · click to disable' : 'Disabled · click to enable'}
             className="alias-row__switch"
+            onClick={() => {
+              actions.onSwitch(alias);
+            }}
           >
             <span className="switch__track">
               <span className="switch__knob" />
@@ -153,6 +210,17 @@ export const AliasRow = memo(function AliasRow({
           <ChevronDownIcon />
         </button>
       </div>
+      {row.failure !== null && (
+        <FailureStrip
+          text={row.failure}
+          onRetry={() => {
+            actions.onRetry(alias.id);
+          }}
+          onDismiss={() => {
+            actions.onDismissFailure(alias.id);
+          }}
+        />
+      )}
       <div id={detailsId} className="alias-row__details" hidden={!expanded}>
         <DetailLine icon={<NoteIcon size={14} />}>
           {alias.description === '' ? (

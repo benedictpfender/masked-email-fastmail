@@ -191,6 +191,22 @@
   border-color: var(--border-strong);
 }
 
+/* The Undo bar replaces the card's content, in a card of its own colour. */
+.alias-row[data-undo='true'] {
+  background: var(--surface-grey-2);
+  border-color: var(--border-strong);
+}
+
+/* A failed change keeps the card as it was and adds the strip below the head. */
+.alias-row[data-failed='true'] {
+  border-color: var(--danger-border);
+}
+
+/* The strip is the card's last child when collapsed; round its corners to the card's. */
+.alias-row[data-expanded='false'] .failure-strip {
+  border-radius: 0 0 calc(var(--radius-row) - 1px) calc(var(--radius-row) - 1px);
+}
+
 /* After the expanded rule: a just-created row keeps its success border when expanded. */
 .alias-row[data-just-created='true'] {
   background: var(--success-surface);

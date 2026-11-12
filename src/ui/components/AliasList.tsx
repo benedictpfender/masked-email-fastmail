@@ -4,9 +4,26 @@ import type { ListView } from '../../core/list/view';
 import { sortChipText, sortChipTooltip } from '../../core/list/wording';
 import type { MaskedEmail } from '../../core/types';
 import type { CopyFeedback } from '../hooks/useListView';
-import { AliasRow } from './AliasRow';
+import { AliasRow, type RowActions, type RowState } from './AliasRow';
 import { SectionHeader } from './SectionHeader';
 import './AliasList.css';
+
+/** Until the row actions are wired in, every row is idle and its handlers do nothing. */
+const IDLE_ROW: RowState = { undo: false, confirming: false, failure: null };
+const idleRowState = (): RowState => IDLE_ROW;
+const NO_ACTIONS: RowActions = {
+  onSwitch: () => undefined,
+  onDelete: () => undefined,
+  onDeleteAnyway: () => undefined,
+  onCancelDelete: () => undefined,
+  onUndo: () => undefined,
+  onUndoExpired: () => undefined,
+  onRestore: () => undefined,
+  onSaveNote: () => undefined,
+  onRetry: () => undefined,
+  onDismissFailure: () => undefined,
+  onUse: () => undefined,
+};
 
 interface AliasListProps {
   view: ListView;
@@ -26,6 +43,10 @@ interface AliasListProps {
   onCopy: (alias: MaskedEmail) => unknown;
   onToggleSortMenu: () => void;
   sortChipRef: RefObject<HTMLButtonElement | null>;
+  /** What each row shows beyond its alias; stable per row so memo holds. */
+  rowState?: (id: string) => RowState;
+  /** The rows' handlers, one stable object. */
+  actions?: RowActions;
 }
 
 /** The scrolling list: each group's header, then its rows or its empty text (handoff §4, R23). */
@@ -44,6 +65,8 @@ export function AliasList({
   onCopy,
   onToggleSortMenu,
   sortChipRef,
+  rowState = idleRowState,
+  actions = NO_ACTIONS,
 }: AliasListProps) {
   const baseId = useId();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -110,6 +133,8 @@ export function AliasList({
                       onCopy={onCopy}
                       feedback={copyFeedback?.id === alias.id ? copyFeedback.kind : null}
                       justCreated={group.id === 'just-created' && alias.id === justCreatedId}
+                      row={rowState(alias.id)}
+                      actions={actions}
                     />
                   ))}
                 </ul>

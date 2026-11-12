@@ -1,0 +1,52 @@
+.failure-strip {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 5px 6px 5px 10px;
+  border-top: 1px solid var(--danger-border);
+  background: var(--danger-surface);
+  color: var(--danger);
+  font-size: var(--text-small);
+  font-weight: 500;
+}
+
+.failure-strip__icon {
+  display: flex;
+  flex: none;
+}
+
+.failure-strip__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.failure-strip__retry,
+.failure-strip__dismiss {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  height: var(--quiet-height);
+  border-radius: var(--radius-quiet);
+  color: var(--danger);
+}
+
+.failure-strip__retry {
+  gap: 5px;
+  padding: 0 var(--quiet-padding);
+  font-size: var(--text-button);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.failure-strip__dismiss {
+  width: var(--quiet-height);
+}
+
+.failure-strip__retry:hover,
+.failure-strip__dismiss:hover {
+  background: var(--danger-hover);
+}
