@@ -1,3 +1,4 @@
+import type { ChangePatch } from '../changes/types';
 import type { CreateArgs, MaskedEmail, MaskedEmailState } from '../types';
 import { JmapError } from './errors';
 
@@ -44,6 +45,13 @@ export interface JmapClient {
   getSession(token: string): Promise<JmapSession>;
   getMaskedEmails(session: JmapSession, token: string): Promise<MaskedEmail[]>;
   createMaskedEmail(session: JmapSession, token: string, args: CreateArgs): Promise<CreateOutcome>;
+  /** `updated` when the server applied the patch, `rejected` when it answered notUpdated for the id. */
+  updateMaskedEmail(
+    session: JmapSession,
+    token: string,
+    id: string,
+    patch: ChangePatch,
+  ): Promise<'updated' | 'rejected'>;
 }
 
 // Record keyed by the union, so adding a state to MaskedEmailState fails typecheck until it is listed here.
@@ -240,6 +248,22 @@ export function createJmapClient(deps: { fetch: FetchLike; timeoutMs?: number })
           url: str(raw.url, null),
         },
       };
+    },
+
+    async updateMaskedEmail(session, token, id, patch) {
+      if (!isFastmailApiHost(session.apiUrl)) throw new JmapError('untrusted-host');
+      const payload = JSON.stringify({
+        using: [CORE_CAPABILITY, MASKED_EMAIL_CAPABILITY],
+        methodCalls: [
+          ['MaskedEmail/set', { accountId: session.accountId, update: { [id]: patch } }, '0'],
+        ],
+      });
+      const body = await request(session.apiUrl, token, 'POST', payload);
+      const [name, result] = firstMethodResponse(body);
+      if (name !== 'MaskedEmail/set') throw new JmapError('bad-response');
+      if (isRecord(result.updated) && id in result.updated) return 'updated';
+      if (isRecord(result.notUpdated) && id in result.notUpdated) return 'rejected';
+      throw new JmapError('bad-response');
     },
   };
 }

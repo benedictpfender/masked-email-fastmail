@@ -47,6 +47,9 @@ function fakeClient() {
     createMaskedEmail: vi.fn<JmapClient['createMaskedEmail']>(() =>
       Promise.resolve({ kind: 'created', fields: FIELDS }),
     ),
+    updateMaskedEmail: vi.fn<JmapClient['updateMaskedEmail']>(() =>
+      Promise.reject(new Error('updateMaskedEmail is not used by the create service')),
+    ),
   };
 }
 
