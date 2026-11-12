@@ -549,14 +549,11 @@ try:
         got = wait_for(lambda: n_updates() >= 1, 3)
         check("2 delete: the fake received { update: { 'q-on': { state: 'deleted' } } }", bool(got) and n_updates() == 1 and update_body_ok(FAKE.updates[0], "q-on", {"state": "deleted"}), patches())
         shot_popup("2a-undo-bar")
-        a = active()
         away(0.3)
         focused = ev(f"return document.activeElement === document.querySelector({json.dumps(R('q-on') + ' .undo-bar__button')});")
         playing = ev(f"return getComputedStyle(document.querySelector({json.dumps(R('q-on') + ' .undo-bar__line')})).animationPlayState;")
-        info("2 delete: after a pointer Delete focus is on Undo (R109) and, pointer away, the line is", f"{playing} (focus-within pauses it), focus on Undo: {focused}")
-        blur_click(0.3)
-        playing = ev(f"return getComputedStyle(document.querySelector({json.dumps(R('q-on') + ' .undo-bar__line')})).animationPlayState;")
-        check("2 delete: with the pointer away and no focus inside, the 2 px line runs", playing == "running" and has_undo_bar("q-on"), (playing, active()))
+        check("2 delete: after a pointer Delete (focus moved to Undo from code, R109) with the pointer away, the 2 px line runs (R-I)",
+              playing == "running" and focused and has_undo_bar("q-on"), (playing, f"focus on Undo: {focused}"))
         phover(R("q-on") + " .undo-bar__text", 0.3)
         paused = ev(f"return getComputedStyle(document.querySelector({json.dumps(R('q-on') + ' .undo-bar__line')})).animationPlayState;")
         check("2 delete: hovering the bar pauses the line (animation-play-state: paused)", paused == "paused", paused)
@@ -590,28 +587,40 @@ try:
         fresh()
         expand("q-none")
         pclick(R("q-none") + ' [aria-label="Delete alias"]', 0.2)
+        t_del = time.time()
         away(0.2)
-        blur_click(0.1)  # focus went to Undo (R109) and focus inside the bar pauses the line, so take it out
-        t_blur = time.time()
-        gone = wait_for(lambda: not has_undo_bar("q-none"), 9, 0.1)
-        lasted = time.time() - t_blur
-        check("2c expiry: with the pointer away and no focus inside, the bar goes by itself after about 6 s", bool(gone) and 5.2 < lasted < 7.5, f"{lasted:.1f} s")
+        time.sleep(4.5)
+        check("2c expiry: after a pointer Delete with the pointer away the bar is still there at 4.7 s (not before the window)", has_undo_bar("q-none"), has_undo_bar("q-none"))
+        gone = wait_for(lambda: not has_undo_bar("q-none"), 6, 0.1)
+        lasted = time.time() - t_del
+        check("2c expiry: ... and it goes by itself after about 6 s, without a click elsewhere", bool(gone) and 5.5 < lasted < 7.5, f"{lasted:.1f} s")
         wait_for(settled, 5)
         check("2c expiry: ... the delete stays: one update 'deleted', and the cache holds 'deleted'",
               patches() == [{"q-none": {"state": "deleted"}}] and (cached("q-none") or {}).get("state") == "deleted", (patches(), (cached("q-none") or {}).get("state")))
         check("2c expiry: ... and the row is not shown in the default list any more", not row_exists("q-none"), row_exists("q-none"))
     run("undo-expiry", undo_expires)
 
-    def undo_focus_observation():
-        # Not a pass/fail: what R109 (focus moves to Undo after Delete) and R112 (focus inside pauses the line) do together.
+    def undo_keyboard():
+        # A keyboard Delete leaves focus on Undo (R109) and that keyboard focus holds the line (R-I).
         fresh()
         expand("q-none")
-        pclick(R("q-none") + ' [aria-label="Delete alias"]', 0.2)
-        away(0.2)
-        time.sleep(7.0)
-        info("2d focus: pointer Delete, pointer moved away, focus left on Undo: the bar 7 s after the delete is",
-             f"still shown: {has_undo_bar('q-none')}, line {ev('const l = document.querySelector(' + json.dumps(R('q-none') + ' .undo-bar__line') + '); return l ? getComputedStyle(l).animationPlayState : null;')}, focus {active()}")
-    run("undo-focus", undo_focus_observation)
+        focus(R("q-none") + ' [aria-label="Delete alias"]')
+        keys(ENTER)
+        t_del = time.time()
+        away(0.3)
+        line = R("q-none") + " .undo-bar__line"
+        state = lambda: ev(f"const l = document.querySelector({json.dumps(line)}); return l ? getComputedStyle(l).animationPlayState : null;")
+        on_undo = lambda: ev(f"return document.activeElement === document.querySelector({json.dumps(R('q-none') + ' .undo-bar__button')});")
+        check("2d keyboard: Enter on Delete shows the Undo bar with focus on Undo and the line paused", has_undo_bar("q-none") and on_undo() and state() == "paused", (has_undo_bar("q-none"), on_undo(), state()))
+        time.sleep(max(0.0, 7.5 - (time.time() - t_del)))
+        check("2d keyboard: ... the bar is still there 7.5 s after the delete while focus stays on Undo, pointer away", has_undo_bar("q-none") and state() == "paused", (has_undo_bar("q-none"), state()))
+        blur_click(0.3)
+        check("2d keyboard: when focus leaves the line runs again", state() == "running", state())
+        t_blur = time.time()
+        gone = wait_for(lambda: not has_undo_bar("q-none"), 9, 0.1)
+        lasted = time.time() - t_blur
+        check("2d keyboard: ... and the bar expires about 6 s after focus left", bool(gone) and 5.2 < lasted < 7.5, f"{lasted:.1f} s")
+    run("undo-keyboard", undo_keyboard)
 
     # ================= 3. mail in the last 7 days: the confirm =================
     def confirm():
