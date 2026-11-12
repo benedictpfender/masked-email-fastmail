@@ -1,6 +1,7 @@
 import { createConnectionService } from '../core/connection/service';
 import { createCreateService } from '../core/create/service';
 import { createJmapClient } from '../core/jmap/client';
+import { createLock } from '../core/lock';
 import {
   isConnectionMessage,
   isCreateMessage,
@@ -28,11 +29,14 @@ export default defineBackground({
           signal: init.signal,
         }),
     });
-    const service = createConnectionService({ store, client, now: () => Date.now() });
+    // One lock for every read-modify-write of `aliases` and `changes` (R115).
+    const lock = createLock();
+    const service = createConnectionService({ store, client, now: () => Date.now(), lock });
     // A failed create runs the ordinary sync (R80), after the reply and not awaited by it (R95).
     const createService = createCreateService({
       store,
       client,
+      lock,
       onFailure: failureSync(() => service.sync()),
     });
 

@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import type { JmapClient, JmapSession } from '../jmap/client';
 import { REQUEST_TIMEOUT_MS } from '../jmap/client';
 import { JmapError } from '../jmap/errors';
+import { createLock, type Lock } from '../lock';
 import { createMemoryStore } from '../testing/memoryStore';
+import { ticks, yieldingStore } from '../testing/yieldingStore';
 import type { MaskedEmail } from '../types';
 import { createConnectionService } from './service';
 import { INITIAL_CONNECTION, KEYS, SCHEMA_VERSION, isSyncing, type ConnectionState } from './state';
@@ -48,7 +50,7 @@ function fakeClient() {
 function setup(initial: Record<string, unknown> = {}, now: () => number = () => NOW) {
   const store = createMemoryStore(initial);
   const client = fakeClient();
-  const service = createConnectionService({ store, client, now });
+  const service = createConnectionService({ store, client, now, lock: createLock() });
   return { store, client, service };
 }
 
@@ -661,5 +663,125 @@ describe('failures never escape', () => {
     await expect(service.saveToken(TOKEN)).resolves.toBeUndefined();
     await expect(service.clearToken()).resolves.toBeUndefined();
     await expect(service.startup()).resolves.toEqual({ needsSync: false });
+  });
+});
+
+/** A lock that guards nothing, to show the interleaving tests can lose an update. */
+const NO_LOCK: Lock = { run: (fn) => fn() };
+
+describe('sync interleaved with a settle-like write (R115)', () => {
+  const server = ['a', 'b', 'srv'].map(alias);
+
+  /**
+   * A sync and a change job that settles one alias, with the settle starting after
+   * `settleAfter` event-loop turns and the requests taking `latency` turns. The fetch
+   * reads the server when the request is made, as a real one does.
+   */
+  async function run(lock: Lock, settleAfter: number, latency: number) {
+    const rows = structuredClone(server);
+    const memory = createMemoryStore({
+      [KEYS.token]: TOKEN,
+      [KEYS.session]: SESSION,
+      [KEYS.aliases]: [alias('a'), alias('b')],
+      [KEYS.connection]: connected(),
+      changes: { a: { kind: 'disable', patch: { state: 'disabled' }, status: 'pending', at: 1 } },
+    });
+    const store = yieldingStore(memory);
+    const client = fakeClient();
+    client.getMaskedEmails.mockImplementation(async () => {
+      const snapshot = structuredClone(rows);
+      await ticks(latency);
+      return snapshot;
+    });
+    const service = createConnectionService({ store, client, now: () => NOW, lock });
+
+    const sync = service.sync();
+    await ticks(settleAfter);
+    for (const row of rows) if (row.id === 'a') row.state = 'disabled';
+    await ticks(latency);
+    await lock.run(async () => {
+      const cached = (await store.get<MaskedEmail[]>(KEYS.aliases)) ?? [];
+      for (const row of cached) if (row.id === 'a') row.state = 'disabled';
+      await store.set({ [KEYS.aliases]: cached, changes: {} });
+    });
+    await sync;
+
+    const aliases = (await memory.get<MaskedEmail[]>(KEYS.aliases)) ?? [];
+    return {
+      lost:
+        !aliases.some((row) => row.id === 'a' && row.state === 'disabled') ||
+        !aliases.some((row) => row.id === 'srv') ||
+        JSON.stringify(await memory.get('changes')) !== '{}',
+      ids: aliases.map((row) => row.id).toSorted(),
+    };
+  }
+
+  const cases = Array.from({ length: 36 }, (_, settleAfter) =>
+    [0, 1, 2, 3].map((latency) => [settleAfter, latency] as const),
+  ).flat();
+
+  it('loses neither the sync nor the settle at any interleaving', async () => {
+    const results = await Promise.all(
+      cases.map(async ([settleAfter, latency]) => ({
+        label: `settle after ${settleAfter}, latency ${latency}`,
+        result: await run(createLock(), settleAfter, latency),
+      })),
+    );
+    for (const { label, result } of results) {
+      expect({ label, ...result }).toEqual({ label, lost: false, ids: ['a', 'b', 'srv'] });
+    }
+  });
+
+  it('would lose one of them at some interleaving without the lock', async () => {
+    const results = await Promise.all(
+      cases.map(([settleAfter, latency]) => run(NO_LOCK, settleAfter, latency)),
+    );
+    expect(results.some((result) => result.lost)).toBe(true);
+  });
+});
+
+describe('sync takes the lock only around its final read and write', () => {
+  it('does not hold the lock during the fetch', async () => {
+    const store = createMemoryStore({
+      [KEYS.token]: TOKEN,
+      [KEYS.session]: SESSION,
+      [KEYS.connection]: connected(),
+    });
+    const client = fakeClient();
+    const lock = createLock();
+    const service = createConnectionService({ store, client, now: () => NOW, lock });
+    let release: () => void = () => undefined;
+    client.getMaskedEmails.mockImplementation(
+      () => new Promise<MaskedEmail[]>((resolve) => (release = () => resolve(NEW_ALIASES))),
+    );
+    const sync = service.sync();
+    await ticks(5);
+    // The fetch is pending; another holder gets the lock at once.
+    await expect(lock.run(() => Promise.resolve('free'))).resolves.toBe('free');
+    release();
+    await sync;
+    expect(await store.get(KEYS.aliases)).toEqual(NEW_ALIASES);
+  });
+
+  it('does not write a stale sync after the token changed while it waited for the lock', async () => {
+    const memory = createMemoryStore({
+      [KEYS.token]: TOKEN,
+      [KEYS.session]: SESSION,
+      [KEYS.aliases]: OLD_ALIASES,
+      [KEYS.connection]: connected(),
+    });
+    const lock = createLock();
+    const client = fakeClient();
+    const service = createConnectionService({ store: memory, client, now: () => NOW, lock });
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const blocker = lock.run(() => gate);
+    const sync = service.sync();
+    await ticks(10);
+    await memory.set({ [KEYS.token]: 'another-token' });
+    release();
+    await blocker;
+    await sync;
+    expect(await memory.get(KEYS.aliases)).toEqual(OLD_ALIASES);
   });
 });

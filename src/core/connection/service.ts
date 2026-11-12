@@ -1,5 +1,6 @@
 import type { JmapClient, JmapSession } from '../jmap/client';
 import { JmapError } from '../jmap/errors';
+import type { Lock } from '../lock';
 import type { KeyValueStore } from '../platform';
 import type { MaskedEmail } from '../types';
 import { statusForError } from './errors';
@@ -34,8 +35,10 @@ export function createConnectionService(deps: {
   store: KeyValueStore;
   client: JmapClient;
   now: () => number;
+  /** Guards the final read and write of `aliases` against the change and create services (R115). */
+  lock: Lock;
 }): ConnectionService {
-  const { store, client, now } = deps;
+  const { store, client, now, lock } = deps;
 
   async function readConnection(): Promise<ConnectionState> {
     return (await store.get<ConnectionState>(KEYS.connection)) ?? INITIAL_CONNECTION;
@@ -208,18 +211,22 @@ export function createConnectionService(deps: {
           aliases = await client.getMaskedEmails(session, token);
         }
       }
-      if (!(await isCurrent())) return;
-      // A create may have cached an alias while the fetch ran (R79); keep it.
-      const cachedNow = (await store.get<MaskedEmail[]>(KEYS.aliases)) ?? [];
-      await store.set({
-        [KEYS.aliases]: mergeSyncResult(aliases, cachedAtStart, cachedNow),
-        [KEYS.connection]: {
-          status: 'connected',
-          account: session.username,
-          lastSyncedAt: now(),
-          syncingSince: null,
-          errorDetail: null,
-        } satisfies ConnectionState,
+      // One flat locked section, with no request in it (R115). The token check is inside it,
+      // so a clearToken or saveToken that landed first makes this write nothing.
+      await lock.run(async () => {
+        if (!(await isCurrent())) return;
+        // A create or a settled change may have cached a row while the fetch ran (R79, O37).
+        const cachedNow = (await store.get<MaskedEmail[]>(KEYS.aliases)) ?? [];
+        await store.set({
+          [KEYS.aliases]: mergeSyncResult(aliases, cachedAtStart, cachedNow),
+          [KEYS.connection]: {
+            status: 'connected',
+            account: session.username,
+            lastSyncedAt: now(),
+            syncingSince: null,
+            errorDetail: null,
+          } satisfies ConnectionState,
+        });
       });
     } catch (error) {
       if (!(await isCurrent())) return;

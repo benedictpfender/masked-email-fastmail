@@ -64,4 +64,63 @@ describe('mergeSyncResult', () => {
     );
     expect(ids(merged)).toEqual(['c', 'a', 'b', 'n2', 'n1']);
   });
+  describe('rows changed during the sync (R79, O37)', () => {
+    it('keeps the cached row when its state changed during the sync and the fetch is stale', () => {
+      const start = alias('a');
+      const changed = { ...start, state: 'disabled' as const };
+      expect(mergeSyncResult([start], [start], [changed])).toEqual([changed]);
+    });
+
+    it('takes the fetched value for a row that did not change during the sync', () => {
+      const start = alias('a');
+      const fetched = { ...start, description: 'from the server' };
+      expect(mergeSyncResult([fetched], [start], [start])).toEqual([fetched]);
+    });
+
+    it('drops a row that changed during the sync but is gone from the server', () => {
+      const start = alias('a');
+      const changed = { ...start, state: 'deleted' as const };
+      expect(mergeSyncResult([], [start], [changed])).toEqual([]);
+    });
+
+    it.each([
+      ['email', { email: 'other@fastmail.com' }],
+      ['state', { state: 'disabled' }],
+      ['forDomain', { forDomain: 'https://example.com' }],
+      ['description', { description: 'note' }],
+      ['lastMessageAt', { lastMessageAt: '2026-01-01T00:00:00Z' }],
+      ['createdAt', { createdAt: '2026-01-01T00:00:00Z' }],
+      ['createdBy', { createdBy: 'someone else' }],
+      ['url', { url: 'https://app.fastmail.com/masked/a' }],
+    ] satisfies [string, Partial<MaskedEmail>][])(
+      'treats a changed %s as a change',
+      (_name, patch) => {
+        const start = alias('a');
+        const changed = { ...start, ...patch };
+        const stale = { ...start, description: 'stale server value' };
+        expect(mergeSyncResult([stale], [start], [changed])).toEqual([changed]);
+      },
+    );
+
+    it('keeps a changed row at its fetched position', () => {
+      const [a, b, c] = [alias('a'), alias('b'), alias('c')];
+      const changed = { ...b, state: 'disabled' as const };
+      const merged = mergeSyncResult([c, b, a], [a, b, c], [a, changed, c]);
+      expect(merged).toEqual([c, changed, a]);
+    });
+
+    it('uses the fetched row for an alias that was not cached at the start', () => {
+      const added = alias('new');
+      const fetched = { ...added, description: 'server' };
+      const cachedNow = { ...added, state: 'disabled' as const };
+      expect(mergeSyncResult([fetched], [], [cachedNow])).toEqual([fetched]);
+    });
+
+    it('still keeps an alias added after the start next to a changed row', () => {
+      const a = alias('a');
+      const changed = { ...a, state: 'disabled' as const };
+      const added = alias('new');
+      expect(ids(mergeSyncResult([a], [a], [changed, added]))).toEqual(['a', 'new']);
+    });
+  });
 });

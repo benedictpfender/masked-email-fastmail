@@ -1,6 +1,7 @@
 import { KEYS } from '../connection/state';
 import type { CreatedFields, JmapClient, JmapSession } from '../jmap/client';
 import { JmapError } from '../jmap/errors';
+import type { Lock } from '../lock';
 import type { KeyValueStore } from '../platform';
 import type { CreateArgs, MaskedEmail } from '../types';
 
@@ -32,10 +33,12 @@ const FAILED: CreateResult = { ok: false };
 export function createCreateService(deps: {
   store: KeyValueStore;
   client: JmapClient;
+  /** Guards the read-modify-write of `aliases` (R115). */
+  lock: Lock;
   /** Runs after any failure (R80: the background syncs). A throw from it is swallowed. */
   onFailure?: () => Promise<void>;
 }): CreateService {
-  const { store, client, onFailure } = deps;
+  const { store, client, lock, onFailure } = deps;
 
   async function attempt(args: CreateArgs): Promise<CreateResult> {
     const token = await store.get<string>(KEYS.token);
@@ -64,17 +67,20 @@ export function createCreateService(deps: {
     }
     if (outcome.kind !== 'created') return FAILED;
 
-    // Clearing the token must leave no alias data behind (handoff §18).
-    if (!(await isCurrent())) return FAILED;
+    // One flat locked section, with no request in it (R115). Clearing the token must leave
+    // no alias data behind (handoff §18), so the token check is inside it.
     const alias = mergeCreated(args, outcome.fields);
-    const cached = await store.get<MaskedEmail[]>(KEYS.aliases);
-    const existing = Array.isArray(cached) ? cached : [];
-    const next = existing.some((item) => item.id === alias.id)
-      ? existing.map((item) => (item.id === alias.id ? alias : item))
-      : [...existing, alias];
-    // One write, so a popup never sees the alias without the marker or the marker without the alias (R96).
-    await store.set({ [KEYS.aliases]: next, [KEYS.unseenCreateId]: alias.id });
-    return { ok: true, alias };
+    return lock.run(async (): Promise<CreateResult> => {
+      if (!(await isCurrent())) return FAILED;
+      const cached = await store.get<MaskedEmail[]>(KEYS.aliases);
+      const existing = Array.isArray(cached) ? cached : [];
+      const next = existing.some((item) => item.id === alias.id)
+        ? existing.map((item) => (item.id === alias.id ? alias : item))
+        : [...existing, alias];
+      // One write, so a popup never sees the alias without the marker or the marker without the alias (R96).
+      await store.set({ [KEYS.aliases]: next, [KEYS.unseenCreateId]: alias.id });
+      return { ok: true, alias };
+    });
   }
 
   async function create(args: CreateArgs): Promise<CreateResult> {
