@@ -1,6 +1,6 @@
 # Plan: Step 5: row actions with optimistic updates
 
-> **Status: written 2026-11-12 on `step-5-plan`; awaiting the owner's approval. No step 5 code exists.** Owner decisions are O32–O34, O37 and O39 (O35, O36 and O38 are superseded) and rulings R102–R116 in `docs/decisions.md` (they win over this plan where they differ); known gaps P18–P19.
+> **Status: built and reviewed on `step-5-actions` (code HEAD 7838176, then the documentation commits); awaiting the owner's merge decision. Nothing is merged.** Owner decisions are O32–O34, O37 and O39 (O35, O36 and O38 are superseded) and rulings R102–R120 in `docs/decisions.md` (they win over this plan where they differ); known gaps and open items P18–P21. The sections "As built" and "Known limitations" at the end say what exists.
 
 Spec: `design/handoff.md` §5.1 (alias row, expanded row, delete), §6, §7, §8, §11, §12, §14, §16, §19, §20. Owner decisions O1–O39, rulings R1–R116. Repo rules: `CLAUDE.md`. Prototype reference: the Alias row component and the Popup component's `attempt` logic (unpacked into scratch for reading only; nothing is copied).
 
@@ -206,3 +206,60 @@ Files: `spikes/e2e_popup_actions.py` (new, Marionette port 2855), and the fake's
 ## Open items carried (not for this step)
 
 P15 (Esc in a panel field and the search field in a headed Firefox), the live create check with a real token (also closes P6, and P19 for the new operations), P8 (popup open time), O8 and O9 (data-collection declaration and extension ID before AMO), designer sign-off on handoff §12 "Open conflicts from steps 3 and 4" (and the new ones from step 5), P17 (funnel menu groups have no accessible name), and whether the O31 row counts as a "note about mutation checks". P16 candidates 1, 2, 5, 7, 8 and 9 stay parked.
+
+## As built
+
+Everything in the Goal works. The switch enables and disables; the expanded row edits the note; Delete gives a 6 s Undo bar (or asks once for an alias with mail in the last 7 days); a deleted alias can be restored; a failed change reverts in place with a red strip and Retry. Changes are sent by the background, also with the popup closed. Where this section and the plan above differ, this section describes the code.
+
+**Core (pure, each with a colocated test).** `src/core/lock.ts` (`createLock`, R115). `src/core/changes/`: `types.ts`, `wording.ts` (`failureText`, `undoText`, `CONFIRM_TEXT`), `recent.ts` (`hasRecentMail`, R110), `display.ts` (`satisfies`, `applyPatch`, `effectiveAliases`, R104), `queues.ts` (`createAliasQueues`, R116), `reconcile.ts` (`reconcileRecords`, R106), `service.ts` (`createChangeService`: `apply`, `dismiss`, `reconcile`, `hasPending`), `rows.ts` (the popup reducer: `initialRows`, `transition`, `overlayPatches`, R102). Extended: `core/jmap/client.ts` (`updateMaskedEmail`), `core/list/view.ts` (`heldIds`, R108), `core/connection/merge.ts` (the generalised merge, O37), and `core/connection/service.ts` and `core/create/service.ts` (they take the lock; the final sync write and the create write are under it).
+
+**Shell and background.** `src/shell/extension/messages.ts` (guards for `alias/change` and `changes/dismiss`, R105), `src/shell/extension/platform.ts` (`changes` commands), `src/shell/preview/platform.ts` (the preview platform), `src/entrypoints/background.ts` (one lock, the change service wired in, reconcile with `deadPage` after the startup sync, and the ordinary sync then reconcile after a failed change).
+
+**Popup.** `src/ui/hooks/useRowActions.ts` (the reducer, held rows, focus, the per-row state), `src/ui/components/AliasRow.tsx` (card, expanded details, delete footer and confirm, Undo bar, failure strip), `UndoBar.tsx`, `FailureStrip.tsx`, `RowNote.tsx` (and their CSS), `AliasList.tsx`, `App.tsx`, `src/ui/hooks/useListView.ts`, and in `src/ui/icons.tsx` and `src/ui/styles/tokens.css` the few icons and tokens the rows needed.
+
+**e2e.** `spikes/e2e_popup_actions.py` (Marionette port 2855) against the fake Fastmail extended with a `MaskedEmail/set` `update` branch (R114).
+
+**Commits** (`git log --oneline e85017d..7838176`):
+
+| Task                                                 | Commit(s)                                                                                                                                                                 |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Types, wording, recent mail, display rule         | c6f96f2 Add the change types, display rule and recent-mail test                                                                                                           |
+| 2. JMAP update                                       | 3ab4d89 Add MaskedEmail/set update to the JMAP client                                                                                                                     |
+| 3. Lock and per-alias queues                         | ce4e601 Add the state lock and the per-alias job queues                                                                                                                   |
+| 4. Sync and create under the lock; generalised merge | 950ccb5 Run sync and create under the state lock and keep rows changed during a sync                                                                                      |
+| 5. Change service                                    | 9f12bc4 Add reconcileRecords; 8697644 Add the change service; c7e8c8b Make the change service store-rejection test real                                                   |
+| 6. Shell and background wiring                       | 0d650c1 Add the change messages and wire the change service into the background                                                                                           |
+| 7. Rows reducer and held rows                        | a4d1396 Add the rows reducer and held rows                                                                                                                                |
+| 8. Row components                                    | 901848f Add the Undo bar and failure strip to the alias row; c60c985 Add the delete footer and confirm to the alias row; d06f851 Add the row note editor to the alias row |
+| 9. `useRowActions`, App wiring, focus                | e2ec06f Wire row actions into the popup                                                                                                                                   |
+| 10. e2e (and the Undo line pause fix)                | 1c63fae Add the row actions e2e; e654e32 Pause the Undo line only for hover and keyboard focus; 7838176 Check the Undo line pause by pointer and by keyboard in the e2e   |
+| 11. Documentation, sizes                             | the decisions log, the handoff and this plan                                                                                                                              |
+
+**Differences from the plan.** The Undo line pause is for hover and `:focus-visible`, not `:focus-within` (R118, found by the e2e). The confirm question is a hidden alert (R117). The row behaviours of R119 (retried delete, strip hidden in flight, what closes a confirm, expanded state after Undo) were chosen during the build. A small `display` chunk that appeared in Task 6 was folded into the `storage` chunk later; the build has no extra chunk.
+
+**Sizes** (`pnpm build`, no new dependency, no new permission). Popup chunk 502.06 kB, `storage` chunk 8.68 kB, `background.js` 10.02 kB, lazy `platform` chunk 5.81 kB. Against P8's step 4 figures (488.56 / 7.57 / 6.05 kB) that is +13.50 / +1.11 / +3.97 kB; against a build of the step 4 merge `b978d97` (491.20 / 6.71 kB) it is +10.86 / +1.97 kB. The popup loads 510.74 kB (popup plus `storage`), against 497.91 kB at `b978d97`. `pnpm lint:ext`: 0 errors, the two known React `innerHTML` warnings only.
+
+**Checks at the end.** `pnpm check`: 939 core tests, typecheck, lint and format clean. `pnpm test:ui`: 220 tests, green three times. e2e at 7838176: `e2e_popup_actions.py` 83 PASS, 0 FAIL, 0 SKIP; `e2e_popup_create.py` 149 PASS, 0 FAIL, 1 SKIP; `e2e_popup_list.py` 71 PASS, 1 FAIL (the 500-alias open time, R120), 2 SKIP. The SKIPs are the scripts' own.
+
+## Known limitations
+
+Carried from the plan's "Flaws" list and still true:
+
+- The lock touches two shipped services (sync and create). The merge rule rests on "a cached row that changed during the sync was touched by a change". A change whose patch equals the cached value is a harmless no-op; a timed-out change that did land after the sync read is repaired by the failure sync and R106 (P18).
+- Coalescing names the latest kind: a merged request that fails shows the strip for its latest kind even if it also carried an earlier field (R116).
+- A waiting change has no record: a popup reopened while a change waits behind the same alias's running request shows the old value until the job starts (R103, P18).
+- Held rows have no fade until step 6: a disabled row stays under the Active filter until the view changes (R108).
+- Strips outlive a reopen, and a failed Restore is invisible until the Deleted filter is chosen (O34, P18). Step 6 closes both.
+- The e2e helpers are copied a third time (P16 candidate 7 stays parked).
+- Enable, disable, delete and a cleared description through `update` are unverified against live Fastmail (P19).
+- The sequence-free reply (R104) can show the old value for one frame if the reply outruns the storage event.
+- The event-page budget (a job writes its record before the request and settles after it) is reasoned, not measured end to end.
+
+New from the build:
+
+- The popup opens about 15 ms slower with 500 aliases (110.0 ms against 94.7 ms median), over the 100 ms target; the cause is not profiled (R120, P20).
+- Focus is stranded on the page if a delete fails while focus is on the Undo button; a stale `undo[id]` can show an unexpected Undo bar if a failed delete actually landed later; a quiet Delete on one row leaves another row's confirm open (P21, R119).
+- The delete confirm question is visible to screen readers only (R117).
+- The Undo line pauses for hover and keyboard focus only, so a pointer user's bar expires 6 s after the click (R118).
+- The e2e checks Esc in the note editor in a tab (a real Esc closes the real popup first, R99, P15), and its "last click wins" burst check does not discriminate with three alternating clicks (R114).
+- `design/handoff.md` §12 "Open conflicts from step 5" awaits the designer.

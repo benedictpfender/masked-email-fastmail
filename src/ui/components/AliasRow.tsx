@@ -98,7 +98,12 @@ function DetailLine({
   );
 }
 
-/** Alias row, handoff §5.1: collapsed card plus read-only details (step 5 adds editing and delete). */
+/**
+ * Alias row, handoff §5.1: the collapsed card (tile, address, switch, copy), the expanded details
+ * (note editor, delete or restore footer, confirm for an alias with recent mail), the Undo bar that
+ * replaces the card after a delete, and the failure strip. It holds no state about the change
+ * itself: `row` and `actions` come from the popup's rows hook, and it only restores focus (R109).
+ */
 export const AliasRow = memo(function AliasRow({
   alias,
   now,
