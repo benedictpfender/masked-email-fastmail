@@ -144,11 +144,8 @@ export function createChangeService(deps: {
       const updated = await send(token, request);
       const written = await settle(token, request, updated);
       if (!updated && written) {
-        try {
-          await onFailure?.();
-        } catch {
-          // onFailure is best effort; the record already shows the failure.
-        }
+        // A throw from onFailure is best effort and ends in the catch below; the record already shows the failure.
+        await onFailure?.();
       }
     } catch {
       // The service never throws; a storage failure leaves the row as the cache has it.

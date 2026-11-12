@@ -8,7 +8,7 @@ import type { KeyValueStore } from '../platform';
 import { createMemoryStore } from '../testing/memoryStore';
 import { ticks, yieldingStore } from '../testing/yieldingStore';
 import type { MaskedEmail } from '../types';
-import { createChangeService } from './service';
+import { createChangeService, type ChangeService } from './service';
 import type { ChangeRecords, ChangeRequest } from './types';
 
 const NOW = 7_000;
@@ -508,15 +508,75 @@ describe('reconcile', () => {
 });
 
 describe('the service never throws', () => {
-  it('when the store rejects', async () => {
-    const { store, service, client } = setup();
-    vi.spyOn(store, 'get').mockRejectedValue(new Error('storage gone'));
-    vi.spyOn(store, 'set').mockRejectedValue(new Error('storage gone'));
-    await expect(service.apply(disable('a'))).resolves.toBeUndefined();
-    await expect(service.dismiss(['a'])).resolves.toBeUndefined();
-    await expect(service.reconcile({ deadPage: true })).resolves.toBeUndefined();
-    await expect(service.hasPending()).resolves.toBe(false);
-    expect(client.updateMaskedEmail).not.toHaveBeenCalled();
+  /**
+   * The service is built on the failing store itself, so every call goes through it. The
+   * seed holds a failed and a pending record, so `dismiss` and `reconcile` have work to do
+   * and `hasPending` has something to read. `failFrom` is the 1-based number of the first
+   * call of that method that rejects.
+   */
+  function failingService(method: 'get' | 'set', failFrom: number) {
+    const inner = createMemoryStore(
+      seed({
+        [KEYS.changes]: {
+          a: { kind: 'disable', patch: { state: 'disabled' }, status: 'failed', at: 1 },
+          b: { kind: 'disable', patch: { state: 'disabled' }, status: 'pending', at: 1 },
+        },
+      }),
+    );
+    let calls = 0;
+    const reject = (): boolean => {
+      calls += 1;
+      return calls >= failFrom;
+    };
+    const store: KeyValueStore = {
+      ...inner,
+      get<T>(key: string): Promise<T | undefined> {
+        return method === 'get' && reject()
+          ? Promise.reject(new Error('storage gone'))
+          : inner.get<T>(key);
+      },
+      set(values) {
+        return method === 'set' && reject()
+          ? Promise.reject(new Error('storage gone'))
+          : inner.set(values);
+      },
+    };
+    const client = fakeClient();
+    const service = createChangeService({ store, client, now: () => NOW, lock: createLock() });
+    return { service, client, calls: () => calls };
+  }
+
+  // [failing method, what hasPending reads, storage calls of that method the four calls make]
+  it.each([
+    ['get', false, 4],
+    ['set', true, 3],
+  ] as const)(
+    'apply, dismiss, reconcile and hasPending resolve when every %s rejects',
+    async (method, pendingSeen, minCalls) => {
+      const { service, client, calls } = failingService(method, 1);
+      await expect(service.apply(disable('a'))).resolves.toBeUndefined();
+      await expect(service.dismiss(['a'])).resolves.toBeUndefined();
+      await expect(service.reconcile({ deadPage: true })).resolves.toBeUndefined();
+      await expect(service.hasPending()).resolves.toBe(pendingSeen);
+      // The failing method really was reached, and the job stopped before any request.
+      expect(calls()).toBeGreaterThanOrEqual(minCalls);
+      expect(client.updateMaskedEmail).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['apply', (service: ChangeService) => service.apply(disable('a'))],
+    ['dismiss', (service: ChangeService) => service.dismiss(['a'])],
+    ['reconcile', (service: ChangeService) => service.reconcile({ deadPage: true })],
+  ])('%s resolves wherever the storage starts to fail', async (_name, call) => {
+    // A request makes at most about ten storage calls; start failing at each one in turn.
+    const starts = ['get', 'set'].flatMap((method) =>
+      Array.from({ length: 10 }, (_item, index) => [method, index + 1] as const),
+    );
+    const outcomes = starts.map(([method, failFrom]) =>
+      call(failingService(method === 'get' ? 'get' : 'set', failFrom).service),
+    );
+    await expect(Promise.all(outcomes)).resolves.toEqual(outcomes.map(() => undefined));
   });
 
   it('when the store rejects only the settle write', async () => {
