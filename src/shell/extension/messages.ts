@@ -1,6 +1,6 @@
 import { isLegalHost } from '../../core/create/host';
 import type { CreateResult } from '../../core/create/service';
-import { MAX_NOTE, MAX_PREFIX } from '../../core/create/wording';
+import { MAX_NOTE, PREFIX_PATTERN } from '../../core/create/limits';
 import type { CreateArgs, MaskedEmail } from '../../core/types';
 
 /** Popup-to-background messages. They may carry the token: never log them. */
@@ -38,7 +38,6 @@ export interface CreateMessage {
   options: CreateArgs;
 }
 
-const PREFIX = new RegExp(`^[a-z0-9_]{1,${MAX_PREFIX}}$`);
 const CREATE_KEYS: ReadonlySet<string> = new Set(['forDomain', 'description', 'emailPrefix']);
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -66,7 +65,10 @@ export function isCreateMessage(value: unknown): value is CreateMessage {
   if (!isPlainObject(options)) return false;
   if (!Object.keys(options).every((key) => CREATE_KEYS.has(key))) return false;
   const { emailPrefix, description, forDomain } = options;
-  if (emailPrefix !== undefined && !(typeof emailPrefix === 'string' && PREFIX.test(emailPrefix))) {
+  if (
+    emailPrefix !== undefined &&
+    !(typeof emailPrefix === 'string' && PREFIX_PATTERN.test(emailPrefix))
+  ) {
     return false;
   }
   if (

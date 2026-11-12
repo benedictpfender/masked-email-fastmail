@@ -1,6 +1,6 @@
 import { siteHost, siteKey } from '../site';
 import { isBracketedIpv6, isIpLiteral, isLegalHost, urlHostname } from './host';
-import { MAX_PREFIX } from './wording';
+import { stripToPrefix } from './limits';
 
 /**
  * Domain helpers for the Create panel: normalising typed input (R73), validating it (R73), the
@@ -71,8 +71,5 @@ export function autoPrefix(host: string): string {
   const key = siteKey(host);
   if (key === null || isIpLiteral(key)) return '';
   const label = key.split('.')[0] ?? '';
-  return label
-    .toLowerCase()
-    .replace(/[^a-z0-9_]/g, '')
-    .slice(0, MAX_PREFIX);
+  return stripToPrefix(label.toLowerCase());
 }
