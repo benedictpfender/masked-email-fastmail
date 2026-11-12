@@ -410,3 +410,119 @@ describe('buildListView: performance', () => {
     expect(median).toBeLessThan(50);
   });
 });
+
+describe('buildListView: held rows (R108)', () => {
+  const held = (...heldIds: string[]) => ({ heldIds: new Set(heldIds) });
+
+  it('keeps a disabled alias under the Active filter, in its natural group', () => {
+    const aliases = [
+      alias('a', { forDomain: GH }),
+      alias('b', { forDomain: GH, state: 'disabled' }),
+      alias('c', { state: 'disabled' }),
+    ];
+    const view = buildListView(
+      input({ aliases, currentSite: GH, filter: 'active', ...held('b', 'c') }),
+    );
+    expect(ids(group(view, 'site')).toSorted()).toEqual(['a', 'b']);
+    expect(ids(group(view, 'other'))).toEqual(['c']);
+    const without = buildListView(input({ aliases, currentSite: GH, filter: 'active' }));
+    expect(ids(group(without, 'site'))).toEqual(['a']);
+    expect(ids(group(without, 'other'))).toEqual([]);
+  });
+
+  it('keeps an enabled alias under the Disabled filter', () => {
+    const aliases = [alias('a', { state: 'disabled' }), alias('b')];
+    const view = buildListView(input({ aliases, filter: 'disabled', ...held('b') }));
+    expect(ids(group(view, 'other')).toSorted()).toEqual(['a', 'b']);
+  });
+
+  it('keeps a deleted alias under the Active filter and a restored one under Deleted', () => {
+    const aliases = [alias('a'), alias('gone', { state: 'deleted' })];
+    const active = buildListView(input({ aliases, filter: 'active', ...held('gone') }));
+    expect(ids(group(active, 'other')).toSorted()).toEqual(['a', 'gone']);
+    const deleted = buildListView(
+      input({ aliases: [alias('a'), alias('back')], filter: 'deleted', ...held('back') }),
+    );
+    expect(ids(group(deleted, 'other'))).toEqual(['back']);
+  });
+
+  it('keeps a note edit under a search that no longer matches, in Results', () => {
+    const aliases = [
+      alias('a', { description: 'Shopping' }),
+      alias('b', { description: 'Work' }),
+      alias('c', { description: 'Shop club' }),
+    ];
+    const view = buildListView(input({ aliases, query: 'shop', ...held('b') }));
+    expect(view.mode).toBe('results');
+    expect(ids(group(view, 'results')).toSorted()).toEqual(['a', 'b', 'c']);
+    expect(group(view, 'results').countText).toBe('2 matches');
+  });
+
+  it('does not count held rows in the group headers', () => {
+    const aliases = [
+      alias('a', { forDomain: GH }),
+      alias('b', { forDomain: GH, state: 'disabled' }),
+      alias('c'),
+      alias('d', { state: 'disabled' }),
+    ];
+    const view = buildListView(
+      input({ aliases, currentSite: GH, filter: 'active', ...held('b', 'd') }),
+    );
+    expect(group(view, 'site').countText).toBe('1 alias');
+    expect(group(view, 'site').rows).toHaveLength(2);
+    expect(group(view, 'other').countText).toBe('1 alias');
+    expect(group(view, 'other').rows).toHaveLength(2);
+  });
+
+  it('shows no empty text for a group that holds only a held row, and counts it as none', () => {
+    const aliases = [alias('b', { state: 'disabled' })];
+    const view = buildListView(input({ aliases, filter: 'active', ...held('b') }));
+    const other = group(view, 'other');
+    expect(ids(other)).toEqual(['b']);
+    expect(other.countText).toBe('0 aliases');
+    expect(other.emptyText).toBeNull();
+  });
+
+  it('leaves the filter counts and the placeholder unchanged by held rows', () => {
+    const aliases = [
+      alias('a'),
+      alias('b', { state: 'disabled' }),
+      alias('c', { state: 'deleted' }),
+    ];
+    const plain = buildListView(input({ aliases, filter: 'active' }));
+    const withHeld = buildListView(input({ aliases, filter: 'active', ...held('b', 'c') }));
+    expect(withHeld.counts).toEqual(plain.counts);
+    expect(withHeld.counts).toEqual({ all: 2, active: 1, disabled: 1, deleted: 1 });
+    expect(withHeld.placeholder).toBe(plain.placeholder);
+  });
+
+  it('keeps a pinned Just created alias in Just created', () => {
+    const aliases = [alias('j', { forDomain: GH, state: 'disabled' }), alias('o')];
+    const view = buildListView(
+      input({ aliases, currentSite: GH, filter: 'active', justCreatedId: 'j', ...held('j') }),
+    );
+    expect(ids(group(view, 'just-created'))).toEqual(['j']);
+    expect(ids(group(view, 'site'))).toEqual([]);
+    expect(ids(group(view, 'other'))).toEqual(['o']);
+    expect(group(view, 'site').countText).toBe('0 aliases');
+  });
+
+  it('ignores held ids that are not in the list and does not hold pending aliases', () => {
+    const aliases = [alias('a'), alias('p', { state: 'pending' })];
+    const view = buildListView(input({ aliases, ...held('nope', 'p') }));
+    expect(ids(group(view, 'other'))).toEqual(['a']);
+    const results = buildListView(input({ aliases, query: 'a@', ...held('nope', 'p') }));
+    expect(ids(group(results, 'results'))).toEqual(['a']);
+  });
+
+  it('sorts held rows with the others', () => {
+    const aliases = [
+      alias('a', { email: 'a@x.com' }),
+      alias('b', { email: 'b@x.com', state: 'disabled' }),
+      alias('c', { email: 'c@x.com' }),
+    ];
+    const sort: SortPrefs = { key: 'address', reversed: false };
+    const view = buildListView(input({ aliases, sort, filter: 'active', ...held('b') }));
+    expect(ids(group(view, 'other'))).toEqual(['a', 'b', 'c']);
+  });
+});
