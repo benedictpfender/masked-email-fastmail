@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MaskedEmail } from '../../core/types';
-import { isCreateMessage, sendCreateMessage } from './messages';
+import {
+  isChangeMessage,
+  isDismissMessage,
+  isCreateMessage,
+  sendChangeMessage,
+  sendCreateMessage,
+  sendDismissMessage,
+} from './messages';
 
 const create = (options: unknown, type: unknown = 'alias/create') => ({ type, options });
 
@@ -163,5 +170,154 @@ describe('sendCreateMessage', () => {
     const result = await sendCreateMessage({});
     expect(result).toEqual({ ok: false });
     expect(Object.keys(result)).toEqual(['ok']);
+  });
+});
+
+const change = (request: unknown, type: unknown = 'alias/change') => ({ type, request });
+const req = (kind: unknown, patch: unknown, id: unknown = 'a1') => change({ id, kind, patch });
+
+describe('isChangeMessage', () => {
+  it('accepts every kind with its allowed patch', () => {
+    const accepted: [string, unknown][] = [
+      ['enable', { state: 'enabled' }],
+      ['restore', { state: 'enabled' }],
+      ['disable', { state: 'disabled' }],
+      ['delete', { state: 'deleted' }],
+      ['undo', { state: 'enabled' }],
+      ['undo', { state: 'disabled' }],
+      ['note', { description: 'Receipts' }],
+      ['note', { description: '' }],
+      ['note', { description: 'n'.repeat(200) }],
+    ];
+    expect(accepted.map(([kind, patch]) => isChangeMessage(req(kind, patch)))).toEqual(
+      accepted.map(() => true),
+    );
+  });
+
+  it('rejects a patch that does not fit the kind', () => {
+    const rejected: [string, unknown][] = [
+      ['enable', { state: 'disabled' }],
+      ['enable', { state: 'deleted' }],
+      ['restore', { state: 'disabled' }],
+      ['disable', { state: 'enabled' }],
+      ['delete', { state: 'enabled' }],
+      ['undo', { state: 'deleted' }],
+      ['note', { state: 'enabled' }],
+      ['enable', { description: 'x' }],
+      ['enable', {}],
+      ['note', {}],
+      ['note', { description: 5 }],
+      ['enable', { state: 5 }],
+    ];
+    expect(rejected.map(([kind, patch]) => isChangeMessage(req(kind, patch)))).toEqual(
+      rejected.map(() => false),
+    );
+  });
+
+  it('rejects state pending, a long description and an unknown kind', () => {
+    expect(isChangeMessage(req('enable', { state: 'pending' }))).toBe(false);
+    expect(isChangeMessage(req('undo', { state: 'pending' }))).toBe(false);
+    expect(isChangeMessage(req('note', { description: 'n'.repeat(201) }))).toBe(false);
+    expect(isChangeMessage(req('rename', { description: 'x' }))).toBe(false);
+    expect(isChangeMessage(req(undefined, { state: 'enabled' }))).toBe(false);
+  });
+
+  it('rejects an extra key at any level', () => {
+    expect(isChangeMessage(req('enable', { state: 'enabled', description: 'x' }))).toBe(false);
+    expect(isChangeMessage(req('note', { description: 'x', state: 'enabled' }))).toBe(false);
+    expect(isChangeMessage(req('enable', { state: 'enabled', token: 's' }))).toBe(false);
+    expect(
+      isChangeMessage(change({ id: 'a1', kind: 'enable', patch: { state: 'enabled' }, x: 1 })),
+    ).toBe(false);
+    expect(isChangeMessage({ ...req('enable', { state: 'enabled' }), token: 'fmu1-secret' })).toBe(
+      false,
+    );
+  });
+
+  it('rejects an empty or non-string id', () => {
+    expect(isChangeMessage(req('enable', { state: 'enabled' }, ''))).toBe(false);
+    expect(isChangeMessage(req('enable', { state: 'enabled' }, 5))).toBe(false);
+    expect(isChangeMessage(change({ kind: 'enable', patch: { state: 'enabled' } }))).toBe(false);
+  });
+
+  it('rejects non-objects, a wrong type and a missing request or patch', () => {
+    expect(isChangeMessage(null)).toBe(false);
+    expect(isChangeMessage('alias/change')).toBe(false);
+    expect(isChangeMessage({ type: 'alias/change' })).toBe(false);
+    expect(isChangeMessage(change(null))).toBe(false);
+    expect(isChangeMessage(change([]))).toBe(false);
+    expect(
+      isChangeMessage(change({ id: 'a1', kind: 'enable', patch: { state: 'enabled' } }, 'other')),
+    ).toBe(false);
+    expect(isChangeMessage(change({ id: 'a1', kind: 'enable' }))).toBe(false);
+    expect(isChangeMessage(req('enable', null))).toBe(false);
+    expect(isChangeMessage(req('enable', []))).toBe(false);
+  });
+
+  it('rejects an object that is not plain', () => {
+    class Patch {
+      state = 'enabled';
+    }
+    expect(isChangeMessage(req('enable', new Patch()))).toBe(false);
+    expect(isChangeMessage(req('enable', new Date()))).toBe(false);
+    expect(isChangeMessage(change(new Map()))).toBe(false);
+  });
+});
+
+describe('isDismissMessage', () => {
+  it('accepts a list of non-empty string ids, also an empty list', () => {
+    expect(isDismissMessage({ type: 'changes/dismiss', ids: ['a1', 'b2'] })).toBe(true);
+    expect(isDismissMessage({ type: 'changes/dismiss', ids: [] })).toBe(true);
+  });
+
+  it('rejects anything else', () => {
+    expect(isDismissMessage({ type: 'changes/dismiss', ids: 'a1' })).toBe(false);
+    expect(isDismissMessage({ type: 'changes/dismiss', ids: { 0: 'a1' } })).toBe(false);
+    expect(isDismissMessage({ type: 'changes/dismiss', ids: ['a1', ''] })).toBe(false);
+    expect(isDismissMessage({ type: 'changes/dismiss', ids: ['a1', 5] })).toBe(false);
+    expect(isDismissMessage({ type: 'changes/dismiss' })).toBe(false);
+    expect(isDismissMessage({ type: 'changes/other', ids: [] })).toBe(false);
+    expect(isDismissMessage({ type: 'changes/dismiss', ids: ['a1'], extra: 1 })).toBe(false);
+    expect(isDismissMessage(null)).toBe(false);
+    expect(isDismissMessage([])).toBe(false);
+    expect(isDismissMessage(new Map())).toBe(false);
+  });
+});
+
+describe('sendChangeMessage and sendDismissMessage', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function stub(sendMessage: (message: unknown) => Promise<unknown>) {
+    const spy = vi.fn<(message: unknown) => Promise<unknown>>(sendMessage);
+    vi.stubGlobal('browser', { runtime: { sendMessage: spy } });
+    return spy;
+  }
+
+  it('sends the typed change message and resolves', async () => {
+    const spy = stub(() => Promise.resolve(undefined));
+    const request = { id: 'a1', kind: 'note', patch: { description: 'x' } } as const;
+    await expect(sendChangeMessage(request)).resolves.toBeUndefined();
+    expect(spy).toHaveBeenCalledWith({ type: 'alias/change', request });
+  });
+
+  it('sends the typed dismiss message and resolves', async () => {
+    const spy = stub(() => Promise.resolve(undefined));
+    await expect(sendDismissMessage(['a1', 'b2'])).resolves.toBeUndefined();
+    expect(spy).toHaveBeenCalledWith({ type: 'changes/dismiss', ids: ['a1', 'b2'] });
+  });
+
+  it('swallows a rejected send', async () => {
+    stub(() => Promise.reject(new Error('Could not establish connection')));
+    await expect(
+      sendChangeMessage({ id: 'a1', kind: 'enable', patch: { state: 'enabled' } }),
+    ).resolves.toBeUndefined();
+    await expect(sendDismissMessage(['a1'])).resolves.toBeUndefined();
+  });
+
+  it('ignores whatever the reply is', async () => {
+    stub(() => Promise.resolve({ ok: true, token: 'fmu1-secret' }));
+    await expect(
+      sendChangeMessage({ id: 'a1', kind: 'enable', patch: { state: 'enabled' } }),
+    ).resolves.toBeUndefined();
   });
 });

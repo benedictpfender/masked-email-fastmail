@@ -1,10 +1,13 @@
+import { createChangeService } from '../core/changes/service';
 import { createConnectionService } from '../core/connection/service';
 import { createCreateService } from '../core/create/service';
 import { createJmapClient } from '../core/jmap/client';
 import { createLock } from '../core/lock';
 import {
+  isChangeMessage,
   isConnectionMessage,
   isCreateMessage,
+  isDismissMessage,
   type ConnectionMessage,
 } from '../shell/extension/messages';
 import { failureSync } from '../shell/extension/failure-sync';
@@ -32,18 +35,37 @@ export default defineBackground({
     // One lock for every read-modify-write of `aliases` and `changes` (R115).
     const lock = createLock();
     const service = createConnectionService({ store, client, now: () => Date.now(), lock });
-    // A failed create runs the ordinary sync (R80), after the reply and not awaited by it (R95).
-    const createService = createCreateService({
+    // A failed create or change runs the ordinary sync and then the reconcile (R80, R105). Both
+    // hooks come from failureSync, so the reply to the popup is never held up by the sync (R95).
+    const failureHook = failureSync(() => syncThenReconcile());
+    const createService = createCreateService({ store, client, lock, onFailure: failureHook });
+    const changes = createChangeService({
       store,
       client,
+      now: () => Date.now(),
       lock,
-      onFailure: failureSync(() => service.sync()),
+      onFailure: failureHook,
     });
+    // `changes` is initialised before any message or hook can call this.
+    const syncThenReconcile = async (): Promise<void> => {
+      await service.sync();
+      await changes.reconcile({ deadPage: false });
+    };
 
-    // Create waits only for startup (O26: available at once); the connection messages also
-    // wait for the follow-up sync.
+    // Create waits only for startup (O26: available at once). Change, dismiss and the connection
+    // messages wait for `ready`: a record written before the dead-page reconcile would be failed
+    // as a dead page's (O33). A `pending` record left by a dead page needs a sync before it is
+    // reconciled, so it asks for one like a schema change does.
     const started = service.startup();
-    const ready = started.then(({ needsSync }) => (needsSync ? service.sync() : undefined));
+    const ready = (async (): Promise<void> => {
+      const { needsSync } = await started;
+      try {
+        if (needsSync || (await changes.hasPending())) await service.sync();
+        await changes.reconcile({ deadPage: true });
+      } catch {
+        // Neither throws; a failure here must not shut every later message out.
+      }
+    })();
 
     const dispatch = (message: ConnectionMessage): Promise<void> => {
       switch (message.type) {
@@ -52,7 +74,7 @@ export default defineBackground({
         case 'connection/clearToken':
           return service.clearToken();
         case 'connection/sync':
-          return service.sync();
+          return syncThenReconcile();
       }
     };
 
@@ -63,6 +85,23 @@ export default defineBackground({
         return started
           .then(() => createService.create(message.options))
           .catch(() => ({ ok: false }) as const);
+      }
+      // The reply is `undefined` once the job has ended; the popup reads the outcome from storage.
+      if (isChangeMessage(message)) {
+        return ready
+          .then(() => changes.apply(message.request))
+          .then(
+            () => undefined,
+            () => undefined,
+          );
+      }
+      if (isDismissMessage(message)) {
+        return ready
+          .then(() => changes.dismiss(message.ids))
+          .then(
+            () => undefined,
+            () => undefined,
+          );
       }
       if (!isConnectionMessage(message)) return undefined;
       return ready

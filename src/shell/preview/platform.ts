@@ -1,6 +1,8 @@
 import { INITIAL_CONNECTION, KEYS, type ConnectionState } from '../../core/connection/state';
 import type { Platform } from '../../core/platform';
 import { createMemoryStore } from '../../core/testing/memoryStore';
+import { applyPatch } from '../../core/changes/display';
+import type { ChangeRecords, ChangeRequest } from '../../core/changes/types';
 import type { MaskedEmail } from '../../core/types';
 
 /**
@@ -25,6 +27,8 @@ export interface PreviewOptions {
   copyFails: boolean;
   /** `?createFail=1`: make Create fail after its delay, to see the failure feedback. */
   createFails: boolean;
+  /** `?changeFail=1`: make a row action fail after its delay, to see the failure strip. */
+  changeFails: boolean;
 }
 
 const MAX_GENERATED = 2000;
@@ -56,6 +60,7 @@ export function parsePreviewOptions(search: string): PreviewOptions {
     justCreated: justCreated === '' ? null : justCreated,
     copyFails: params.get('copy') === 'fail',
     createFails: params.get('createFail') === '1',
+    changeFails: params.get('changeFail') === '1',
   };
 }
 
@@ -247,6 +252,7 @@ function seed(options: PreviewOptions, now: number): Record<string, unknown> {
 }
 
 const CREATE_DELAY_MS = 900;
+const CHANGE_DELAY_MS = 600;
 const DEFAULT_PREFIX = 'quiet.heron';
 
 function randomLetters(n: number): string {
@@ -256,7 +262,7 @@ function randomLetters(n: number): string {
 }
 
 export function createPreviewPlatform(options: PreviewOptions): Platform {
-  const { site, copyFails, createFails } = options;
+  const { site, copyFails, createFails, changeFails } = options;
   const storage = createMemoryStore(seed(options, Date.now()));
   let created = 0;
   // Appends are read-modify-write on the store, so run them one at a time.
@@ -272,6 +278,55 @@ export function createPreviewPlatform(options: PreviewOptions): Platform {
     appending = next.catch(() => undefined);
     return next;
   };
+
+  // Edits of `aliases` and `changes` are read-modify-write on the store, so run them one at a time.
+  const edit = (change: () => Promise<void>): Promise<void> => {
+    const next = appending.then(change);
+    appending = next.catch(() => undefined);
+    return next;
+  };
+
+  const applyChange = async (request: ChangeRequest): Promise<void> => {
+    await new Promise((resolve) => setTimeout(resolve, CHANGE_DELAY_MS));
+    await edit(async () => {
+      const records = (await storage.get<ChangeRecords>(KEYS.changes)) ?? {};
+      if (changeFails) {
+        await storage.set({
+          [KEYS.changes]: {
+            ...records,
+            [request.id]: {
+              kind: request.kind,
+              patch: request.patch,
+              status: 'failed',
+              at: Date.now(),
+            },
+          },
+        });
+        return;
+      }
+      const current = (await storage.get<MaskedEmail[]>(KEYS.aliases)) ?? [];
+      const { [request.id]: dropped, ...rest } = records;
+      await storage.set({
+        [KEYS.aliases]: current.map((alias) =>
+          alias.id === request.id ? applyPatch(alias, request.patch) : alias,
+        ),
+        ...(dropped !== undefined && { [KEYS.changes]: rest }),
+      });
+    });
+  };
+
+  const dismissFailures = (ids: readonly string[]): Promise<void> =>
+    edit(async () => {
+      const records = (await storage.get<ChangeRecords>(KEYS.changes)) ?? {};
+      const rest = Object.fromEntries(
+        Object.entries(records).filter(
+          ([id, record]) => !(record.status === 'failed' && ids.includes(id)),
+        ),
+      );
+      if (Object.keys(rest).length !== Object.keys(records).length) {
+        await storage.set({ [KEYS.changes]: rest });
+      }
+    });
 
   return {
     storage,
@@ -307,5 +362,6 @@ export function createPreviewPlatform(options: PreviewOptions): Platform {
         return { ok: true, alias };
       },
     },
+    changes: { apply: applyChange, dismiss: dismissFailures },
   };
 }
