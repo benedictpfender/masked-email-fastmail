@@ -224,13 +224,16 @@
   font-weight: 600;
 }
 
-/* Read-only details (step 3); editing and Delete arrive in step 5. */
+/* The expanded part: the detail lines, then the footer. */
 .alias-row__details:not([hidden]) {
+  border-top: 1px solid var(--border);
+}
+
+.alias-row__lines {
   display: flex;
   flex-direction: column;
   gap: var(--details-gap);
   padding: var(--details-padding);
-  border-top: 1px solid var(--border);
   color: var(--ink-2);
   font-size: var(--text-small);
 }
@@ -269,7 +272,72 @@
   color: var(--text-faint);
 }
 
+.alias-row__line--warn {
+  /* The negative margin cancels the padding, so the highlight grows round the line without moving it. */
+  margin: calc(-1 * var(--highlight-pad-y)) calc(-1 * var(--highlight-pad-x));
+  padding: var(--highlight-pad-y) var(--highlight-pad-x);
+  border-radius: var(--radius-quiet);
+  background: var(--warning-highlight);
+  color: var(--warning-text);
+  font-weight: 600;
+}
+
+.alias-row__line--warn .alias-row__line-icon {
+  color: inherit;
+}
+
+.alias-row__footer {
+  position: relative; /* anchors the visually hidden confirm alert */
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: var(--row-field-height);
+  padding: 0 6px 0 12px;
+  border-top: 1px solid var(--border);
+}
+
 .alias-row__created {
+  flex: 1;
+  min-width: 0;
   color: var(--muted);
   font-size: var(--text-badge);
+}
+
+/* Quiet text buttons: Delete, Delete anyway, Cancel and Restore. */
+.alias-row__action {
+  display: flex;
+  flex: none;
+  gap: 5px;
+  align-items: center;
+  height: var(--quiet-height);
+  padding: 0 var(--quiet-padding);
+  border-radius: var(--radius-quiet);
+  font-size: var(--text-button);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.alias-row__action--danger {
+  color: var(--danger);
+}
+
+.alias-row__action--danger:hover {
+  background: var(--danger-surface);
+}
+
+.alias-row__action--cancel {
+  color: var(--ink-2);
+}
+
+.alias-row__action--cancel:hover {
+  background: var(--chip-tint);
+}
+
+.alias-row__action--restore {
+  color: var(--accent);
+}
+
+.alias-row__action--restore:hover {
+  background: var(--accent-tint);
 }

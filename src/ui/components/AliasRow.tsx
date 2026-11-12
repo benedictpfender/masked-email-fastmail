@@ -4,7 +4,16 @@ import { highlight } from '../../core/list/search';
 import { formatDateTime, relativeLong, relativeShort } from '../../core/relativeTime';
 import { siteHost, siteKey, tileLetterFromKey } from '../../core/site';
 import { tileColour } from '../../core/tile';
-import { BlockIcon, ChevronDownIcon, GlobeIcon, MailIcon, NoteIcon } from '../icons';
+import { CONFIRM_TEXT } from '../../core/changes/wording';
+import {
+  BlockIcon,
+  ChevronDownIcon,
+  DeletedIcon,
+  GlobeIcon,
+  MailIcon,
+  NoteIcon,
+  UndoIcon,
+} from '../icons';
 import { FailureStrip } from './FailureStrip';
 import { UndoBar } from './UndoBar';
 import './AliasRow.css';
@@ -70,9 +79,18 @@ function Highlighted({ text, query }: { text: string; query: string }) {
   });
 }
 
-function DetailLine({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+function DetailLine({
+  icon,
+  warn = false,
+  children,
+}: {
+  icon: ReactNode;
+  /** The yellow highlight of a delete that asks first (handoff §5.1). */
+  warn?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <div className="alias-row__line">
+    <div className={warn ? 'alias-row__line alias-row__line--warn' : 'alias-row__line'}>
       <span className="alias-row__line-icon">{icon}</span>
       {children}
     </div>
@@ -222,45 +240,101 @@ export const AliasRow = memo(function AliasRow({
         />
       )}
       <div id={detailsId} className="alias-row__details" hidden={!expanded}>
-        <DetailLine icon={<NoteIcon size={14} />}>
-          {alias.description === '' ? (
-            <span className="alias-row__empty">No note</span>
-          ) : (
-            <span className="alias-row__line-text">
-              <Highlighted text={alias.description} query={query} />
-            </span>
-          )}
-        </DetailLine>
-        <DetailLine icon={<GlobeIcon size={14} />}>
-          {host === null ? (
-            <span className="alias-row__empty">No site</span>
-          ) : (
-            <span className="alias-row__line-text mono">{host}</span>
-          )}
-        </DetailLine>
-        <DetailLine icon={<MailIcon size={14} />}>
-          {lastMail === null ? (
-            <span className="alias-row__line-text">No mail yet</span>
-          ) : (
-            <span className="alias-row__line-text" title={formatDateTime(lastMail)}>
-              Last mail {lowerFirst(relativeLong(lastMail, now))}
-            </span>
-          )}
-        </DetailLine>
-        {alias.state === 'disabled' && (
-          <DetailLine icon={<BlockIcon size={14} />}>
-            <span className="alias-row__line-text">Disabled · mail goes to Trash</span>
+        <div className="alias-row__lines">
+          <DetailLine icon={<NoteIcon size={14} />}>
+            {alias.description === '' ? (
+              <span className="alias-row__empty">No note</span>
+            ) : (
+              <span className="alias-row__line-text">
+                <Highlighted text={alias.description} query={query} />
+              </span>
+            )}
           </DetailLine>
-        )}
-        {deleted && (
-          <DetailLine icon={<BlockIcon size={14} />}>
-            <span className="alias-row__line-text alias-row__line-text--danger">
-              Deleted · mail bounces
-            </span>
+          <DetailLine icon={<GlobeIcon size={14} />}>
+            {host === null ? (
+              <span className="alias-row__empty">No site</span>
+            ) : (
+              <span className="alias-row__line-text mono">{host}</span>
+            )}
           </DetailLine>
-        )}
-        <div className="alias-row__created" title={formatDateTime(created)}>
-          Created {lowerFirst(relativeLong(created, now))}
+          <DetailLine icon={<MailIcon size={14} />} warn={row.confirming}>
+            {lastMail === null ? (
+              <span className="alias-row__line-text">No mail yet</span>
+            ) : (
+              <span className="alias-row__line-text" title={formatDateTime(lastMail)}>
+                Last mail {lowerFirst(relativeLong(lastMail, now))}
+              </span>
+            )}
+          </DetailLine>
+          {alias.state === 'disabled' && (
+            <DetailLine icon={<BlockIcon size={14} />}>
+              <span className="alias-row__line-text">Disabled · mail goes to Trash</span>
+            </DetailLine>
+          )}
+          {deleted && (
+            <DetailLine icon={<BlockIcon size={14} />}>
+              <span className="alias-row__line-text alias-row__line-text--danger">
+                Deleted · mail bounces
+              </span>
+            </DetailLine>
+          )}
+        </div>
+        <div className="alias-row__footer">
+          {row.confirming && !deleted ? (
+            <>
+              <span className="visually-hidden" role="alert">
+                {CONFIRM_TEXT}
+              </span>
+              <button
+                type="button"
+                className="alias-row__action alias-row__action--cancel"
+                onClick={actions.onCancelDelete}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="alias-row__action alias-row__action--danger"
+                onClick={() => {
+                  actions.onDeleteAnyway(alias);
+                }}
+              >
+                <DeletedIcon size={14} />
+                Delete anyway
+              </button>
+            </>
+          ) : (
+            <>
+              <span className="alias-row__created" title={formatDateTime(created)}>
+                Created {lowerFirst(relativeLong(created, now))}
+              </span>
+              {deleted ? (
+                <button
+                  type="button"
+                  className="alias-row__action alias-row__action--restore"
+                  onClick={() => {
+                    actions.onRestore(alias);
+                  }}
+                >
+                  <UndoIcon size={14} />
+                  Restore
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="alias-row__action alias-row__action--danger"
+                  aria-label="Delete alias"
+                  title="Delete alias (you can undo)"
+                  onClick={() => {
+                    actions.onDelete(alias);
+                  }}
+                >
+                  <DeletedIcon size={14} />
+                  Delete
+                </button>
+              )}
+            </>
+          )}
         </div>
       </div>
     </li>

@@ -2,6 +2,7 @@ import { useState, type CSSProperties } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { CONFIRM_TEXT } from '../../core/changes/wording';
 import type { MaskedEmail } from '../../core/types';
 import { AliasRow, type RowActions, type RowState } from './AliasRow';
 
@@ -281,5 +282,117 @@ describe('AliasRow failure strip', () => {
     const strip = box(page.getByRole('alert').element());
     expect(strip.top).toBeGreaterThanOrEqual(box(headElement(container)).bottom);
     expect(strip.bottom).toBeLessThanOrEqual(box(rowElement(container)).bottom);
+  });
+});
+
+/** The computed value a CSS declaration gives, resolved through a probe element. */
+function resolved(property: 'backgroundColor' | 'color', token: string): string {
+  const probe = document.createElement('span');
+  probe.style[property] = `var(${token})`;
+  document.body.append(probe);
+  const value = getComputedStyle(probe)[property];
+  probe.remove();
+  return value;
+}
+
+function lastMailLine(): HTMLElement {
+  const line = page
+    .getByText(/^Last mail /)
+    .element()
+    .closest<HTMLElement>('.alias-row__line');
+  if (!line) throw new Error('No Last mail line rendered');
+  return line;
+}
+
+describe('AliasRow footer', () => {
+  it('shows Created on the left and Delete on the right of the expanded row', async () => {
+    const actions = makeActions();
+    const alias = makeAlias();
+    await render(<Row alias={alias} actions={actions} expanded />);
+
+    const created = page.getByText(/^Created /);
+    const remove = page.getByRole('button', { name: 'Delete alias' });
+    await expect.element(created).toBeVisible();
+    await expect.element(remove).toHaveAttribute('title', 'Delete alias (you can undo)');
+    expect(remove.element().textContent).toBe('Delete');
+    expect(box(created.element()).right).toBeLessThanOrEqual(box(remove.element()).left);
+
+    await userEvent.click(remove);
+
+    expect(actions.onDelete).toHaveBeenCalledTimes(1);
+    expect(actions.onDelete).toHaveBeenCalledWith(alias);
+  });
+
+  it('is not reachable while the row is collapsed', async () => {
+    const actions = makeActions();
+    await render(<Row actions={actions} />);
+
+    expect(page.getByRole('button', { name: 'Delete alias' }).elements()).toEqual([]);
+  });
+
+  it('offers Restore instead of Delete on a deleted row', async () => {
+    const actions = makeActions();
+    const alias = makeAlias({ state: 'deleted' });
+    await render(<Row alias={alias} actions={actions} expanded />);
+
+    expect(page.getByRole('button', { name: 'Delete alias' }).elements()).toEqual([]);
+    await userEvent.click(page.getByRole('button', { name: 'Restore' }));
+
+    expect(actions.onRestore).toHaveBeenCalledTimes(1);
+    expect(actions.onRestore).toHaveBeenCalledWith(alias);
+  });
+
+  describe('confirming a delete', () => {
+    const CONFIRMING: RowState = { ...IDLE, confirming: true };
+
+    it('announces the question and offers Cancel and Delete anyway instead of Delete', async () => {
+      const actions = makeActions();
+      const alias = makeAlias();
+      await render(<Row alias={alias} row={CONFIRMING} actions={actions} expanded />);
+
+      expect(page.getByRole('alert').element().textContent).toBe(CONFIRM_TEXT);
+      expect(page.getByRole('button', { name: 'Delete alias' }).elements()).toEqual([]);
+      await userEvent.click(page.getByRole('button', { name: 'Cancel' }));
+      expect(actions.onCancelDelete).toHaveBeenCalledTimes(1);
+      await userEvent.click(page.getByRole('button', { name: 'Delete anyway' }));
+      expect(actions.onDeleteAnyway).toHaveBeenCalledTimes(1);
+      expect(actions.onDeleteAnyway).toHaveBeenCalledWith(alias);
+      expect(actions.onDelete).not.toHaveBeenCalled();
+    });
+
+    it('keeps the question out of sight, as the handoff has no extra warning text', async () => {
+      const actions = makeActions();
+      await render(<Row row={CONFIRMING} actions={actions} expanded />);
+
+      const alert = page.getByRole('alert').element();
+      expect(alert.classList.contains('visually-hidden')).toBe(true);
+      expect(box(alert).width).toBeLessThanOrEqual(1);
+    });
+
+    it('highlights the Last mail line in yellow and semibold, and only then', async () => {
+      const actions = makeActions();
+      const { rerender } = await render(<Row actions={actions} expanded />);
+      const quiet = getComputedStyle(lastMailLine());
+      expect(quiet.backgroundColor).not.toBe(resolved('backgroundColor', '--warning-highlight'));
+      expect(quiet.fontWeight).toBe('400');
+
+      await rerender(<Row row={CONFIRMING} actions={actions} expanded />);
+
+      const warned = getComputedStyle(lastMailLine());
+      expect(warned.backgroundColor).toBe(resolved('backgroundColor', '--warning-highlight'));
+      expect(warned.color).toBe(resolved('color', '--warning-text'));
+      expect(warned.fontWeight).toBe('600');
+    });
+
+    it('does not change the card height', async () => {
+      const actions = makeActions();
+      const { container, rerender } = await render(<Row actions={actions} expanded />);
+      const before = box(rowElement(container)).height;
+
+      await rerender(<Row row={CONFIRMING} actions={actions} expanded />);
+
+      await expect.element(page.getByRole('button', { name: 'Delete anyway' })).toBeVisible();
+      expect(box(rowElement(container)).height).toBe(before);
+    });
   });
 });
