@@ -750,6 +750,25 @@ describe('Show on the failure bar (R124)', () => {
     expect(rowOf('github.zz').dataset.outlined).toBe('true');
   });
 
+  it('the row Show reveals does not fade although it does not match All', async () => {
+    await renderApp({
+      aliases: twoDeleted(),
+      records: { 'github.x7p2q': failed('restore', 1) },
+      seenAfterMs: 60_000,
+      fade: '60ms',
+    });
+    await expect.poll(barText).toContain(`Couldn’t restore ${FIRST}`);
+
+    await userEvent.click(showButton());
+
+    await expect.poll(() => rowOf('github.x7p2q').dataset.outlined).toBe('true');
+    expect(rowOf('github.x7p2q').dataset.leaving).toBe('false');
+    // Many times the fade has passed: a fading row would have been released by now.
+    await sleep(600);
+    expect(rowOf('github.x7p2q').dataset.leaving).toBe('false');
+    expect(stripOf('github.x7p2q')).not.toBeNull();
+  });
+
   it('with two failures Show reveals the oldest and the bar then reads for the other one with a fresh timer', async () => {
     await renderApp({
       aliases: twoDeleted(),
