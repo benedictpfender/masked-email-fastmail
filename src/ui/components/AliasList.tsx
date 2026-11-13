@@ -29,6 +29,8 @@ interface AliasListProps {
   sortChipRef: RefObject<HTMLButtonElement | null>;
   /** What each row shows beyond its alias; stable per row so memo holds. */
   rowState: (id: string) => RowState;
+  /** False when no record is failed: no row has a strip, so the list does not look for them (O40). */
+  hasFailures?: boolean;
   /** The rows' handlers, one stable object. */
   actions: RowActions;
   /** The search field, where focus lands when the last row goes away (R109). */
@@ -98,6 +100,7 @@ export function AliasList({
   onToggleSortMenu,
   sortChipRef,
   rowState,
+  hasFailures = true,
   actions,
   searchRef,
   onStripVisibility,
@@ -135,9 +138,11 @@ export function AliasList({
 
   // The strips in the DOM, with their group: a row that moves to another group is a new element.
   let stripKey = '';
-  for (const group of view.groups) {
-    for (const alias of group.rows) {
-      if (rowState(alias.id).failure !== null) stripKey += `${group.id}:${alias.id}|`;
+  if (hasFailures) {
+    for (const group of view.groups) {
+      for (const alias of group.rows) {
+        if (rowState(alias.id).failure !== null) stripKey += `${group.id}:${alias.id}|`;
+      }
     }
   }
   // The effect reads the callback through a ref, so the observer is re-created only when the set

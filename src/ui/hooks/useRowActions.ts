@@ -30,6 +30,8 @@ export interface RowActionsModel {
   held: ReadonlySet<string>;
   /** What a row shows beyond its alias; the same object for as long as its content is unchanged. */
   rowState: (id: string) => RowState;
+  /** False when no record is failed, so no row can show a strip and the list can skip looking. */
+  hasFailures: boolean;
   /** The rows' handlers, one stable object. */
   actions: RowActions;
   /**
@@ -158,6 +160,10 @@ export function useRowActions({
     return ids;
   }, [undo, effective]);
 
+  const hasFailures = useMemo(
+    () => Object.values(records).some((record) => record.status === 'failed'),
+    [records],
+  );
   const { confirmId, outlined, showSeq } = state;
   const rowState = useCallback(
     (id: string): RowState => {
@@ -254,6 +260,7 @@ export function useRowActions({
     aliases: effective,
     held: heldIds,
     rowState,
+    hasFailures,
     actions,
     suppressed,
     keepRef,

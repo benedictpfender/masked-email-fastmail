@@ -289,6 +289,7 @@ export function App({ initialView, initialJustCreatedId, seenAfterMs }: AppProps
           onToggleSortMenu={list.toggleMenuFromChip}
           sortChipRef={list.chipRef}
           rowState={rows.rowState}
+          hasFailures={rows.hasFailures}
           actions={rows.actions}
           searchRef={searchRef}
           onStripVisibility={onStripVisibility}

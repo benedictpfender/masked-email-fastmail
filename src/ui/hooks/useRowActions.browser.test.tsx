@@ -365,6 +365,22 @@ describe('useRowActions showRow', () => {
   });
 });
 
+describe('useRowActions hasFailures', () => {
+  it('is true only while some record is failed', async () => {
+    const hook = await setup([makeAlias()], {
+      a1: { kind: 'disable', patch: { state: 'disabled' }, status: 'pending', at: 1 },
+    });
+    expect(hook.result.current.hasFailures).toBe(false);
+
+    await hook.rerender({
+      aliases: [makeAlias()],
+      records: { a1: { kind: 'disable', patch: { state: 'disabled' }, status: 'failed', at: 1 } },
+    });
+
+    expect(hook.result.current.hasFailures).toBe(true);
+  });
+});
+
 describe('useRowActions repeated Show', () => {
   it('gives the outlined row a new row state for every Show, and no other row', async () => {
     const hook = await setup([makeAlias(), makeAlias({ id: 'a2', email: 'a2@fastmail.com' })]);
