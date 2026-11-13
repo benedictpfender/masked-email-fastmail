@@ -526,3 +526,67 @@ describe('buildListView: held rows (R108)', () => {
     expect(ids(group(view, 'other'))).toEqual(['a', 'b', 'c']);
   });
 });
+
+describe('buildListView: leavingIds (R125)', () => {
+  const held = (...heldIds: string[]) => ({ heldIds: new Set(heldIds) });
+
+  it('a held row that no longer matches the filter is leaving', () => {
+    const aliases = [
+      alias('a', { forDomain: GH }),
+      alias('b', { forDomain: GH, state: 'disabled' }),
+      alias('c', { state: 'disabled' }),
+    ];
+    const view = buildListView(
+      input({ aliases, currentSite: GH, filter: 'active', ...held('b', 'c') }),
+    );
+    expect([...view.leavingIds].toSorted()).toEqual(['b', 'c']);
+  });
+
+  it('a held row that still matches is not', () => {
+    const aliases = [alias('a'), alias('b', { state: 'disabled' })];
+    const view = buildListView(input({ aliases, filter: 'active', ...held('a', 'b') }));
+    expect([...view.leavingIds]).toEqual(['b']);
+    const all = buildListView(input({ aliases, ...held('a', 'b') }));
+    expect(all.leavingIds.size).toBe(0);
+  });
+
+  it('in results mode a held row that fails the query is leaving', () => {
+    const aliases = [
+      alias('a', { description: 'Shopping' }),
+      alias('b', { description: 'Work' }),
+      alias('c', { description: 'Shop club', state: 'disabled' }),
+    ];
+    const view = buildListView(
+      input({ aliases, query: 'shop', filter: 'active', ...held('a', 'b', 'c') }),
+    );
+    expect(view.mode).toBe('results');
+    expect([...view.leavingIds].toSorted()).toEqual(['b', 'c']);
+  });
+
+  it('an unheld row never appears in leavingIds', () => {
+    const aliases = [alias('a'), alias('b', { state: 'disabled' })];
+    expect(buildListView(input({ aliases, filter: 'active' })).leavingIds.size).toBe(0);
+    expect(buildListView(input({ aliases, query: 'a@' })).leavingIds.size).toBe(0);
+    expect(
+      buildListView(input({ aliases, filter: 'active', ...held('nope') })).leavingIds.size,
+    ).toBe(0);
+  });
+
+  it('the Just created row is not leaving', () => {
+    const aliases = [
+      alias('j', { forDomain: GH, state: 'disabled' }),
+      alias('o', { state: 'disabled' }),
+    ];
+    const view = buildListView(
+      input({ aliases, currentSite: GH, filter: 'active', justCreatedId: 'j', ...held('j', 'o') }),
+    );
+    expect([...view.leavingIds]).toEqual(['o']);
+  });
+
+  it('counts still exclude held-only rows', () => {
+    const aliases = [alias('a'), alias('b', { state: 'disabled' })];
+    const view = buildListView(input({ aliases, filter: 'active', ...held('b') }));
+    expect(group(view, 'other').countText).toBe('1 alias');
+    expect(view.leavingIds.has('b')).toBe(true);
+  });
+});

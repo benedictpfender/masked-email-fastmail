@@ -41,6 +41,11 @@ export interface ListView {
   mode: 'groups' | 'results';
   groups: ListGroup[];
   counts: FilterCounts;
+  /**
+   * Held rows (R108) that match neither the filter nor, in results mode, the query: they still
+   * show, and fade out (R125). The Just created row is never in it.
+   */
+  leavingIds: ReadonlySet<string>;
   /** Search field placeholder (R29). */
   placeholder: string;
   /** Search field accessible name. */
@@ -75,14 +80,24 @@ function emptyTextFor(rows: readonly MaskedEmail[], text: string): string | null
   return rows.length === 0 ? text : null;
 }
 
-function buildResults(pool: readonly MaskedEmail[], input: ListViewInput, q: string): ListGroup {
-  const matching = (alias: MaskedEmail): boolean =>
-    matchesFilter(alias, input.filter) && matchesQuery(alias, q);
-  const held = (alias: MaskedEmail): boolean => input.heldIds?.has(alias.id) === true;
+function buildResults(
+  pool: readonly MaskedEmail[],
+  input: ListViewInput,
+  q: string,
+  leavingIds: Set<string>,
+): ListGroup {
+  let matches = 0;
   const rows = pool
-    .filter((alias) => matching(alias) || held(alias))
+    .filter((alias) => {
+      if (matchesFilter(alias, input.filter) && matchesQuery(alias, q)) {
+        matches += 1;
+        return true;
+      }
+      if (input.heldIds?.has(alias.id) !== true) return false;
+      leavingIds.add(alias.id);
+      return true;
+    })
     .toSorted(compareAliases(input.sort));
-  const matches = rows.filter(matching).length;
   const quoted = `“${input.query.trim()}”`;
   const word = FILTER_WORD[input.filter];
   return {
@@ -103,8 +118,10 @@ function buildResults(pool: readonly MaskedEmail[], input: ListViewInput, q: str
 export function buildListView(input: ListViewInput): ListView {
   const { filter } = input;
   const counts = countByFilter(input.aliases);
+  const leavingIds = new Set<string>();
   const base = {
     counts,
+    leavingIds,
     placeholder: placeholderFor(filter, counts),
     searchLabel: SEARCH_LABEL[filter],
   };
@@ -112,7 +129,7 @@ export function buildListView(input: ListViewInput): ListView {
   const q = normaliseQuery(input.query);
 
   if (q !== '') {
-    return { mode: 'results', groups: [buildResults(pool, input, q)], ...base };
+    return { mode: 'results', groups: [buildResults(pool, input, q, leavingIds)], ...base };
   }
 
   const compare = compareAliases(input.sort);
@@ -163,7 +180,10 @@ export function buildListView(input: ListViewInput): ListView {
   for (const alias of pool) {
     if (alias === justCreated) continue;
     const matches = matchesFilter(alias, filter);
-    if (!matches && input.heldIds?.has(alias.id) !== true) continue;
+    if (!matches) {
+      if (input.heldIds?.has(alias.id) !== true) continue;
+      leavingIds.add(alias.id);
+    }
     if (site !== null && keyOf(alias) === site.key) {
       siteRows.push(alias);
       if (matches) siteMatching += 1;
