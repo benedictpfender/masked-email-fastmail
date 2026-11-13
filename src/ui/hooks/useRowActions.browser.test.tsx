@@ -961,6 +961,37 @@ describe('focus after a row action (R109)', () => {
   });
 });
 
+describe('focus after a failed delete (R127)', () => {
+  const failedDelete: ChangeRecords = {
+    a1: { kind: 'delete', patch: { state: 'deleted' }, status: 'failed', at: 1 },
+  };
+
+  async function failDelete(focusSearch: boolean) {
+    const alias = makeAlias({ lastMessageAt: new Date(Date.now() - 40 * DAY).toISOString() });
+    const screen = await renderPopup([alias]);
+    await expandRow(FIRST);
+    await userEvent.click(inRow(FIRST, '.alias-row__action--danger'));
+    expect(document.activeElement).toBe(inRow(FIRST, '.undo-bar__button'));
+    if (focusSearch) page.getByLabelText('Search').element().focus();
+    await screen.rerender(<Popup aliases={[alias]} records={failedDelete} />);
+    screen.calls[0]?.reject();
+    await expect.poll(() => rowFor(FIRST).dataset.undo).toBeUndefined();
+    await expect.element(page.getByText('Couldn’t delete')).toBeVisible();
+  }
+
+  it('a delete that fails while focus is on Undo moves focus to the row’s copy target', async () => {
+    await failDelete(false);
+
+    await expect.poll(() => document.activeElement).toBe(inRow(FIRST, '.alias-row__copy'));
+  });
+
+  it('the same failure while focus is in the search field leaves it there', async () => {
+    await failDelete(true);
+
+    expect(document.activeElement).toBe(page.getByLabelText('Search').element());
+  });
+});
+
 describe('rows in the list', () => {
   it('opens the row for the question, and an Undo bar is the whole row', async () => {
     const recent = makeAlias({ lastMessageAt: new Date(Date.now() - HOUR).toISOString() });

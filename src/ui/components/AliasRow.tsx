@@ -130,12 +130,21 @@ export const AliasRow = memo(function AliasRow({
   const undoRef = useRef<HTMLButtonElement>(null);
   const deleteRef = useRef<HTMLButtonElement>(null);
   const focusAfter = useRef<'undo' | 'copy' | 'delete' | null>(null);
+  const previousUndo = useRef(row.undo);
   useEffect(() => {
     const target = focusAfter.current;
     focusAfter.current = null;
     if (target === 'undo') undoRef.current?.focus();
     else if (target === 'copy') copyRef.current?.focus();
     else if (target === 'delete') deleteRef.current?.focus();
+    // The bar went while the row stays (a delete that failed, R107): focus fell to the body when
+    // the Undo button unmounted, so give it back to the copy target (R127). Focus elsewhere stays.
+    const barWent = previousUndo.current && !row.undo;
+    previousUndo.current = row.undo;
+    const active = document.activeElement;
+    if (barWent && target === null && (active === null || active === document.body)) {
+      copyRef.current?.focus();
+    }
   });
   // Show may render the row for the first time in the same update, so this runs on mount too. The
   // row is scrolled in instantly, never smoothly, and focus goes to the next action (R124).
