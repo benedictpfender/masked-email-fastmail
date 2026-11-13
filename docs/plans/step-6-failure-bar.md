@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-> **Status: planned on `step-6-plan`, awaiting the owner's approval. No code is written.** Owner decisions are O41–O45, rulings R121–R128, in `docs/decisions.md` (they win over this plan where they differ).
+> **Status: built and reviewed on `step-6-failure-bar` (not merged).** Owner decisions are O41–O45, rulings R121–R134, in `docs/decisions.md` (they win over this plan where they differ).
 
 **Goal:** A failure whose row is not on screen gets a red bar above the footer with "Show"; a changed row that no longer matches the view fades out and leaves; a failure strip lives until it has been seen for 9 s or the popup is reopened (the seen-handshake).
 
@@ -283,3 +283,73 @@ P15 (Esc in a headed Firefox), P19 and P6 (the owner's live check), P17, P20 (O4
 ## Execution
 
 Subagent-driven development with Sonnet subagents, as in step 5: a fresh implementer per task, a task reviewer, scoped re-reviews, a whole-branch final review; ledger in `.superpowers/sdd/step-6-failure-bar/`. Implementation branch `step-6-failure-bar` cut from this plan branch after approval. Every ruling goes into `docs/decisions.md` before the ledger is cleaned up.
+
+## As built
+
+Everything in the Goal works. A failure whose row is not on screen gets a red bar above the footer with "Show"; a changed row that no longer matches the view fades out and leaves; a failure strip counts as seen after 9 s on screen and a reopened popup removes the strips it has already shown. Where this section and the plan above differ, this section describes the code.
+
+**Core (pure, each with a colocated test).** `src/core/changes/types.ts` (`ChangeRecord.seen?: true`) and `service.ts` (`markSeen`, under the lock, only `failed` records). New `src/core/changes/notice.ts` (`failureNotices`, `FailureBar`, `FailureNotices`, `SEEN_AFTER_MS`). `src/core/changes/rows.ts` gained `outlined` and the events `popupOpened`, `showRow` and `released`, and `viewChanged` carries `keep`. `src/core/list/view.ts` reports `leavingIds`. `src/core/platform.ts` gained `ChangeCommands.markSeen`.
+
+**Shell and background.** `src/shell/extension/messages.ts` (`SeenMessage`, `isSeenMessage`, `sendSeenMessage`), `src/shell/extension/platform.ts`, `src/entrypoints/background.ts` (the `changes/seen` message, handled like `changes/dismiss`) and the preview platform (`src/shell/preview/platform.ts`). No new permission, no new dependency.
+
+**Popup.** New `src/ui/hooks/useFailureNotices.ts` (the bar, the dwell timers, `markSeen`), `src/ui/components/FailureBar.tsx` and `.css`, `src/ui/restartAnimation.ts` (`restartAnimations`, shared by the fade and the bar) and `EyeIcon` in `icons.tsx`. Changed: `AliasList.tsx` (the strip observer, the fade's `onFadeEnd` with focus moved first, the pointer restart), `AliasRow.tsx` and `.css` (`leaving`, `data-outlined`, the Show effect, the P21 (a) focus effect), `useRowActions.ts` (`recordsLoaded` and the `popupOpened` layout effect, `suppressed`, `keepRef`, `showRow`, `onFadeEnd`), `useListView.ts` (`showAll`), `App.tsx` and `tokens.css`. The popup wiring is tested end to end in `src/ui/App.browser.test.tsx` on a memory platform.
+
+**e2e.** Four new groups in `spikes/e2e_popup_actions.py`, no new script: `bar-closed`, `bar-close`, `seen-reopen` and `unseen-reopen` (R126, O44). No check waits for a timer.
+
+**Commits** (`git log --oneline 7e0cebd..d2f6778`):
+
+| Task                                            | Commit(s)                                                                                                                                                                                                                                       |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. The `seen` flag end to end                   | b2e3be6 Add the seen flag to failed change records                                                                                                                                                                                              |
+| 2. `failureNotices`                             | 43fa600 Add the pure failure notice rule                                                                                                                                                                                                        |
+| 3. Reducer events                               | e2582be Add the reopen sweep, Show and release events to the rows reducer                                                                                                                                                                       |
+| 4. `leavingIds`                                 | 7eb7ead Report which held rows are leaving the view                                                                                                                                                                                             |
+| 5. The row fade                                 | 1b29417 Fade a changed row that no longer matches the view                                                                                                                                                                                      |
+| 6. The failure bar component                    | fc33829 Add the failure bar component                                                                                                                                                                                                           |
+| 7. Visibility, notices and the bar in the popup | deeb484 Report which failure strips are on screen and the ids the bar owes; 2ad2087 Show the failure bar for a failure that is not on screen; 9df2664 Keep a strip's visibility answer when the observer is re-created (the review's fix round) |
+| 8. Show                                         | ca0d8a2 Add Show to the failure bar                                                                                                                                                                                                             |
+| 9. The reopen rule and the view change          | d5447a0 Dismiss a seen failure when the popup is reopened                                                                                                                                                                                       |
+| 10. P21 (a), focus after a failed delete        | ccd2b9b Return focus to the row when a failed delete removes the Undo bar                                                                                                                                                                       |
+| 11. e2e                                         | 05002f0 Add the failure bar checks to the actions e2e; d2f6778 Check that Show clears a set filter and search (the review's fix round)                                                                                                          |
+| 12. Documentation, sizes                        | Document step 6 (the decisions log, the handoff and this plan)                                                                                                                                                                                  |
+
+**Differences from the plan.**
+
+- The observer's answers for strips that stay in the DOM survive an observer re-creation (R131). The plan's "reports a fresh empty map first" would have dropped a showing bar and restarted its 9 s whenever another strip appeared or went; `AliasList` now keeps an answer per strip element and publishes the kept ones first. An empty map is published only when the list unmounts.
+- The unseen on-screen ids are `FailureNotices.onScreen` (the plan was renamed to it before Task 2).
+- `App` takes a test-only `seenAfterMs` prop (default 9 s), passed to `useFailureNotices`, so the UI tests need not wait 9 s.
+- `viewChanged.keep` is required: Task 3 made `useRowActions.onViewChange` pass `keep: []` so it typechecked, and Task 7 replaced it with the bar's ids from `keepRef`. The event also skips a record whose strip is already hidden (R128).
+- Show sends no `markSeen` for its target (R130); the target's strip counts through the normal 9 s dwell. R121's "followed with Show" is amended.
+- Show focuses the strip's Retry, or the row's copy target if it has no strip (R124).
+- A held Just created row in results mode fades like any other row (R129).
+- Five tokens were added, not two: `--failure-bar-height`, `--row-outline`, `--t-row-fade-reduced`, `--t-row-fade-delay` and `--t-failure-bar-reduced` (R133).
+- The e2e is four groups and 17 new checks (R126); the three other e2e scripts were run once (below).
+- The edge of the P21 (a) rule that a bar expiring while the row stays and focus is on `body` is unreachable and not handled (R132).
+
+**Sizes** (`pnpm build`, no new dependency, no new permission). Popup chunk 508.09 kB, `storage` chunk 8.97 kB, `background.js` 10.44 kB, lazy `platform` chunk 6.03 kB, popup CSS 32.83 kB. Against step 5's figures (502.06 / 8.68 / 10.02 / 5.81 kB) that is +6.03 / +0.29 / +0.42 / +0.22 kB. The popup loads 517.06 kB (popup plus `storage`), against 510.74 kB at step 5 (+6.32 kB). `pnpm lint:ext`: 0 errors, the two known React `innerHTML` warnings only.
+
+**Open time** (R134). `spikes/e2e_popup_list.py`, 500 aliases, median first paint of the real popup, interleaved against a build of the step 5 merge `458543c`, three pairs: 107/105, 100/110 and 107/110 ms for `458543c` / step 6 (means 104.7 and 108.3 ms). The pairs differ in sign (-2, +10, +3 ms), so step 6 adds a few ms at most, within the noise; the open time stays over the 100 ms target (P20, O40). Measured, not fixed.
+
+**Checks at the end.** `pnpm check`: 1009 core tests (939 at the end of step 5), typecheck, lint and format clean. `pnpm test:ui`: 282 tests (220 at the end of step 5), green three times. `pnpm lint:ext` as above. e2e at the final build: `e2e_popup_actions.py` 100 PASS, 0 FAIL, 0 SKIP (83 before this step). The other scripts, run at Task 11: `e2e_popup_create.py` 149 PASS, 0 FAIL, 1 SKIP; `e2e_popup_list.py` 71 PASS, 1 FAIL (the 500-alias open time, R120, R134), 2 SKIP (it gave the same counts in all six open-time runs); `e2e_popup_token.py` aborts on a stale selector (P22). The SKIPs are the scripts' own.
+
+## Known limitations
+
+Carried from the plan's "Flaws" list and still true:
+
+- A strip needs 9 s on screen to count as seen (O43): a popup closed sooner shows the failure again on the next open, and a strip can outlive what the user has read. A lost `changes/seen` fails safe the same way.
+- A fast view change dismisses a failure whose strip the user has just seen, whatever the timer says; only what the bar owes survives it (R128). A failure the bar was not owing at that moment can be removed by a view change (R128).
+- One record per alias stays: a later change for the same alias replaces a failed record (P21 c), and the stale Undo bar after a failed delete that lands later stays (P21 b, O42).
+- The strip rule leans on the observer: `display: none` (a collapsed group) and a missing row both read "not on screen", and a strip half covered by the failure bar itself counts as on screen only at 50 % (R122). A kept answer can be stale until the observer reports again (R131).
+- The fade, the 9 s bar and the 9 s dwell have no real-popup test (O44, P23): UI tests with shortened tokens only. A real pointer's effect on the fade restart is unchecked in the real popup, and a real Esc is still unchecked (P15).
+- The popup open time is over the 100 ms target and was measured, not fixed (O40, P20, R134).
+- Unverified against live Fastmail: a failure that is a real `notUpdated` is still only simulated (P19, P6).
+
+New from the build:
+
+- Show sends no seen mark, so a popup closed within 9 s of Show shows the failure again (R130). A held Just created row fades under a non-matching search (R129).
+- `spikes/e2e_popup_token.py` aborts on a stale selector (`.settings__status output`; Settings renders a `span`). It predates step 6 and is not fixed (P22).
+- The e2e infers "failed in storage" with the popup closed (the fake answered, plus 0.6 s), because storage cannot be read with the popup closed; check 9e cannot prove a seen strip never paints; the `seen-reopen` seed is not asserted before use.
+- The UI tests have timing margins that could flake on a slow machine: the keyboard-focus test's 150 ms window in `FailureBar.browser.test.tsx`, the "strip appearing elsewhere" test's 1.5 s dwell against a click, the two-failure test's 500 ms wall clock, and a scroll-out test (about 1.6 s fixed sleep) that may pass vacuously. The "leaves focus in the search field" test asserts once, and `failDelete` does not stub the Undo window.
+- Untested edges: the reduced-motion override and the 40 % hold of the fade, a neighbour that receives focus after a fade being itself leaving, a strip removed while the bar shows (the Retry case), and an outlined row that remounts and takes focus once more.
+- `AliasRow` finds Retry through the class `.failure-strip__retry` (a coupling to `FailureStrip`); `AliasList` runs `rowState` for every row to build its strip key even when no failure exists (O40); the `markSeen` loop is duplicated between the core service and the preview platform (as `dismiss` is); `FailureBar.css` has one magic `4px` in `calc(var(--failure-bar-height) - 4px)`.
+- `design/handoff.md` §12 "Open conflicts from step 6" awaits the designer.
