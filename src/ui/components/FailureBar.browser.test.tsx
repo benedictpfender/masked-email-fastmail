@@ -146,14 +146,15 @@ describe('FailureBar (R123)', () => {
 
   it('a keyboard-focused bar does not expire', async () => {
     const onClose = vi.fn<() => void>();
-    const { container } = await render(<Bar window="150ms" onClose={onClose} />);
+    const { container } = await render(<Bar window="1500ms" onClose={onClose} />);
     await userEvent.tab();
     expect(document.activeElement?.closest('[role="alert"]')).toBe(bar(container));
     expect(document.activeElement?.matches(':focus-visible')).toBe(true);
 
     await expect.poll(() => getComputedStyle(bar(container)).animationName).toBe('none');
     expect(getComputedStyle(bar(container)).opacity).toBe('1');
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    // Longer than the whole window, which started before the bar had focus.
+    await new Promise((resolve) => setTimeout(resolve, 2000));
     expect(onClose).not.toHaveBeenCalled();
   });
 
