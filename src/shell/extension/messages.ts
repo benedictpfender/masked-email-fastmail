@@ -139,6 +139,12 @@ export interface DismissMessage {
   ids: string[];
 }
 
+/** Popup-to-background mark that failure records were shown. */
+export interface SeenMessage {
+  type: 'changes/seen';
+  ids: string[];
+}
+
 const CHANGE_KINDS: ReadonlySet<string> = new Set<ChangeKind>([
   'enable',
   'disable',
@@ -208,6 +214,16 @@ export function isDismissMessage(value: unknown): value is DismissMessage {
   );
 }
 
+export function isSeenMessage(value: unknown): value is SeenMessage {
+  if (!isPlainObject(value) || !hasOnlyKeys(value, ['type', 'ids'])) return false;
+  const ids = value['ids'];
+  return (
+    value['type'] === 'changes/seen' &&
+    Array.isArray(ids) &&
+    ids.every((id) => typeof id === 'string' && id !== '')
+  );
+}
+
 /** The reply (sent once the job has ended) carries nothing; the outcome is read from storage. */
 export async function sendChangeMessage(request: ChangeRequest): Promise<void> {
   try {
@@ -221,6 +237,15 @@ export async function sendChangeMessage(request: ChangeRequest): Promise<void> {
 export async function sendDismissMessage(ids: readonly string[]): Promise<void> {
   try {
     const message: DismissMessage = { type: 'changes/dismiss', ids: [...ids] };
+    await browser.runtime.sendMessage(message);
+  } catch {
+    // Swallowed on purpose.
+  }
+}
+
+export async function sendSeenMessage(ids: readonly string[]): Promise<void> {
+  try {
+    const message: SeenMessage = { type: 'changes/seen', ids: [...ids] };
     await browser.runtime.sendMessage(message);
   } catch {
     // Swallowed on purpose.

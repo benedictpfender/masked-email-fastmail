@@ -7,7 +7,13 @@ import type { MaskedEmail } from '../../core/types';
 import { AliasRow, type RowActions, type RowState } from './AliasRow';
 
 const NOW = new Date('2026-11-12T12:00:00Z');
-const IDLE: RowState = { undo: false, confirming: false, failure: null };
+const IDLE: RowState = {
+  undo: false,
+  confirming: false,
+  failure: null,
+  outlined: false,
+  showSeq: 0,
+};
 
 function makeAlias(overrides: Partial<MaskedEmail> = {}): MaskedEmail {
   return {
@@ -37,6 +43,7 @@ function makeActions() {
     onRetry: vi.fn<RowActions['onRetry']>(),
     onDismissFailure: vi.fn<RowActions['onDismissFailure']>(),
     onUse: vi.fn<RowActions['onUse']>(),
+    onFadeEnd: vi.fn<RowActions['onFadeEnd']>(),
   } satisfies RowActions;
 }
 type Actions = ReturnType<typeof makeActions>;
@@ -46,6 +53,7 @@ const ignore = (): void => undefined;
 interface RowProps {
   alias?: MaskedEmail;
   row?: RowState;
+  leaving?: boolean;
   actions: RowActions;
   expanded?: boolean;
   onCopy?: (alias: MaskedEmail) => unknown;
@@ -55,6 +63,7 @@ interface RowProps {
 function Row({
   alias = makeAlias(),
   row = IDLE,
+  leaving = false,
   actions,
   expanded = false,
   onCopy = ignore,
@@ -71,6 +80,7 @@ function Row({
         onCopy={onCopy}
         feedback={null}
         justCreated={false}
+        leaving={leaving}
         row={row}
         actions={actions}
       />
@@ -226,6 +236,46 @@ describe('AliasRow Undo bar', () => {
     await expect.poll(() => actions.onUndoExpired.mock.calls).toEqual([['a1']]);
     await userEvent.click(page.getByRole('button', { name: 'Undo' }));
     expect(actions.onUndo).toHaveBeenCalledWith('a1');
+  });
+});
+
+describe('AliasRow focus after the Undo bar goes (R127)', () => {
+  it('a delete that fails while focus is on Undo moves focus to the row’s copy target', async () => {
+    const actions = makeActions();
+    const { rerender } = await render(<Row row={{ ...IDLE, undo: true }} actions={actions} />);
+    const undo = page.getByRole('button', { name: 'Undo' }).element();
+    undo.focus();
+    expect(document.activeElement).toBe(undo);
+
+    await rerender(<Row row={{ ...IDLE, failure: 'Couldn’t delete' }} actions={actions} />);
+
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(
+        page.getByRole('button', { name: 'Copy github.x7p2q@fastmail.com' }).element(),
+      );
+    });
+  });
+
+  it('leaves focus on another element alone when the bar goes', async () => {
+    const actions = makeActions();
+    const { rerender } = await render(
+      <>
+        <input aria-label="Other" />
+        <Row row={{ ...IDLE, undo: true }} actions={actions} />
+      </>,
+    );
+    const other = page.getByLabelText('Other').element();
+    other.focus();
+
+    await rerender(
+      <>
+        <input aria-label="Other" />
+        <Row row={{ ...IDLE, failure: 'Couldn’t delete' }} actions={actions} />
+      </>,
+    );
+
+    await expect.element(page.getByRole('switch')).toBeVisible();
+    expect(document.activeElement).toBe(other);
   });
 });
 
@@ -418,5 +468,170 @@ describe('AliasRow note', () => {
 
     expect(page.getByRole('button', { name: /^Edit note/ }).elements()).toEqual([]);
     await expect.element(page.getByText('Receipts', { exact: true }).first()).toBeVisible();
+  });
+});
+
+describe('AliasRow fade (R125)', () => {
+  it('a leaving row has data-leaving and runs the row-fade animation', async () => {
+    const actions = makeActions();
+    const { container } = await render(<Row leaving actions={actions} />);
+
+    const row = rowElement(container);
+    expect(row.dataset.leaving).toBe('true');
+    const style = getComputedStyle(row);
+    expect(style.animationName).toBe('row-fade');
+    expect(style.animationDuration).toBe('2.4s');
+    expect(
+      row
+        .getAnimations()
+        .map((animation) => (animation instanceof CSSAnimation ? animation.animationName : null)),
+    ).toEqual(['row-fade']);
+  });
+
+  it('a row that is not leaving has no animation', async () => {
+    const actions = makeActions();
+    const { container } = await render(<Row actions={actions} />);
+
+    const row = rowElement(container);
+    expect(row.dataset.leaving).toBe('false');
+    expect(getComputedStyle(row).animationName).toBe('none');
+    expect(row.getAnimations()).toEqual([]);
+  });
+
+  it('animationend on the row calls onFadeEnd with its id', async () => {
+    const actions = makeActions();
+    const style: CSSProperties & { '--t-row-fade': string } = { '--t-row-fade': '30ms' };
+    await render(
+      <div style={style}>
+        <Row leaving actions={actions} />
+      </div>,
+    );
+
+    await expect.poll(() => actions.onFadeEnd.mock.calls).toEqual([['a1']]);
+  });
+
+  it('ignores animationend from a child and from another animation', async () => {
+    const actions = makeActions();
+    const { container } = await render(<Row actions={actions} />);
+    const row = rowElement(container);
+
+    row
+      .querySelector('.alias-row__tile')
+      ?.dispatchEvent(
+        new AnimationEvent('animationend', { bubbles: true, animationName: 'row-fade' }),
+      );
+    row.dispatchEvent(
+      new AnimationEvent('animationend', { bubbles: true, animationName: 'other' }),
+    );
+    expect(actions.onFadeEnd).not.toHaveBeenCalled();
+
+    row.dispatchEvent(
+      new AnimationEvent('animationend', { bubbles: true, animationName: 'row-fade' }),
+    );
+    expect(actions.onFadeEnd).toHaveBeenCalledExactlyOnceWith('a1');
+  });
+
+  it('a focus-visible element inside a leaving row stops the animation', async () => {
+    const actions = makeActions();
+    const { container } = await render(<Row leaving actions={actions} />);
+    const row = rowElement(container);
+    expect(getComputedStyle(row).animationName).toBe('row-fade');
+
+    await userEvent.keyboard('{Tab}');
+
+    expect(document.activeElement?.closest('.alias-row')).toBe(row);
+    await expect.poll(() => getComputedStyle(row).animationName).toBe('none');
+    expect(getComputedStyle(row).opacity).toBe('1');
+  });
+});
+
+describe('AliasRow outline (R124)', () => {
+  const OUTLINED: RowState = { ...IDLE, outlined: true };
+
+  it('has data-outlined while outlined', async () => {
+    const actions = makeActions();
+    const { container, rerender } = await render(<Row actions={actions} />);
+    expect(rowElement(container).dataset.outlined).toBe('false');
+
+    await rerender(<Row row={OUTLINED} actions={actions} />);
+
+    expect(rowElement(container).dataset.outlined).toBe('true');
+  });
+
+  it('is the token’s ring', async () => {
+    const actions = makeActions();
+    const { container } = await render(<Row row={OUTLINED} actions={actions} />);
+    const probe = document.createElement('div');
+    probe.style.boxShadow = 'var(--row-outline)';
+    document.body.append(probe);
+    const ring = getComputedStyle(probe).boxShadow;
+    probe.remove();
+
+    expect(ring).not.toBe('none');
+    expect(getComputedStyle(rowElement(container)).boxShadow).toBe(ring);
+    expect(ring).toContain('0px 0px 0px 2px');
+  });
+
+  it('scrolls into view and focuses Retry when it mounts outlined with a strip', async () => {
+    const actions = makeActions();
+    const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView');
+    try {
+      await render(<Row row={{ ...OUTLINED, failure: 'Couldn’t disable' }} actions={actions} />);
+
+      await vi.waitFor(() => {
+        expect(document.activeElement).toBe(page.getByRole('button', { name: 'Retry' }).element());
+      });
+      expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: 'nearest' });
+      expect(scroll.mock.contexts[0]).toBe(document.querySelector('li.alias-row'));
+    } finally {
+      scroll.mockRestore();
+    }
+  });
+
+  it('scrolls and focuses again for a repeated Show of the outlined row', async () => {
+    const actions = makeActions();
+    const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView');
+    const outlined: RowState = { ...OUTLINED, failure: 'Couldn’t disable', showSeq: 1 };
+    try {
+      const { rerender } = await render(<Row row={outlined} actions={actions} />);
+      await vi.waitFor(() => {
+        expect(scroll).toHaveBeenCalledTimes(1);
+      });
+      const retry = page.getByRole('button', { name: 'Retry' }).element();
+      if (!(retry instanceof HTMLElement)) throw new Error('No Retry');
+      retry.blur();
+      expect(document.activeElement).not.toBe(retry);
+
+      await rerender(<Row row={{ ...outlined, showSeq: 2 }} actions={actions} />);
+
+      await vi.waitFor(() => {
+        expect(scroll).toHaveBeenCalledTimes(2);
+      });
+      expect(document.activeElement).toBe(retry);
+    } finally {
+      scroll.mockRestore();
+    }
+  });
+
+  it('focuses the copy target when there is no strip, and acts once when it becomes outlined', async () => {
+    const actions = makeActions();
+    const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView');
+    try {
+      const { rerender } = await render(<Row actions={actions} />);
+      expect(scroll).not.toHaveBeenCalled();
+
+      await rerender(<Row row={OUTLINED} actions={actions} />);
+
+      await vi.waitFor(() => {
+        expect(document.activeElement).toBe(
+          page.getByRole('button', { name: 'Copy github.x7p2q@fastmail.com' }).element(),
+        );
+      });
+      expect(scroll).toHaveBeenCalledTimes(1);
+      await rerender(<Row row={OUTLINED} actions={actions} expanded />);
+      expect(scroll).toHaveBeenCalledTimes(1);
+    } finally {
+      scroll.mockRestore();
+    }
   });
 });

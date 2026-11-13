@@ -207,10 +207,47 @@
   border-radius: 0 0 calc(var(--radius-row) - 1px) calc(var(--radius-row) - 1px);
 }
 
+/* The row the failure bar's Show brought into view, until it is used or the view changes (R124). */
+.alias-row[data-outlined='true'] {
+  box-shadow: var(--row-outline);
+}
+
 /* After the expanded rule: a just-created row keeps its success border when expanded. */
 .alias-row[data-just-created='true'] {
   background: var(--success-surface);
   border-color: var(--success-border);
+}
+
+/*
+ * A row that no longer matches the view holds full strength for 40 % of the run, then fades; the
+ * animation's end releases it (R125). The pointer restarts it (AliasList), keyboard focus holds it.
+ */
+@keyframes row-fade {
+  0%,
+  40% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+.alias-row[data-leaving='true'] {
+  animation: row-fade var(--t-row-fade) ease-in forwards;
+}
+
+.alias-row[data-leaving='true']:has(:focus-visible) {
+  animation: none;
+  opacity: 1;
+}
+
+/* The animation still runs, so its end still releases the row: a short blink after a delay (O39). */
+@media (prefers-reduced-motion: reduce) {
+  .alias-row[data-leaving='true'] {
+    animation-duration: var(--t-row-fade-reduced);
+    animation-delay: var(--t-row-fade-delay);
+  }
 }
 
 /* Copy feedback wins in every state (specificity 0,4,0 beats the grey-card note colours). */

@@ -1,9 +1,10 @@
-import { useEffect, useId, useMemo, useRef, type RefObject } from 'react';
+import { useEffect, useId, useMemo, useRef, type MouseEvent, type RefObject } from 'react';
 import type { SortPrefs } from '../../core/list/sort';
 import type { ListView } from '../../core/list/view';
 import { sortChipText, sortChipTooltip } from '../../core/list/wording';
 import type { MaskedEmail } from '../../core/types';
 import type { CopyFeedback } from '../hooks/useListView';
+import { restartAnimations } from '../restartAnimation';
 import { AliasRow, type RowActions, type RowState } from './AliasRow';
 import { SectionHeader } from './SectionHeader';
 import './AliasList.css';
@@ -28,11 +29,22 @@ interface AliasListProps {
   sortChipRef: RefObject<HTMLButtonElement | null>;
   /** What each row shows beyond its alias; stable per row so memo holds. */
   rowState: (id: string) => RowState;
+  /** False when no record is failed: no row has a strip, so the list does not look for them (O40). */
+  hasFailures?: boolean;
   /** The rows' handlers, one stable object. */
   actions: RowActions;
   /** The search field, where focus lands when the last row goes away (R109). */
   searchRef: RefObject<HTMLInputElement | null>;
+  /**
+   * Which failure strips are on screen (R122): strip's row id to whether at least half of it shows
+   * in the list. A fresh empty map first, then the answers as they come, and an empty map when the
+   * list unmounts, so an answer never outlives its strip.
+   */
+  onStripVisibility?: (visible: ReadonlyMap<string, boolean>) => void;
 }
+
+/** A strip counts as on screen when at least this share of it shows in the list (R122). */
+const STRIP_VISIBLE_RATIO = 0.5;
 
 function copyOf(row: HTMLElement): HTMLElement | null {
   return row.querySelector<HTMLElement>('.alias-row__copy');
@@ -64,6 +76,13 @@ function focusNeighbour(list: HTMLElement, rowId: string, search: HTMLInputEleme
   target?.focus();
 }
 
+/** Pointer movement over a fading row starts its fade over; a pointer at rest does not (R125). */
+function restartFade(event: MouseEvent<HTMLDivElement>): void {
+  if (!(event.target instanceof Element)) return;
+  const row = event.target.closest<HTMLElement>('.alias-row[data-leaving="true"]');
+  if (row !== null) restartAnimations(row, 'row-fade');
+}
+
 /** The scrolling list: each group's header, then its rows or its empty text (handoff §4, R23). */
 export function AliasList({
   view,
@@ -81,25 +100,32 @@ export function AliasList({
   onToggleSortMenu,
   sortChipRef,
   rowState,
+  hasFailures = true,
   actions,
   searchRef,
+  onStripVisibility,
 }: AliasListProps) {
   const baseId = useId();
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  // A bar that expires while focus is inside it takes its Undo button away: focus moves first (R109).
-  const rowActions = useMemo<RowActions>(
-    () => ({
+  // A bar that expires, or a row that finishes fading, while focus is inside it takes its focused
+  // control away: focus moves first (R109).
+  const rowActions = useMemo<RowActions>(() => {
+    const leave = (id: string): void => {
+      if (scrollRef.current !== null) focusNeighbour(scrollRef.current, id, searchRef.current);
+    };
+    return {
       ...actions,
       onUndoExpired(id) {
-        if (scrollRef.current !== null) {
-          focusNeighbour(scrollRef.current, id, searchRef.current);
-        }
+        leave(id);
         actions.onUndoExpired(id);
       },
-    }),
-    [actions, searchRef],
-  );
+      onFadeEnd(id) {
+        leave(id);
+        actions.onFadeEnd(id);
+      },
+    };
+  }, [actions, searchRef]);
 
   // The alias may reach the list one render after showCreated (storage.onChanged), so the jump waits
   // for the Just created row to exist. Jumping twice is harmless; it is instant, never smooth.
@@ -110,8 +136,72 @@ export function AliasList({
     if (scrollTopSeq > 0 && hasJustCreated) scrollRef.current?.scrollTo({ top: 0 });
   }, [scrollTopSeq, hasJustCreated]);
 
+  // The strips in the DOM, with their group: a row that moves to another group is a new element.
+  let stripKey = '';
+  if (hasFailures) {
+    for (const group of view.groups) {
+      for (const alias of group.rows) {
+        if (rowState(alias.id).failure !== null) stripKey += `${group.id}:${alias.id}|`;
+      }
+    }
+  }
+  // The effect reads the callback through a ref, so the observer is re-created only when the set
+  // of strips changes.
+  const reportRef = useRef(onStripVisibility);
+  useEffect(() => {
+    reportRef.current = onStripVisibility;
+  }, [onStripVisibility]);
+  // The answers per strip element. A strip that stays keeps its answer while the observer is
+  // re-created for a changed set, so a bar or a dwell timer that rests on it is not disturbed.
+  const answersRef = useRef(new Map<Element, boolean>());
+  useEffect(() => {
+    const root = scrollRef.current;
+    if (root === null) return;
+    const strips = new Set(root.querySelectorAll('[data-alias-id] .failure-strip'));
+    const answers = answersRef.current;
+    for (const element of answers.keys()) {
+      if (!strips.has(element)) answers.delete(element);
+    }
+    const publish = (): void => {
+      const visible = new Map<string, boolean>();
+      for (const [element, answer] of answers) {
+        const id = element.closest<HTMLElement>('[data-alias-id]')?.dataset.aliasId;
+        if (id !== undefined) visible.set(id, answer);
+      }
+      reportRef.current?.(visible);
+    };
+    publish();
+    if (strips.size === 0) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!strips.has(entry.target)) continue;
+          answers.set(
+            entry.target,
+            entry.isIntersecting && entry.intersectionRatio >= STRIP_VISIBLE_RATIO,
+          );
+        }
+        publish();
+      },
+      { root, threshold: [0, STRIP_VISIBLE_RATIO] },
+    );
+    for (const strip of strips) observer.observe(strip);
+    return () => {
+      observer.disconnect();
+    };
+  }, [stripKey]);
+  // The list leaving (Settings) takes every answer with it, so a stale one never survives.
+  useEffect(() => {
+    const answers = answersRef.current;
+    return () => {
+      answers.clear();
+      reportRef.current?.(new Map());
+    };
+  }, []);
+
   return (
-    <div ref={scrollRef} className="alias-list">
+    // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- delegated pointer movement for the fade; not an interactive control
+    <div ref={scrollRef} className="alias-list" onMouseMove={restartFade}>
       {view.groups.map((group) => {
         const rowsId = `${baseId}-${group.id}`;
         // Only the site and other groups are collapsible; the type narrows the key.
@@ -166,6 +256,12 @@ export function AliasList({
                         onCopy={onCopy}
                         feedback={copyFeedback?.id === alias.id ? copyFeedback.kind : null}
                         justCreated={group.id === 'just-created' && alias.id === justCreatedId}
+                        leaving={
+                          view.leavingIds.has(alias.id) &&
+                          !row.undo &&
+                          !row.confirming &&
+                          row.failure === null
+                        }
                         row={row}
                         actions={rowActions}
                       />

@@ -27,6 +27,10 @@ export interface RowState {
   confirming: boolean;
   /** The strip's wording, or null for no strip. */
   failure: string | null;
+  /** The failure bar's Show brought this row into view: ring it until it is used (R124). */
+  outlined: boolean;
+  /** Counts the Shows of this row while it is outlined, so a repeated Show scrolls and focuses again. */
+  showSeq: number;
 }
 
 /**
@@ -46,6 +50,8 @@ export interface RowActions {
   onDismissFailure: (id: string) => void;
   /** The row was used (chevron, copy target, note), which replaces or dismisses its strip (R113). */
   onUse: (id: string) => void;
+  /** A leaving row finished fading and goes away (R125). */
+  onFadeEnd: (id: string) => void;
 }
 
 interface AliasRowProps {
@@ -60,6 +66,8 @@ interface AliasRowProps {
   onCopy: (alias: MaskedEmail) => unknown;
   feedback: 'copied' | 'copy-failed' | null;
   justCreated: boolean;
+  /** The row no longer matches the view and fades out (R125). */
+  leaving: boolean;
   row: RowState;
   actions: RowActions;
 }
@@ -113,6 +121,7 @@ export const AliasRow = memo(function AliasRow({
   onCopy,
   feedback,
   justCreated,
+  leaving,
   row,
   actions,
 }: AliasRowProps) {
@@ -123,13 +132,33 @@ export const AliasRow = memo(function AliasRow({
   const undoRef = useRef<HTMLButtonElement>(null);
   const deleteRef = useRef<HTMLButtonElement>(null);
   const focusAfter = useRef<'undo' | 'copy' | 'delete' | null>(null);
+  const previousUndo = useRef(row.undo);
   useEffect(() => {
     const target = focusAfter.current;
     focusAfter.current = null;
     if (target === 'undo') undoRef.current?.focus();
     else if (target === 'copy') copyRef.current?.focus();
     else if (target === 'delete') deleteRef.current?.focus();
+    // The bar went while the row stays (a delete that failed, R107): focus fell to the body when
+    // the Undo button unmounted, so give it back to the copy target (R127). Focus elsewhere stays.
+    const barWent = previousUndo.current && !row.undo;
+    previousUndo.current = row.undo;
+    const active = document.activeElement;
+    if (barWent && target === null && (active === null || active === document.body)) {
+      copyRef.current?.focus();
+    }
   });
+  // Show may render the row for the first time in the same update, so this runs on mount too. The
+  // row is scrolled in instantly, never smoothly, and focus goes to the next action (R124).
+  const rowRef = useRef<HTMLLIElement>(null);
+  const { outlined, showSeq } = row;
+  useEffect(() => {
+    const element = rowRef.current;
+    if (!outlined || element === null) return;
+    element.scrollIntoView({ block: 'nearest' });
+    const target = element.querySelector<HTMLElement>('.failure-strip__retry') ?? copyRef.current;
+    target?.focus();
+  }, [outlined, showSeq]);
   const copy = () => {
     onCopy(alias);
     actions.onUse(alias.id);
@@ -177,12 +206,21 @@ export const AliasRow = memo(function AliasRow({
 
   return (
     <li
+      ref={rowRef}
       className="alias-row"
       data-alias-id={alias.id}
       data-state={alias.state}
       data-expanded={expanded}
       data-just-created={justCreated}
       data-failed={row.failure !== null}
+      data-leaving={leaving}
+      data-outlined={outlined}
+      onAnimationEnd={(event) => {
+        // Only the row's own fade ends it: a child's animation bubbles up to here.
+        if (event.target === event.currentTarget && event.animationName === 'row-fade') {
+          actions.onFadeEnd(alias.id);
+        }
+      }}
     >
       <div className="alias-row__head">
         <button

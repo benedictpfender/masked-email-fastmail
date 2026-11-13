@@ -59,6 +59,12 @@ export interface ListViewModel {
   copy: (alias: MaskedEmail) => Promise<boolean>;
   /** Pins a just-created alias under Just created (O25, R88): clears the search, keeps the filter. */
   showCreated: (alias: MaskedEmail) => void;
+  /**
+   * The failure bar's Show (R124): filter All, no search, both groups open, no expanded row, Just
+   * created released. It is not a view change: `onViewChange` is not called, so no failed record
+   * is dismissed.
+   */
+  showAll: () => void;
 }
 
 const NO_HELD: ReadonlySet<string> = new Set();
@@ -171,6 +177,14 @@ export function useListView(
     setScrollTopSeq((seq) => seq + 1);
   }, []);
 
+  const showAll = useCallback(() => {
+    setFilterState('all');
+    setQueryState('');
+    setCollapsed({ site: false, other: false });
+    setExpandedId(null);
+    setJustCreatedId(null);
+  }, []);
+
   return {
     ready: siteLoaded && sortLoaded,
     origin,
@@ -226,5 +240,6 @@ export function useListView(
     },
     copy,
     showCreated,
+    showAll,
   };
 }

@@ -8,6 +8,7 @@ import {
   isConnectionMessage,
   isCreateMessage,
   isDismissMessage,
+  isSeenMessage,
   type ConnectionMessage,
 } from '../shell/extension/messages';
 import { failureSync } from '../shell/extension/failure-sync';
@@ -98,6 +99,14 @@ export default defineBackground({
       if (isDismissMessage(message)) {
         return ready
           .then(() => changes.dismiss(message.ids))
+          .then(
+            () => undefined,
+            () => undefined,
+          );
+      }
+      if (isSeenMessage(message)) {
+        return ready
+          .then(() => changes.markSeen(message.ids))
           .then(
             () => undefined,
             () => undefined,

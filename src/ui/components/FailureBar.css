@@ -1,0 +1,92 @@
+.failure-bar {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  align-items: center;
+  min-height: var(--failure-bar-height);
+  padding: 0 4px 0 6px;
+  border-top: 1px solid var(--danger-border);
+  background: var(--danger-surface);
+  color: var(--danger);
+  font-size: var(--text-small);
+  animation: failure-bar-fade var(--t-failure-bar) linear forwards;
+}
+
+/* Full strength for 88 % of the run, then it fades; the animation's end closes the bar (R123). */
+@keyframes failure-bar-fade {
+  0%,
+  88% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Keyboard focus holds the bar; the pointer restarts it (FailureBar.tsx). */
+.failure-bar:has(:focus-visible) {
+  animation: none;
+  opacity: 1;
+}
+
+/* The animation still runs, so its end still closes the bar: a short blink after the full window (O39). */
+@media (prefers-reduced-motion: reduce) {
+  .failure-bar {
+    animation-duration: var(--t-failure-bar-reduced);
+    animation-delay: var(--t-failure-bar);
+  }
+}
+
+.failure-bar__line {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  height: calc(var(--failure-bar-height) - 4px);
+  padding: 0 2px 0 8px;
+  border-radius: var(--radius-quiet);
+  text-align: left;
+}
+
+.failure-bar__icon {
+  display: flex;
+  flex: none;
+}
+
+.failure-bar__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.failure-bar__show {
+  display: flex;
+  flex: none;
+  gap: 5px;
+  align-items: center;
+  height: var(--quiet-height);
+  padding: 0 var(--quiet-padding);
+  font-size: var(--text-button);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.failure-bar__dismiss {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--quiet-height);
+  height: var(--quiet-height);
+  border-radius: var(--radius-quiet);
+}
+
+.failure-bar__line:hover,
+.failure-bar__dismiss:hover {
+  background: var(--danger-hover);
+}

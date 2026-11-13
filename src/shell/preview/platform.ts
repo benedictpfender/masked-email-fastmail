@@ -328,6 +328,22 @@ export function createPreviewPlatform(options: PreviewOptions): Platform {
       }
     });
 
+  const markSeen = (ids: readonly string[]): Promise<void> =>
+    edit(async () => {
+      const records = (await storage.get<ChangeRecords>(KEYS.changes)) ?? {};
+      const next: ChangeRecords = {};
+      let changed = false;
+      for (const [id, record] of Object.entries(records)) {
+        if (record.status === 'failed' && record.seen !== true && ids.includes(id)) {
+          next[id] = { ...record, seen: true };
+          changed = true;
+        } else {
+          next[id] = record;
+        }
+      }
+      if (changed) await storage.set({ [KEYS.changes]: next });
+    });
+
   return {
     storage,
     clipboard: {
@@ -362,6 +378,6 @@ export function createPreviewPlatform(options: PreviewOptions): Platform {
         return { ok: true, alias };
       },
     },
-    changes: { apply: applyChange, dismiss: dismissFailures },
+    changes: { apply: applyChange, dismiss: dismissFailures, markSeen },
   };
 }

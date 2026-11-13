@@ -28,6 +28,10 @@ export interface RowsState {
   held: readonly string[];
   /** Alias ids whose failure strip was dismissed here, before the record is gone. */
   hidden: readonly string[];
+  /** The alias the failure bar's Show brought into view; its card is outlined until it is used or the view changes. */
+  outlined: string | null;
+  /** Counts the failure bar's Show events, so a repeated Show for the same row is a new event. */
+  showSeq: number;
   /** The token of the next request. */
   nextToken: number;
 }
@@ -63,7 +67,14 @@ export type RowsEvent =
   | { type: 'rowUsed'; id: string }
   /** The background answered the request with this token (or it could not be delivered). */
   | { type: 'replied'; id: string; token: number }
-  | { type: 'viewChanged' };
+  /** The popup opened: failures it showed before are now hidden and dismissed (R121). */
+  | { type: 'popupOpened' }
+  /** The failure bar's Show: only this row is held, and it is outlined. */
+  | { type: 'showRow'; id: string }
+  /** The row's held state ends, for instance when its failure strip fades out. */
+  | { type: 'released'; id: string }
+  /** `keep` holds the ids the failure bar still owes, which are not dismissed. */
+  | { type: 'viewChanged'; keep: readonly string[] };
 
 export interface RowsResult {
   state: RowsState;
@@ -74,7 +85,16 @@ export interface RowsResult {
 }
 
 export function initialRows(): RowsState {
-  return { overlay: {}, undo: {}, confirmId: null, held: [], hidden: [], nextToken: 1 };
+  return {
+    overlay: {},
+    undo: {},
+    confirmId: null,
+    held: [],
+    hidden: [],
+    outlined: null,
+    showSeq: 0,
+    nextToken: 1,
+  };
 }
 
 /** The overlay as per-alias patches, for `effectiveAliases`. */
@@ -124,6 +144,7 @@ function send(
       },
       held: state.held.includes(request.id) ? state.held : [...state.held, request.id],
       hidden: without(state.hidden, request.id),
+      outlined: state.outlined === request.id ? null : state.outlined,
       nextToken: token + 1,
     },
     request: { ...request, token },
@@ -145,8 +166,9 @@ function deleteNow(state: RowsState, id: string, previous: RestoreState): RowsRe
 
 /** Hides the strip and asks for its record to go; only a row with a visible failed record. */
 function dismissOne(state: RowsState, id: string, context: RowsContext): RowsResult {
-  if (context.records[id]?.status !== 'failed' || state.hidden.includes(id)) return idle(state);
-  return { state: { ...state, hidden: [...state.hidden, id] }, request: null, dismiss: [id] };
+  const next = state.outlined === id ? { ...state, outlined: null } : state;
+  if (context.records[id]?.status !== 'failed' || state.hidden.includes(id)) return idle(next);
+  return { state: { ...next, hidden: [...state.hidden, id] }, request: null, dismiss: [id] };
 }
 
 /**
@@ -211,11 +233,42 @@ export function transition(state: RowsState, event: RowsEvent, context: RowsCont
     case 'replied':
       if (state.overlay[event.id]?.token !== event.token) return idle(state);
       return idle({ ...state, overlay: omit(state.overlay, event.id) });
+    case 'popupOpened': {
+      const seenIds = Object.entries(context.records)
+        .filter(([, record]) => record.status === 'failed' && record.seen === true)
+        .map(([id]) => id);
+      if (seenIds.length === 0) return idle(state);
+      const hidden = [...state.hidden, ...seenIds.filter((id) => !state.hidden.includes(id))];
+      return { state: { ...state, hidden }, request: null, dismiss: seenIds };
+    }
+    case 'showRow':
+      return idle({
+        ...state,
+        held: [event.id],
+        undo: {},
+        confirmId: null,
+        outlined: event.id,
+        showSeq: state.showSeq + 1,
+      });
+    case 'released':
+      return idle(
+        state.held.includes(event.id) ? { ...state, held: without(state.held, event.id) } : state,
+      );
     case 'viewChanged': {
       const failedIds = Object.entries(context.records)
-        .filter(([, record]) => record.status === 'failed')
+        .filter(
+          ([id, record]) =>
+            record.status === 'failed' && !state.hidden.includes(id) && !event.keep.includes(id),
+        )
         .map(([id]) => id);
-      const next: RowsState = { ...state, undo: {}, confirmId: null, held: [], hidden: [] };
+      const next: RowsState = {
+        ...state,
+        undo: {},
+        confirmId: null,
+        held: [],
+        hidden: [],
+        outlined: null,
+      };
       return { state: next, request: null, dismiss: failedIds };
     }
   }

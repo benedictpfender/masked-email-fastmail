@@ -105,6 +105,7 @@
   --create-line-icon-gap: 8px; /* between a panel line's icon and its text */
   --create-failure-height: 30px;
   --footer-height: 36px;
+  --failure-bar-height: 30px; /* the least height of the failure bar above the footer (§7) */
   --row-field-height: 30px; /* the row note field, and the least height of an expanded row's footer (§5.1) */
   --undo-line-height: 2px; /* the line along the bottom of the Undo bar (§5.1) */
   --highlight-pad-y: 3px; /* padding of a highlighted detail line; a negative margin of the same size keeps it in place */
@@ -152,6 +153,7 @@
   /* Shadow */
   --shadow-popover: 0 8px 24px rgb(20 23 28 / 0.14);
   --focus-glow: 0 0 0 3px rgb(36 80 211 / 0.15);
+  --row-outline: 0 0 0 2px rgb(36 80 211 / 0.45); /* the row Show brought into view (R124) */
 
   /* Focus */
   --focus-ring: 2px solid var(--accent);
@@ -160,8 +162,11 @@
   /* Motion (replaced by short delays under prefers-reduced-motion) */
   --t-quick: 0.12s;
   --t-row-fade: 2.4s;
+  --t-row-fade-reduced: 0.01s; /* reduced motion: the fade is a blink... */
+  --t-row-fade-delay: 1.5s; /* ...after this delay */
   --t-undo: 6s;
   --t-failure-bar: 9s;
+  --t-failure-bar-reduced: 0.01s; /* reduced motion: the bar's fade is a blink... */
   --t-create-failure: 6s;
   --t-create-failure-reduced: 0.01s; /* reduced motion: no fade, the bar just goes... */
   --t-create-failure-delay: 5s; /* ...after this delay */
