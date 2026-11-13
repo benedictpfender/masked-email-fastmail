@@ -71,17 +71,23 @@ function wrapperFor(platform: Platform) {
 interface HookProps {
   aliases: readonly MaskedEmail[];
   records: ChangeRecords;
+  recordsLoaded?: boolean;
 }
 
 async function setup(
   aliases: readonly MaskedEmail[] = [makeAlias()],
   records: ChangeRecords = NO_RECORDS,
+  recordsLoaded = true,
 ) {
   const fake = makePlatform();
-  const initialProps: HookProps = { aliases, records };
+  const initialProps: HookProps = { aliases, records, recordsLoaded };
   const hook = await renderHook(
     (props?: HookProps) =>
-      useRowActions({ aliases: props?.aliases ?? [], records: props?.records ?? NO_RECORDS }),
+      useRowActions({
+        aliases: props?.aliases ?? [],
+        records: props?.records ?? NO_RECORDS,
+        recordsLoaded: props?.recordsLoaded ?? true,
+      }),
     { initialProps, wrapper: wrapperFor(fake.platform) },
   );
   return { ...hook, ...fake };
@@ -275,6 +281,60 @@ describe('useRowActions records', () => {
 
     expect(hook.dismiss).not.toHaveBeenCalled();
     expect(hook.result.current.held).toBe(before);
+  });
+});
+
+describe('useRowActions on open (R121)', () => {
+  const SEEN: ChangeRecords = {
+    a1: { kind: 'disable', patch: { state: 'disabled' }, status: 'failed', at: 1, seen: true },
+    a2: { kind: 'delete', patch: { state: 'deleted' }, status: 'failed', at: 1 },
+  };
+
+  it('hides and dismisses the seen failures when the records first load, using those records', async () => {
+    const hook = await setup([makeAlias()], NO_RECORDS, false);
+    // Loading is one commit: the records and the flag arrive together.
+    await hook.rerender({ aliases: [makeAlias()], records: SEEN, recordsLoaded: true });
+
+    expect(hook.dismiss).toHaveBeenCalledExactlyOnceWith(['a1']);
+    expect(hook.result.current.rowState('a1').failure).toBeNull();
+    expect(hook.result.current.rowState('a2').failure).toBe('Couldn’t delete');
+  });
+
+  it('does nothing while the records are not loaded, then once when they are', async () => {
+    const hook = await setup([makeAlias()], SEEN, false);
+    expect(hook.dismiss).not.toHaveBeenCalled();
+    expect(hook.result.current.rowState('a1').failure).toBe('Couldn’t disable');
+
+    await hook.rerender({ aliases: [makeAlias()], records: SEEN, recordsLoaded: true });
+    expect(hook.dismiss).toHaveBeenCalledExactlyOnceWith(['a1']);
+
+    // A failure that becomes seen later in this open stays until the next open.
+    await hook.rerender({
+      aliases: [makeAlias()],
+      records: {
+        ...SEEN,
+        a2: { kind: 'delete', patch: { state: 'deleted' }, status: 'failed', at: 1, seen: true },
+      },
+      recordsLoaded: true,
+    });
+    expect(hook.dismiss).toHaveBeenCalledTimes(1);
+    expect(hook.result.current.rowState('a2').failure).toBe('Couldn’t delete');
+  });
+
+  it('dismisses once under StrictMode', async () => {
+    const fake = makePlatform();
+    await renderHook(
+      () => useRowActions({ aliases: [makeAlias()], records: SEEN, recordsLoaded: true }),
+      {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <StrictMode>
+            <PlatformProvider platform={fake.platform}>{children}</PlatformProvider>
+          </StrictMode>
+        ),
+      },
+    );
+
+    expect(fake.dismiss).toHaveBeenCalledExactlyOnceWith(['a1']);
   });
 });
 
@@ -579,7 +639,7 @@ describe('useRowActions identity', () => {
   it('runs under StrictMode and sends each request once', async () => {
     const fake = makePlatform();
     const hook = await renderHook(
-      () => useRowActions({ aliases: [makeAlias()], records: NO_RECORDS }),
+      () => useRowActions({ aliases: [makeAlias()], records: NO_RECORDS, recordsLoaded: true }),
       {
         wrapper: ({ children }: { children: ReactNode }) => (
           <StrictMode>
@@ -694,7 +754,7 @@ function Popup({
   /** Overrides the 2.4 s `--t-row-fade` token. */
   fade?: string | undefined;
 }) {
-  const rows = useRowActions({ aliases, records });
+  const rows = useRowActions({ aliases, records, recordsLoaded: true });
   const list = useListView(rows.aliases, null, {
     heldIds: rows.held,
     onViewChange: rows.onViewChange,

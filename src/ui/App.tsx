@@ -63,7 +63,7 @@ export function App({ initialView, initialJustCreatedId, seenAfterMs }: AppProps
     KEYS.changes,
     NO_CHANGES,
   );
-  const rows = useRowActions({ aliases, records: changes });
+  const rows = useRowActions({ aliases, records: changes, recordsLoaded: changesLoaded });
   // The list shows the cache with the overlay applied; held rows stay until the view changes (R108).
   const list = useListView(rows.aliases, initialJustCreatedId ?? null, {
     heldIds: rows.held,

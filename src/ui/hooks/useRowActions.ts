@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { effectiveAliases } from '../../core/changes/display';
 import {
   initialRows,
@@ -19,6 +19,8 @@ interface UseRowActionsInput {
   aliases: readonly MaskedEmail[];
   /** The background's records of changes in flight or failed (R103). */
   records: ChangeRecords;
+  /** True once `records` holds what storage has, not the empty fallback. */
+  recordsLoaded: boolean;
 }
 
 export interface RowActionsModel {
@@ -73,14 +75,19 @@ function ignore(): void {
  * effects. The state sits in `useState` and in a ref that follows every transition synchronously,
  * so two events in one tick see each other (R100). Events are dispatched from handlers only.
  */
-export function useRowActions({ aliases, records }: UseRowActionsInput): RowActionsModel {
+export function useRowActions({
+  aliases,
+  records,
+  recordsLoaded,
+}: UseRowActionsInput): RowActionsModel {
   const { changes } = usePlatform();
   const [state, setState] = useState<RowsState>(initialRows);
   const ref = useRef(state);
 
-  // The reducer reads the records when an event happens, so it needs the latest ones.
+  // The reducer reads the records when an event happens, so it needs the latest ones. A layout
+  // effect, declared before the one that opens the popup, so that one reads the loaded records.
   const latestRecords = useRef(records);
-  useEffect(() => {
+  useLayoutEffect(() => {
     latestRecords.current = records;
   }, [records]);
 
@@ -115,6 +122,15 @@ export function useRowActions({ aliases, records }: UseRowActionsInput): RowActi
     },
     [changes],
   );
+
+  // Once per open, in the commit where the records first load: hide and dismiss the failures a
+  // popup has already shown for their time (R121). A layout effect, so a seen strip never paints.
+  const opened = useRef(false);
+  useLayoutEffect(() => {
+    if (!recordsLoaded || opened.current) return;
+    opened.current = true;
+    dispatch({ type: 'popupOpened' });
+  }, [recordsLoaded, dispatch]);
 
   const { overlay, held, undo } = state;
   const patches = useMemo(() => overlayPatches({ ...NO_OPTIMISTIC_STATE, overlay }), [overlay]);
