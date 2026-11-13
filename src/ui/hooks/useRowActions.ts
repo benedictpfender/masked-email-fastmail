@@ -30,6 +30,13 @@ export interface RowActionsModel {
   rowState: (id: string) => RowState;
   /** The rows' handlers, one stable object. */
   actions: RowActions;
+  /**
+   * Ids whose strip is hidden here or whose request is in flight: never owed to the failure bar
+   * (R123).
+   */
+  suppressed: ReadonlySet<string>;
+  /** The ids the failure bar owes, kept by a view change instead of dismissed (R128). */
+  keepRef: { current: readonly string[] };
   /** The filter, sort or search changed: release the held rows, the bars and the strips (R36). */
   onViewChange: () => void;
 }
@@ -109,6 +116,13 @@ export function useRowActions({ aliases, records }: UseRowActionsInput): RowActi
     [aliases, records, patches],
   );
   const heldIds = useMemo(() => new Set(held), [held]);
+  const { hidden } = state;
+  const suppressed = useMemo(
+    () => new Set([...hidden, ...Object.keys(overlay)]),
+    [hidden, overlay],
+  );
+  // Written by the failure bar's hook; read when the view changes.
+  const keepRef = useRef<readonly string[]>([]);
 
   // The Undo bar belongs to a row that shows as deleted. The reducer keeps its entry after a
   // failed delete (it cannot see the records), and the row is then a normal card again.
@@ -120,7 +134,7 @@ export function useRowActions({ aliases, records }: UseRowActionsInput): RowActi
     return ids;
   }, [undo, effective]);
 
-  const { confirmId, hidden } = state;
+  const { confirmId } = state;
   const rowState = useCallback(
     (id: string): RowState => {
       const record = records[id];
@@ -201,8 +215,16 @@ export function useRowActions({ aliases, records }: UseRowActionsInput): RowActi
       Object.keys(current.undo).length === 0 &&
       !Object.values(latestRecords.current).some((record) => record.status === 'failed');
     if (nothingToRelease) return;
-    dispatch({ type: 'viewChanged', keep: [] });
+    dispatch({ type: 'viewChanged', keep: keepRef.current });
   }, [dispatch]);
 
-  return { aliases: effective, held: heldIds, rowState, actions, onViewChange };
+  return {
+    aliases: effective,
+    held: heldIds,
+    rowState,
+    actions,
+    suppressed,
+    keepRef,
+    onViewChange,
+  };
 }

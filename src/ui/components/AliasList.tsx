@@ -33,7 +33,16 @@ interface AliasListProps {
   actions: RowActions;
   /** The search field, where focus lands when the last row goes away (R109). */
   searchRef: RefObject<HTMLInputElement | null>;
+  /**
+   * Which failure strips are on screen (R122): strip's row id to whether at least half of it shows
+   * in the list. A fresh empty map first, then the answers as they come, and an empty map when the
+   * list unmounts, so an answer never outlives its strip.
+   */
+  onStripVisibility?: (visible: ReadonlyMap<string, boolean>) => void;
 }
+
+/** A strip counts as on screen when at least this share of it shows in the list (R122). */
+const STRIP_VISIBLE_RATIO = 0.5;
 
 function copyOf(row: HTMLElement): HTMLElement | null {
   return row.querySelector<HTMLElement>('.alias-row__copy');
@@ -91,6 +100,7 @@ export function AliasList({
   rowState,
   actions,
   searchRef,
+  onStripVisibility,
 }: AliasListProps) {
   const baseId = useId();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -122,6 +132,43 @@ export function AliasList({
   useEffect(() => {
     if (scrollTopSeq > 0 && hasJustCreated) scrollRef.current?.scrollTo({ top: 0 });
   }, [scrollTopSeq, hasJustCreated]);
+
+  // The strips in the DOM, with their group: a row that moves to another group is a new element.
+  let stripKey = '';
+  for (const group of view.groups) {
+    for (const alias of group.rows) {
+      if (rowState(alias.id).failure !== null) stripKey += `${group.id}:${alias.id}|`;
+    }
+  }
+  // The effect reads the callback through a ref, so the observer is re-created only when the set
+  // of strips changes.
+  const reportRef = useRef(onStripVisibility);
+  useEffect(() => {
+    reportRef.current = onStripVisibility;
+  }, [onStripVisibility]);
+  useEffect(() => {
+    const root = scrollRef.current;
+    if (root === null || reportRef.current === undefined || stripKey === '') return;
+    const answers = new Map<string, boolean>();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const id = entry.target.closest<HTMLElement>('[data-alias-id]')?.dataset.aliasId;
+          if (id === undefined) continue;
+          answers.set(id, entry.isIntersecting && entry.intersectionRatio >= STRIP_VISIBLE_RATIO);
+        }
+        reportRef.current?.(new Map(answers));
+      },
+      { root, threshold: [0, STRIP_VISIBLE_RATIO] },
+    );
+    for (const strip of root.querySelectorAll('[data-alias-id] .failure-strip')) {
+      observer.observe(strip);
+    }
+    return () => {
+      observer.disconnect();
+      reportRef.current?.(new Map());
+    };
+  }, [stripKey]);
 
   return (
     // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- delegated pointer movement for the fade; not an interactive control
