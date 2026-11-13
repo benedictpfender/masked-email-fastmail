@@ -258,7 +258,7 @@ Carried from the plan's "Flaws" list and still true:
 New from the build:
 
 - The popup opens about 15 ms slower with 500 aliases (110.0 ms against 94.7 ms median), over the 100 ms target; the cause is not profiled (R120, P20).
-- Focus is stranded on the page if a delete fails while focus is on the Undo button; a stale `undo[id]` can show an unexpected Undo bar if a failed delete actually landed later; a quiet Delete on one row leaves another row's confirm open (P21, R119).
+- Focus is stranded on the page if a delete fails while focus is on the Undo button; a stale `undo[id]` can show an unexpected Undo bar if a failed delete actually landed later (P21, R119).
 - The delete confirm question is visible to screen readers only (R117).
 - The Undo line pauses for hover and keyboard focus only, so a pointer user's bar expires 6 s after the click (R118).
 - The e2e checks Esc in the note editor in a tab (a real Esc closes the real popup first, R99, P15), and its "last click wins" burst check does not discriminate with three alternating clicks (R114).
