@@ -1,6 +1,6 @@
 # Plan: Step 5: row actions with optimistic updates
 
-> **Status: built and reviewed on `step-5-actions` (code HEAD 7838176, then the documentation commits); awaiting the owner's merge decision. Nothing is merged.** Owner decisions are O32–O34, O37 and O39 (O35, O36 and O38 are superseded) and rulings R102–R120 in `docs/decisions.md` (they win over this plan where they differ); known gaps and open items P18–P21. The sections "As built" and "Known limitations" at the end say what exists.
+> **Status: built and reviewed on `step-5-actions` (code HEAD 7838176, then the documentation commits); merged into `main` on 2026-11-13 (O40).** Owner decisions are O32–O34, O37 and O39 (O35, O36 and O38 are superseded) and rulings R102–R120 in `docs/decisions.md` (they win over this plan where they differ); known gaps and open items P18–P21. The sections "As built" and "Known limitations" at the end say what exists.
 
 Spec: `design/handoff.md` §5.1 (alias row, expanded row, delete), §6, §7, §8, §11, §12, §14, §16, §19, §20. Owner decisions O1–O39, rulings R1–R116. Repo rules: `CLAUDE.md`. Prototype reference: the Alias row component and the Popup component's `attempt` logic (unpacked into scratch for reading only; nothing is copied).
 
@@ -257,7 +257,7 @@ Carried from the plan's "Flaws" list and still true:
 
 New from the build:
 
-- The popup opens about 15 ms slower with 500 aliases (110.0 ms against 94.7 ms median), over the 100 ms target; the cause is not profiled (R120, P20).
+- The popup opens about 15 ms slower with 500 aliases (110.0 ms against 94.7 ms median), over the 100 ms target; the cause is not profiled (R120, P20); the owner accepted it for now and parked it as a future consideration (O40).
 - Focus is stranded on the page if a delete fails while focus is on the Undo button; a stale `undo[id]` can show an unexpected Undo bar if a failed delete actually landed later (P21, R119).
 - The delete confirm question is visible to screen readers only (R117).
 - The Undo line pauses for hover and keyboard focus only, so a pointer user's bar expires 6 s after the click (R118).
