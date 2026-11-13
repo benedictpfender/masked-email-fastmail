@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-> **Status: built and reviewed on `step-6-failure-bar` (not merged).** Owner decisions are O41–O45, rulings R121–R134, in `docs/decisions.md` (they win over this plan where they differ).
+> **Status: built and reviewed on `step-6-failure-bar`; merged into `main` on 2026-11-13 (e2f158d).** Owner decisions are O41–O45, rulings R121–R134, in `docs/decisions.md` (they win over this plan where they differ).
 
 **Goal:** A failure whose row is not on screen gets a red bar above the footer with "Show"; a changed row that no longer matches the view fades out and leaves; a failure strip lives until it has been seen for 9 s or the popup is reopened (the seen-handshake).
 
