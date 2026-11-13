@@ -146,29 +146,53 @@ export function AliasList({
   useEffect(() => {
     reportRef.current = onStripVisibility;
   }, [onStripVisibility]);
+  // The answers per strip element. A strip that stays keeps its answer while the observer is
+  // re-created for a changed set, so a bar or a dwell timer that rests on it is not disturbed.
+  const answersRef = useRef(new Map<Element, boolean>());
   useEffect(() => {
     const root = scrollRef.current;
-    if (root === null || reportRef.current === undefined || stripKey === '') return;
-    const answers = new Map<string, boolean>();
+    if (root === null) return;
+    const strips = new Set(root.querySelectorAll('[data-alias-id] .failure-strip'));
+    const answers = answersRef.current;
+    for (const element of answers.keys()) {
+      if (!strips.has(element)) answers.delete(element);
+    }
+    const publish = (): void => {
+      const visible = new Map<string, boolean>();
+      for (const [element, answer] of answers) {
+        const id = element.closest<HTMLElement>('[data-alias-id]')?.dataset.aliasId;
+        if (id !== undefined) visible.set(id, answer);
+      }
+      reportRef.current?.(visible);
+    };
+    publish();
+    if (strips.size === 0) return;
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          const id = entry.target.closest<HTMLElement>('[data-alias-id]')?.dataset.aliasId;
-          if (id === undefined) continue;
-          answers.set(id, entry.isIntersecting && entry.intersectionRatio >= STRIP_VISIBLE_RATIO);
+          if (!strips.has(entry.target)) continue;
+          answers.set(
+            entry.target,
+            entry.isIntersecting && entry.intersectionRatio >= STRIP_VISIBLE_RATIO,
+          );
         }
-        reportRef.current?.(new Map(answers));
+        publish();
       },
       { root, threshold: [0, STRIP_VISIBLE_RATIO] },
     );
-    for (const strip of root.querySelectorAll('[data-alias-id] .failure-strip')) {
-      observer.observe(strip);
-    }
+    for (const strip of strips) observer.observe(strip);
     return () => {
       observer.disconnect();
-      reportRef.current?.(new Map());
     };
   }, [stripKey]);
+  // The list leaving (Settings) takes every answer with it, so a stale one never survives.
+  useEffect(() => {
+    const answers = answersRef.current;
+    return () => {
+      answers.clear();
+      reportRef.current?.(new Map());
+    };
+  }, []);
 
   return (
     // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- delegated pointer movement for the fade; not an interactive control

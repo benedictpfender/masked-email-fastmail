@@ -40,7 +40,11 @@ interface Call {
   resolve: () => void;
 }
 
-function makePlatform(aliases: readonly MaskedEmail[], records: ChangeRecords) {
+function makePlatform(
+  aliases: readonly MaskedEmail[],
+  records: ChangeRecords,
+  origin: string | null,
+) {
   const storage = createMemoryStore({
     [KEYS.connection]: { ...INITIAL_CONNECTION, status: 'connected', lastSyncedAt: Date.now() },
     [KEYS.aliases]: aliases,
@@ -56,7 +60,9 @@ function makePlatform(aliases: readonly MaskedEmail[], records: ChangeRecords) {
   const platform: Platform = {
     storage,
     clipboard: { writeText: () => Promise.resolve() },
-    currentSite: { get: () => Promise.resolve(null) },
+    currentSite: {
+      get: () => Promise.resolve(origin === null ? null : { origin, favIconUrl: null }),
+    },
     commands: {
       saveToken: () => Promise.resolve(),
       clearToken: () => Promise.resolve(),
@@ -80,12 +86,16 @@ type PopupStyle = CSSProperties & { '--t-failure-bar'?: string; '--t-row-fade'?:
 async function renderApp(options: {
   aliases: readonly MaskedEmail[];
   records: ChangeRecords;
+  /** The current tab's origin; the aliases of that site get their own group. */
+  origin?: string;
+  /** The popup's height in px; default 420. */
+  height?: number;
   seenAfterMs?: number;
   barWindow?: string;
   fade?: string;
 }) {
-  const fake = makePlatform(options.aliases, options.records);
-  const style: PopupStyle = { width: 380, height: 420 };
+  const fake = makePlatform(options.aliases, options.records, options.origin ?? null);
+  const style: PopupStyle = { width: 380, height: options.height ?? 420 };
   if (options.barWindow !== undefined) style['--t-failure-bar'] = options.barWindow;
   if (options.fade !== undefined) style['--t-row-fade'] = options.fade;
   const screen = await render(
@@ -320,6 +330,58 @@ describe('the failure bar in the popup (R121 to R123)', () => {
       expect(dismiss).toHaveBeenCalledExactlyOnceWith(['github.k3m9z']);
     });
     expect(barText()).toContain(`Couldn’t restore ${FIRST}`);
+  });
+
+  it('a strip appearing elsewhere leaves the bar and the on-screen dwell timer alone', async () => {
+    const SEEN_AFTER = 1_500;
+    const elsewhere = (id: string) => makeAlias(id, { forDomain: 'https://example.org' });
+    const { storage, markSeen, markedAt } = await renderApp({
+      aliases: [
+        makeAlias('github.x7p2q'),
+        elsewhere('example.y1'),
+        elsewhere('example.z2'),
+        elsewhere('example.w3'),
+      ],
+      records: {
+        'github.x7p2q': failed('disable', 1),
+        'example.y1': failed('disable', 2),
+      },
+      origin: 'https://github.com',
+      height: 800,
+      seenAfterMs: SEEN_AFTER,
+    });
+    await vi.waitFor(() => {
+      expect(stripOf('example.y1')).not.toBeNull();
+    });
+    // The site group is collapsed: its failure is off screen and owed to the bar.
+    await userEvent.click(page.getByRole('button', { name: /^github\.com/ }));
+    await expect.poll(barText).toContain(`Couldn’t disable ${FIRST}`);
+    const bar = barElement();
+    await sleep(400);
+
+    // Another strip appears in the other group: the set of strips changes.
+    const added = performance.now();
+    await storage.set({
+      [KEYS.changes]: {
+        'github.x7p2q': failed('disable', 1),
+        'example.y1': failed('disable', 2),
+        'example.z2': failed('disable', 3),
+      },
+    });
+
+    await vi.waitFor(
+      () => {
+        expect(markSeen).toHaveBeenCalledWith(['example.z2']);
+      },
+      { timeout: 5_000 },
+    );
+    // A timer that restarted for the added strip would end a full dwell after `added`.
+    const first = markedAt.find((entry) => entry.ids.includes('example.y1'));
+    expect(first).toBeDefined();
+    expect((first?.at ?? Infinity) - added).toBeLessThan(SEEN_AFTER - 200);
+    expect(barElement()).toBe(bar);
+    expect(bar?.isConnected).toBe(true);
+    expect(markedAt.some((entry) => entry.ids.includes('github.x7p2q'))).toBe(false);
   });
 
   it('no bar in Settings, and the bar is there after Back', async () => {
