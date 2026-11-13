@@ -194,10 +194,11 @@ export function useRowActions({ aliases, records }: UseRowActionsInput): RowActi
       current.held.length === 0 &&
       current.hidden.length === 0 &&
       current.confirmId === null &&
+      current.outlined === null &&
       Object.keys(current.undo).length === 0 &&
       !Object.values(latestRecords.current).some((record) => record.status === 'failed');
     if (nothingToRelease) return;
-    dispatch({ type: 'viewChanged' });
+    dispatch({ type: 'viewChanged', keep: [] });
   }, [dispatch]);
 
   return { aliases: effective, held: heldIds, rowState, actions, onViewChange };

@@ -27,7 +27,7 @@ function ctx(records: ChangeRecords): RowsContext {
 /** Applies the events in order and returns the final result. */
 function run(events: RowsEvent[], context: RowsContext = none, from: RowsState = initialRows()) {
   let state = from;
-  let result = transition(state, { type: 'viewChanged' }, none);
+  let result = transition(state, { type: 'viewChanged', keep: [] }, none);
   for (const event of events) {
     result = transition(state, event, context);
     state = result.state;
@@ -54,6 +54,7 @@ describe('initialRows', () => {
       confirmId: null,
       held: [],
       hidden: [],
+      outlined: null,
       nextToken: 1,
     });
     expect(overlayPatches(initialRows())).toEqual({});
@@ -515,7 +516,7 @@ describe('replied', () => {
 });
 
 describe('viewChanged', () => {
-  it('empties undo, confirmId, held and hidden and returns exactly the failed ids', () => {
+  it('empties undo, confirmId, held and hidden and returns the failed ids that are not hidden yet', () => {
     const records = ctx({
       a: failed('disable', { state: 'disabled' }),
       b: { kind: 'note', patch: { description: 'x' }, status: 'pending', at: 1 },
@@ -531,24 +532,162 @@ describe('viewChanged', () => {
       records,
     ).state;
     expect(busy.held).toEqual(['x', 'y']);
-    const { state, request, dismiss } = transition(busy, { type: 'viewChanged' }, records);
+    const { state, request, dismiss } = transition(
+      busy,
+      { type: 'viewChanged', keep: [] },
+      records,
+    );
     expect(state.undo).toEqual({});
     expect(state.confirmId).toBeNull();
     expect(state.held).toEqual([]);
     expect(state.hidden).toEqual([]);
     expect(request).toBeNull();
-    expect(dismiss).toEqual(['a', 'c']);
+    expect(dismiss).toEqual(['c']);
   });
 
   it('keeps the overlay and the token counter', () => {
     const busy = run([sw('x', 'enabled')]).state;
-    const { state } = transition(busy, { type: 'viewChanged' }, none);
+    const { state } = transition(busy, { type: 'viewChanged', keep: [] }, none);
     expect(state.overlay).toEqual(busy.overlay);
     expect(state.nextToken).toBe(busy.nextToken);
   });
 
   it('returns no ids when no record failed', () => {
-    expect(transition(initialRows(), { type: 'viewChanged' }, none).dismiss).toEqual([]);
+    expect(transition(initialRows(), { type: 'viewChanged', keep: [] }, none).dismiss).toEqual([]);
+  });
+
+  it('leaves a kept id alone', () => {
+    const records = ctx({
+      a: { ...failed('disable', { state: 'disabled' }), seen: true },
+      b: failed('delete', { state: 'deleted' }),
+    });
+    const { dismiss } = transition(initialRows(), { type: 'viewChanged', keep: ['b'] }, records);
+    expect(dismiss).toEqual(['a']);
+  });
+
+  it('dismisses an unseen failed record that is not kept', () => {
+    const records = ctx({ a: failed('disable', { state: 'disabled' }) });
+    const { dismiss } = transition(initialRows(), { type: 'viewChanged', keep: [] }, records);
+    expect(dismiss).toEqual(['a']);
+  });
+
+  it('does not return an id that is already hidden', () => {
+    const records = ctx({ a: failed('disable', { state: 'disabled' }) });
+    const hiddenA = { ...initialRows(), hidden: ['a'] };
+    const { dismiss } = transition(hiddenA, { type: 'viewChanged', keep: [] }, records);
+    expect(dismiss).toEqual([]);
+  });
+
+  it('clears the outline', () => {
+    const outlined = { ...initialRows(), outlined: 'a' };
+    const { state } = transition(outlined, { type: 'viewChanged', keep: [] }, none);
+    expect(state.outlined).toBeNull();
+  });
+});
+
+describe('popupOpened', () => {
+  it('hides and dismisses every failed record that was seen', () => {
+    const records = ctx({
+      a: { ...failed('disable', { state: 'disabled' }), seen: true },
+      b: { ...failed('note', { description: 'x' }), seen: true },
+      c: failed('delete', { state: 'deleted' }),
+      d: { kind: 'enable', patch: { state: 'enabled' }, status: 'pending', at: 1 },
+    });
+    const start = { ...initialRows(), hidden: ['z'] };
+    const { state, request, dismiss } = transition(start, { type: 'popupOpened' }, records);
+    expect(dismiss).toEqual(['a', 'b']);
+    expect(state.hidden).toEqual(['z', 'a', 'b']);
+    expect(request).toBeNull();
+    expect({ ...state, hidden: [] }).toEqual({ ...start, hidden: [] });
+  });
+
+  it('merges into hidden without repeating an id', () => {
+    const records = ctx({ a: { ...failed('disable', { state: 'disabled' }), seen: true } });
+    const start = { ...initialRows(), hidden: ['a'] };
+    const { state } = transition(start, { type: 'popupOpened' }, records);
+    expect(state.hidden).toEqual(['a']);
+  });
+
+  it('leaves an unseen failed record alone', () => {
+    const start = initialRows();
+    const records = ctx({ a: failed('disable', { state: 'disabled' }) });
+    const result = transition(start, { type: 'popupOpened' }, records);
+    expect(result.state).toBe(start);
+    expect(result.dismiss).toEqual([]);
+  });
+
+  it('returns the same state object when there is nothing', () => {
+    const start = initialRows();
+    const result = transition(start, { type: 'popupOpened' }, none);
+    expect(result.state).toBe(start);
+    expect(result.request).toBeNull();
+    expect(result.dismiss).toEqual([]);
+  });
+});
+
+describe('showRow', () => {
+  it('holds only that row, clears undo and confirm, outlines it and sends nothing', () => {
+    const busy = run([
+      sw('x', 'enabled'),
+      del('w', 'enabled', OLD),
+      del('y', 'enabled', RECENT),
+    ]).state;
+    expect(busy.confirmId).toBe('y');
+    expect(Object.keys(busy.undo)).toEqual(['w']);
+    const hiddenBusy = { ...busy, hidden: ['q'] };
+    const { state, request, dismiss } = transition(hiddenBusy, { type: 'showRow', id: 'a' }, none);
+    expect(state.held).toEqual(['a']);
+    expect(state.undo).toEqual({});
+    expect(state.confirmId).toBeNull();
+    expect(state.outlined).toBe('a');
+    expect(state.hidden).toEqual(['q']);
+    expect(state.overlay).toEqual(busy.overlay);
+    expect(state.nextToken).toBe(busy.nextToken);
+    expect(request).toBeNull();
+    expect(dismiss).toEqual([]);
+  });
+});
+
+describe('released', () => {
+  it('removes the id from held', () => {
+    const { state, request, dismiss } = transition(
+      { ...initialRows(), held: ['a', 'b'] },
+      { type: 'released', id: 'a' },
+      none,
+    );
+    expect(state.held).toEqual(['b']);
+    expect(request).toBeNull();
+    expect(dismiss).toEqual([]);
+  });
+
+  it('returns the same state object when the id is not held', () => {
+    const start = { ...initialRows(), held: ['b'] };
+    expect(transition(start, { type: 'released', id: 'a' }, none).state).toBe(start);
+  });
+});
+
+describe('outlined', () => {
+  const outlinedA = { ...initialRows(), outlined: 'a' };
+  const records = ctx({ a: failed('disable', { state: 'disabled' }) });
+
+  it('is cleared when the row is used', () => {
+    expect(transition(outlinedA, { type: 'rowUsed', id: 'a' }, records).state.outlined).toBeNull();
+  });
+
+  it('is cleared when the strip is dismissed', () => {
+    expect(
+      transition(outlinedA, { type: 'dismissFailure', id: 'a' }, records).state.outlined,
+    ).toBeNull();
+  });
+
+  it('is cleared when a request is sent for the row', () => {
+    expect(transition(outlinedA, sw('a', 'enabled'), none).state.outlined).toBeNull();
+    expect(transition(outlinedA, { type: 'retry', id: 'a' }, records).state.outlined).toBeNull();
+  });
+
+  it('stays when another row is used or sent', () => {
+    expect(transition(outlinedA, { type: 'rowUsed', id: 'b' }, records).state.outlined).toBe('a');
+    expect(transition(outlinedA, sw('b', 'enabled'), none).state.outlined).toBe('a');
   });
 });
 
@@ -574,7 +713,7 @@ describe('purity', () => {
     const frozen = structuredClone(start);
     transition(start, sw('c', 'enabled'), none);
     transition(start, { type: 'undo', id: 'b' }, none);
-    transition(start, { type: 'viewChanged' }, none);
+    transition(start, { type: 'viewChanged', keep: [] }, none);
     expect(start).toEqual(frozen);
   });
 });
