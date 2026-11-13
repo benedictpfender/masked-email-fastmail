@@ -43,7 +43,8 @@ export interface ListView {
   counts: FilterCounts;
   /**
    * Held rows (R108) that match neither the filter nor, in results mode, the query: they still
-   * show, and fade out (R125). The Just created row is never in it.
+   * show, and fade out (R125). In the groups view the pinned Just created row is never in it; in
+   * results mode a held Just created row is an ordinary row and may be (R129).
    */
   leavingIds: ReadonlySet<string>;
   /** Search field placeholder (R29). */
