@@ -841,16 +841,22 @@ try:
               (text_of(BAR), row_exists("del-a")))
         check("9c bar: ... the bar is a role=alert and the record is failed and not seen",
               attr(BAR, "role") == "alert" and (records().get("del-a") or {}).get("status") == "failed" and "seen" not in (records().get("del-a") or {}), records())
-        shot_popup("9c-bar-closed")
+        # A filter and a search that exclude del-a are set first, so that Show has something to clear.
+        focus(".search-field__input"); keys(":disabled", ENTER)
+        wait_for(lambda: snap_filter_chip() is not None, 3)
+        keys("zzz"); time.sleep(0.3)
+        search_value = lambda: ev("return document.querySelector('.search-field__input').value;")
+        check("9c bar: precondition, a filter (chip) and a search are set, del-a is not on screen and the bar is still showing",
+              attr(".search-field__chip-clear", "aria-label") == "Clear Disabled filter" and search_value() == "zzz" and not row_exists("del-a") and exists(BAR) and (records().get("del-a") or {}).get("status") == "failed",
+              (attr(".search-field__chip-clear", "aria-label"), search_value(), row_exists("del-a"), exists(BAR), records()))
         pclick(BAR + " .failure-bar__line", 0.5)
-        check("9c bar: pressing the bar's line (real pointer) shows the row with its strip 'Couldn’t restore' and the filter and search cleared",
-              row_exists("del-a") and strip_text("del-a") == "Couldn’t restore" and snap_filter_chip() is None
-              and ev("return document.querySelector('.search-field__input').value;") == "",
-              (row_exists("del-a"), strip_text("del-a"), snap_filter_chip()))
+        check("9c bar: pressing the bar's line (real pointer) shows the row with its strip 'Couldn’t restore' and clears the filter chip and the search",
+              row_exists("del-a") and strip_text("del-a") == "Couldn’t restore" and snap_filter_chip() is None and search_value() == "",
+              (row_exists("del-a"), strip_text("del-a"), snap_filter_chip(), search_value()))
+        shot_popup("9c-bar-shown")
         check("9c bar: ... the row is outlined (data-outlined) and the bar is gone", attr(R("del-a"), "data-outlined") == "true" and not exists(BAR),
               (attr(R("del-a"), "data-outlined"), exists(BAR)))
         check("9c bar: Show does not dismiss the failed record", (records().get("del-a") or {}).get("status") == "failed", records())
-        shot_popup("9c-bar-shown")
         FAKE.update_mode = "updated"; FAKE.update_delay = 0
         n = n_updates()
         pclick(R("del-a") + " .failure-strip__retry", 0.15)
