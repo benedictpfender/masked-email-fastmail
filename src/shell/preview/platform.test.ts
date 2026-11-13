@@ -143,6 +143,20 @@ describe('preview changes', () => {
     ]);
   });
 
+  it('markSeen sets the flag on failed records only', async () => {
+    const platform = createPreviewPlatform(parsePreviewOptions(''));
+    const failed = { kind: 'disable', patch: { state: 'disabled' }, status: 'failed', at: 1 };
+    await platform.storage.set({
+      [KEYS.changes]: { m1: failed, m2: { ...failed, status: 'pending' }, m3: failed },
+    });
+    await platform.changes.markSeen(['m1', 'm2', 'unknown']);
+    expect(await platform.storage.get<ChangeRecords>(KEYS.changes)).toEqual({
+      m1: { ...failed, seen: true },
+      m2: { ...failed, status: 'pending' },
+      m3: failed,
+    });
+  });
+
   it('a success drops an older failed record of the same alias', async () => {
     const platform = createPreviewPlatform(parsePreviewOptions(''));
     await platform.storage.set({

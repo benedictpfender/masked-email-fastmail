@@ -57,7 +57,7 @@ function makePlatform() {
       sync: () => Promise.resolve(),
     },
     aliases: { create: () => Promise.resolve({ ok: false }) },
-    changes: { apply, dismiss },
+    changes: { apply, dismiss, markSeen: () => Promise.resolve() },
   };
   return { platform, calls, apply, dismiss };
 }

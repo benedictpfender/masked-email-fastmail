@@ -3,10 +3,12 @@ import type { MaskedEmail } from '../../core/types';
 import {
   isChangeMessage,
   isDismissMessage,
+  isSeenMessage,
   isCreateMessage,
   sendChangeMessage,
   sendCreateMessage,
   sendDismissMessage,
+  sendSeenMessage,
 } from './messages';
 
 const create = (options: unknown, type: unknown = 'alias/create') => ({ type, options });
@@ -284,6 +286,26 @@ describe('isDismissMessage', () => {
   });
 });
 
+describe('isSeenMessage', () => {
+  it('accepts a list of non-empty string ids, also an empty list', () => {
+    expect(isSeenMessage({ type: 'changes/seen', ids: ['a'] })).toBe(true);
+    expect(isSeenMessage({ type: 'changes/seen', ids: [] })).toBe(true);
+  });
+
+  it('rejects anything else', () => {
+    expect(isSeenMessage({ type: 'changes/seen', ids: 'a1' })).toBe(false);
+    expect(isSeenMessage({ type: 'changes/seen', ids: { 0: 'a1' } })).toBe(false);
+    expect(isSeenMessage({ type: 'changes/seen', ids: ['a1', ''] })).toBe(false);
+    expect(isSeenMessage({ type: 'changes/seen', ids: ['a1', 5] })).toBe(false);
+    expect(isSeenMessage({ type: 'changes/seen' })).toBe(false);
+    expect(isSeenMessage({ type: 'changes/dismiss', ids: [] })).toBe(false);
+    expect(isSeenMessage({ type: 'changes/seen', ids: ['a1'], extra: 1 })).toBe(false);
+    expect(isSeenMessage(null)).toBe(false);
+    expect(isSeenMessage([])).toBe(false);
+    expect(isSeenMessage(new Map())).toBe(false);
+  });
+});
+
 describe('sendChangeMessage and sendDismissMessage', () => {
   afterEach(() => vi.unstubAllGlobals());
 
@@ -306,12 +328,19 @@ describe('sendChangeMessage and sendDismissMessage', () => {
     expect(spy).toHaveBeenCalledWith({ type: 'changes/dismiss', ids: ['a1', 'b2'] });
   });
 
+  it('sends the typed seen message and resolves', async () => {
+    const spy = stub(() => Promise.resolve(undefined));
+    await expect(sendSeenMessage(['a1', 'b2'])).resolves.toBeUndefined();
+    expect(spy).toHaveBeenCalledWith({ type: 'changes/seen', ids: ['a1', 'b2'] });
+  });
+
   it('swallows a rejected send', async () => {
     stub(() => Promise.reject(new Error('Could not establish connection')));
     await expect(
       sendChangeMessage({ id: 'a1', kind: 'enable', patch: { state: 'enabled' } }),
     ).resolves.toBeUndefined();
     await expect(sendDismissMessage(['a1'])).resolves.toBeUndefined();
+    await expect(sendSeenMessage(['a1'])).resolves.toBeUndefined();
   });
 
   it('ignores whatever the reply is', async () => {

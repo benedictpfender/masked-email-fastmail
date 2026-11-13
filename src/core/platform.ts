@@ -48,6 +48,8 @@ export interface ChangeCommands {
   apply(request: ChangeRequest): Promise<void>;
   /** Removes the `failed` records of these aliases. */
   dismiss(ids: readonly string[]): Promise<void>;
+  /** Marks the `failed` records of these aliases as seen, so the failure bar counts them as shown. */
+  markSeen(ids: readonly string[]): Promise<void>;
 }
 
 export interface Platform {

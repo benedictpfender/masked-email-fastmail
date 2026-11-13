@@ -16,6 +16,8 @@ export interface ChangeRecord {
   patch: ChangePatch;
   status: 'pending' | 'failed';
   at: number;
+  /** Set by `changes/seen` once the popup has shown the failure; a fresh record never has it. */
+  seen?: true;
 }
 
 /** Stored under `KEYS.changes`, keyed by alias id. */

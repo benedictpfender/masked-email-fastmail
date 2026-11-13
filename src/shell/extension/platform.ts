@@ -11,6 +11,7 @@ import {
   sendConnectionMessage,
   sendCreateMessage,
   sendDismissMessage,
+  sendSeenMessage,
 } from './messages';
 import { createExtensionStore } from './storage';
 
@@ -48,6 +49,7 @@ const aliases: AliasCommands = {
 const changes: ChangeCommands = {
   apply: (request) => sendChangeMessage(request),
   dismiss: (ids) => sendDismissMessage(ids),
+  markSeen: (ids) => sendSeenMessage(ids),
 };
 
 export const extensionPlatform: Platform = {
