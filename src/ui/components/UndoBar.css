@@ -1,0 +1,88 @@
+/* An <output>, so it is a status. The bar fills the card that the deleted row leaves, at the head's height, so the list does not jump. */
+.undo-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: calc(var(--row-height) - 2px); /* the card's own 1px borders */
+  padding: 0 6px 0 12px;
+  overflow: hidden; /* the line stays inside the card's rounded corners */
+  border-radius: var(--radius-row);
+  color: var(--ink-2);
+  font-size: var(--text-button);
+}
+
+.undo-bar__icon {
+  display: flex;
+  flex: none;
+  color: var(--faint);
+}
+
+.undo-bar__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.undo-bar__address {
+  color: var(--ink);
+  font-size: var(--text-small);
+}
+
+.undo-bar__button {
+  display: flex;
+  flex: none;
+  gap: 5px;
+  align-items: center;
+  height: var(--quiet-height);
+  padding: 0 var(--quiet-padding);
+  border-radius: var(--radius-quiet);
+  color: var(--accent);
+  font-size: var(--text-button);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.undo-bar__button:hover {
+  background: var(--accent-tint);
+}
+
+/* The undo window: this animation's end expires the bar (R112). */
+@keyframes undo-line {
+  from {
+    transform: scaleX(1);
+  }
+
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.undo-bar__line {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: var(--undo-line-height);
+  background: var(--faint);
+  transform-origin: left;
+  animation: undo-line var(--t-undo) linear forwards;
+}
+
+/* Hover or keyboard focus (R-I): a programmatic focus after a pointer click must not hold the bar. */
+.undo-bar:hover .undo-bar__line,
+.undo-bar:has(:focus-visible) .undo-bar__line {
+  animation-play-state: paused;
+}
+
+/*
+ * Reduced motion hides the shrinking line but must not stop the animation: its end is what
+ * closes the bar, so the window stays 6 s (O39). `visibility`, not `animation: none`.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .undo-bar__line {
+    visibility: hidden;
+  }
+}

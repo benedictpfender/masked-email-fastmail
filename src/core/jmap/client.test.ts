@@ -537,3 +537,223 @@ describe('createMaskedEmail', () => {
     expect(err.message).toBe('JMAP server (HTTP 500)');
   });
 });
+
+describe('updateMaskedEmail', () => {
+  function bodyFor(patch: Record<string, unknown>): string {
+    return JSON.stringify({
+      using: [CORE_CAPABILITY, MASKED_EMAIL_CAPABILITY],
+      methodCalls: [['MaskedEmail/set', { accountId: 'u123', update: { m1: patch } }, '0']],
+    });
+  }
+
+  function setResponse(result: Record<string, unknown>): FetchResponse {
+    return reply(200, { methodResponses: [['MaskedEmail/set', result, '0']] });
+  }
+
+  it('posts the exact MaskedEmail/set update body for a state patch', async () => {
+    const { fetch, calls } = fakeFetch(() =>
+      Promise.resolve(setResponse({ updated: { m1: null } })),
+    );
+    await createJmapClient({ fetch }).updateMaskedEmail(session, 'tok', 'm1', {
+      state: 'disabled',
+    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe(API_URL);
+    expect(calls[0]?.init.method).toBe('POST');
+    expect(calls[0]?.init.headers).toEqual({
+      Authorization: 'Bearer tok',
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+    });
+    expect(calls[0]?.init.body).toBe(bodyFor({ state: 'disabled' }));
+  });
+
+  it('sends an empty description as an empty string', async () => {
+    const { fetch, calls } = fakeFetch(() =>
+      Promise.resolve(setResponse({ updated: { m1: null } })),
+    );
+    await createJmapClient({ fetch }).updateMaskedEmail(session, 'tok', 'm1', { description: '' });
+    expect(calls[0]?.init.body).toBe(bodyFor({ description: '' }));
+  });
+
+  it.each([
+    ['null', null],
+    ['an object', { lastMessageAt: null }],
+  ])('returns updated when updated holds the id (%s)', async (_label, value) => {
+    const { fetch } = fakeFetch(() => Promise.resolve(setResponse({ updated: { m1: value } })));
+    const outcome = await createJmapClient({ fetch }).updateMaskedEmail(session, 'tok', 'm1', {
+      state: 'enabled',
+    });
+    expect(outcome).toBe('updated');
+  });
+
+  it.each([
+    ['notFound', { type: 'notFound' }],
+    ['invalidProperties', { type: 'invalidProperties' }],
+  ])('returns rejected when notUpdated holds the id (%s)', async (_label, error) => {
+    const { fetch } = fakeFetch(() => Promise.resolve(setResponse({ notUpdated: { m1: error } })));
+    const outcome = await createJmapClient({ fetch }).updateMaskedEmail(session, 'tok', 'm1', {
+      state: 'deleted',
+    });
+    expect(outcome).toBe('rejected');
+  });
+
+  it('maps a forbidden method error to no-permission', async () => {
+    const { fetch } = fakeFetch(() =>
+      Promise.resolve(reply(200, { methodResponses: [['error', { type: 'forbidden' }, '0']] })),
+    );
+    const err = await rejection(
+      createJmapClient({ fetch }).updateMaskedEmail(session, 'tok', 'm1', { state: 'enabled' }),
+    );
+    expect(err.kind).toBe('no-permission');
+  });
+
+  it('maps any other method error to bad-response', async () => {
+    const { fetch } = fakeFetch(() =>
+      Promise.resolve(reply(200, { methodResponses: [['error', { type: 'serverFail' }, '0']] })),
+    );
+    const err = await rejection(
+      createJmapClient({ fetch }).updateMaskedEmail(session, 'tok', 'm1', { state: 'enabled' }),
+    );
+    expect(err.kind).toBe('bad-response');
+  });
+
+  it.each([401, 403])('maps HTTP %i to unauthorized', async (status) => {
+    const { fetch } = fakeFetch(() => Promise.resolve(reply(status, {})));
+    const err = await rejection(
+      createJmapClient({ fetch }).updateMaskedEmail(session, 'tok', 'm1', { state: 'enabled' }),
+    );
+    expect(err.kind).toBe('unauthorized');
+    expect(err.httpStatus).toBe(status);
+  });
+
+  it('maps HTTP 500 to server', async () => {
+    const { fetch } = fakeFetch(() => Promise.resolve(reply(500, {})));
+    const err = await rejection(
+      createJmapClient({ fetch }).updateMaskedEmail(session, 'tok', 'm1', { state: 'enabled' }),
+    );
+    expect(err.kind).toBe('server');
+    expect(err.httpStatus).toBe(500);
+  });
+
+  it('reports network when fetch rejects', async () => {
+    const { fetch } = fakeFetch(() => Promise.reject(new TypeError('Failed to fetch')));
+    const err = await rejection(
+      createJmapClient({ fetch }).updateMaskedEmail(session, 'tok', 'm1', { state: 'enabled' }),
+    );
+    expect(err.kind).toBe('network');
+  });
+
+  it('reports timeout when the request outlives timeoutMs', async () => {
+    vi.useFakeTimers();
+    const { fetch } = fakeFetch(
+      ({ init }) =>
+        new Promise<FetchResponse>((_resolve, reject) => {
+          init.signal.addEventListener('abort', () =>
+            reject(new DOMException('aborted', 'AbortError')),
+          );
+        }),
+    );
+    const pending = rejection(
+      createJmapClient({ fetch, timeoutMs: 1000 }).updateMaskedEmail(session, 'tok', 'm1', {
+        state: 'enabled',
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(1000);
+    expect((await pending).kind).toBe('timeout');
+  });
+
+  it.each([
+    ['no methodResponses', {}],
+    ['empty methodResponses', { methodResponses: [] }],
+    ['neither updated nor notUpdated', { methodResponses: [['MaskedEmail/set', {}, '0']] }],
+    [
+      'updated for another id only',
+      { methodResponses: [['MaskedEmail/set', { updated: { m2: null } }, '0']] },
+    ],
+    [
+      'notUpdated for another id only',
+      {
+        methodResponses: [['MaskedEmail/set', { notUpdated: { m2: { type: 'notFound' } } }, '0']],
+      },
+    ],
+    ['unexpected method name', { methodResponses: [['MaskedEmail/get', { list: [] }, '0']] }],
+  ])('reports bad-response for %s', async (_label, body) => {
+    const { fetch } = fakeFetch(() => Promise.resolve(reply(200, body)));
+    const err = await rejection(
+      createJmapClient({ fetch }).updateMaskedEmail(session, 'tok', 'm1', { state: 'enabled' }),
+    );
+    expect(err.kind).toBe('bad-response');
+  });
+
+  it.each(['constructor', 'toString', 'hasOwnProperty', '__proto__'])(
+    'does not read the inherited key %s as updated or rejected',
+    async (id) => {
+      const { fetch } = fakeFetch(() =>
+        Promise.resolve(
+          reply(200, {
+            methodResponses: [
+              ['MaskedEmail/set', { updated: { m2: null }, notUpdated: { m3: {} } }, '0'],
+            ],
+          }),
+        ),
+      );
+      const err = await rejection(
+        createJmapClient({ fetch }).updateMaskedEmail(session, 'tok', id, { state: 'enabled' }),
+      );
+      expect(err.kind).toBe('bad-response');
+    },
+  );
+
+  it('still reads an id that is its own key, even one named like an inherited key', async () => {
+    const { fetch } = fakeFetch(() =>
+      Promise.resolve(
+        reply(
+          200,
+          JSON.parse(
+            '{"methodResponses":[["MaskedEmail/set",{"updated":{"constructor":null}},"0"]]}',
+          ),
+        ),
+      ),
+    );
+    const outcome = await createJmapClient({ fetch }).updateMaskedEmail(
+      session,
+      'tok',
+      'constructor',
+      { state: 'enabled' },
+    );
+    expect(outcome).toBe('updated');
+  });
+
+  it('refuses an untrusted apiUrl before making any request', async () => {
+    const { fetch, calls } = fakeFetch(() =>
+      Promise.resolve(setResponse({ updated: { m1: null } })),
+    );
+    const bad: JmapSession = { ...session, apiUrl: 'https://evil.example/jmap/api/' };
+    const err = await rejection(
+      createJmapClient({ fetch }).updateMaskedEmail(bad, 'tok', 'm1', { state: 'enabled' }),
+    );
+    expect(err.kind).toBe('untrusted-host');
+    expect(calls).toHaveLength(0);
+  });
+
+  it.each<[string, FetchLike]>([
+    ['HTTP 500', () => Promise.resolve(reply(500, {}))],
+    ['HTTP 401', () => Promise.resolve(reply(401, {}))],
+    ['a network failure', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['an empty body', () => Promise.resolve(reply(200, {}))],
+    [
+      'a forbidden method error',
+      () =>
+        Promise.resolve(reply(200, { methodResponses: [['error', { type: 'forbidden' }, '0']] })),
+    ],
+  ])('never puts the token in an error (%s)', async (_label, fetch) => {
+    const err = await rejection(
+      createJmapClient({ fetch }).updateMaskedEmail(session, 'secret-token-123', 'm1', {
+        state: 'enabled',
+      }),
+    );
+    expect(String(err)).not.toContain('secret-token-123');
+    expect(err.message).not.toContain('secret-token-123');
+  });
+});

@@ -1,6 +1,7 @@
 import { isLegalHost } from '../../core/create/host';
 import type { CreateResult } from '../../core/create/service';
 import { MAX_NOTE, PREFIX_PATTERN } from '../../core/create/limits';
+import type { ChangeKind, ChangeRequest } from '../../core/changes/types';
 import type { CreateArgs, MaskedEmail } from '../../core/types';
 
 /** Popup-to-background messages. They may carry the token: never log them. */
@@ -124,4 +125,104 @@ export async function sendCreateMessage(options: CreateArgs): Promise<CreateResu
   if (ok !== true) return FAILED;
   const parsed = parseAlias(alias);
   return parsed === null ? FAILED : { ok: true, alias: parsed };
+}
+
+/** Popup-to-background row action (R105). Carries a note: never log it. */
+export interface ChangeMessage {
+  type: 'alias/change';
+  request: ChangeRequest;
+}
+
+/** Popup-to-background removal of failure records (R105). */
+export interface DismissMessage {
+  type: 'changes/dismiss';
+  ids: string[];
+}
+
+const CHANGE_KINDS: ReadonlySet<string> = new Set<ChangeKind>([
+  'enable',
+  'disable',
+  'delete',
+  'restore',
+  'undo',
+  'note',
+]);
+
+/** The one-key `{ state }` patches each kind may carry; `note` carries `{ description }`. */
+const STATES_BY_KIND: Readonly<Record<string, readonly string[]>> = {
+  enable: ['enabled'],
+  restore: ['enabled'],
+  disable: ['disabled'],
+  delete: ['deleted'],
+  undo: ['enabled', 'disabled'],
+};
+
+const hasOnlyKeys = (value: Record<string, unknown>, keys: readonly string[]): boolean => {
+  const own = Object.keys(value);
+  return own.length === keys.length && keys.every((key) => own.includes(key));
+};
+
+function fitsKind(kind: string, patch: Record<string, unknown>): boolean {
+  if (kind === 'note') {
+    const { description } = patch;
+    return (
+      hasOnlyKeys(patch, ['description']) &&
+      typeof description === 'string' &&
+      description.length <= MAX_NOTE
+    );
+  }
+  const states = STATES_BY_KIND[kind];
+  const { state } = patch;
+  return (
+    states !== undefined &&
+    hasOnlyKeys(patch, ['state']) &&
+    typeof state === 'string' &&
+    states.includes(state)
+  );
+}
+
+/** Strict (R105): the background sends this on to Fastmail, so anything unexpected is dropped. */
+export function isChangeMessage(value: unknown): value is ChangeMessage {
+  if (!isPlainObject(value) || !hasOnlyKeys(value, ['type', 'request'])) return false;
+  if (value['type'] !== 'alias/change') return false;
+  const request = value['request'];
+  if (!isPlainObject(request) || !hasOnlyKeys(request, ['id', 'kind', 'patch'])) return false;
+  const { id, kind, patch } = request;
+  return (
+    typeof id === 'string' &&
+    id !== '' &&
+    typeof kind === 'string' &&
+    CHANGE_KINDS.has(kind) &&
+    isPlainObject(patch) &&
+    fitsKind(kind, patch)
+  );
+}
+
+export function isDismissMessage(value: unknown): value is DismissMessage {
+  if (!isPlainObject(value) || !hasOnlyKeys(value, ['type', 'ids'])) return false;
+  const ids = value['ids'];
+  return (
+    value['type'] === 'changes/dismiss' &&
+    Array.isArray(ids) &&
+    ids.every((id) => typeof id === 'string' && id !== '')
+  );
+}
+
+/** The reply (sent once the job has ended) carries nothing; the outcome is read from storage. */
+export async function sendChangeMessage(request: ChangeRequest): Promise<void> {
+  try {
+    const message: ChangeMessage = { type: 'alias/change', request };
+    await browser.runtime.sendMessage(message);
+  } catch {
+    // Swallowed on purpose.
+  }
+}
+
+export async function sendDismissMessage(ids: readonly string[]): Promise<void> {
+  try {
+    const message: DismissMessage = { type: 'changes/dismiss', ids: [...ids] };
+    await browser.runtime.sendMessage(message);
+  } catch {
+    // Swallowed on purpose.
+  }
 }

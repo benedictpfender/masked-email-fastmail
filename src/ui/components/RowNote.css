@@ -1,0 +1,93 @@
+/* Text and field share the line's icon column and gap; only the field adds its 30 px box. */
+.row-note {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.row-note__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--details-icon);
+  color: var(--muted);
+}
+
+.row-note__button {
+  flex: 1;
+  min-width: 0;
+  min-height: 1lh;
+  border-radius: var(--radius-quiet);
+  color: var(--ink);
+  font-size: var(--text-body);
+  text-align: left;
+}
+
+.row-note__text {
+  display: block;
+  overflow: hidden;
+  border-bottom: 1px dashed var(--faint);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.row-note__text[data-empty='true'] {
+  color: var(--text-faint);
+}
+
+.row-note__button:hover .row-note__text {
+  border-bottom-color: var(--ink);
+}
+
+.row-note__text mark {
+  background: var(--warning-match);
+  color: var(--ink);
+  border-radius: var(--radius-mark);
+}
+
+.row-note--field {
+  height: var(--row-field-height);
+  padding: 0 var(--quiet-padding);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-quiet);
+  background: var(--surface);
+  box-shadow: var(--focus-glow);
+}
+
+.row-note__input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0; /* the box shows focus through its own accent border and glow */
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-body);
+}
+
+.row-note__input::placeholder {
+  color: var(--text-faint);
+  opacity: 1;
+}
+
+.row-note-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--create-note-gap);
+  min-width: 0;
+}
+
+.row-note__count {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: var(--text-badge);
+}
+
+.row-note__count[data-full='true'] {
+  color: var(--warning-text);
+}

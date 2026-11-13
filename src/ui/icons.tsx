@@ -236,3 +236,12 @@ export function WarningIcon(props: IconProps) {
     </Icon>
   );
 }
+
+/** A curved arrow turning back: Undo on the bar and Restore in a deleted row's footer. */
+export function UndoIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M6 3.5 2.5 7 6 10.5M2.5 7h7a3.5 3.5 0 0 1 0 7H7" />
+    </Icon>
+  );
+}

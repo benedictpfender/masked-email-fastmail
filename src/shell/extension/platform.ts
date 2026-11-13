@@ -1,11 +1,17 @@
 import type {
   AliasCommands,
+  ChangeCommands,
   Clipboard,
   ConnectionCommands,
   CurrentSite,
   Platform,
 } from '../../core/platform';
-import { sendConnectionMessage, sendCreateMessage } from './messages';
+import {
+  sendChangeMessage,
+  sendConnectionMessage,
+  sendCreateMessage,
+  sendDismissMessage,
+} from './messages';
 import { createExtensionStore } from './storage';
 
 const clipboard: Clipboard = {
@@ -39,10 +45,16 @@ const aliases: AliasCommands = {
   create: (args) => sendCreateMessage(args),
 };
 
+const changes: ChangeCommands = {
+  apply: (request) => sendChangeMessage(request),
+  dismiss: (ids) => sendDismissMessage(ids),
+};
+
 export const extensionPlatform: Platform = {
   storage: createExtensionStore({ hideSecrets: true }),
   clipboard,
   currentSite,
   commands,
   aliases,
+  changes,
 };

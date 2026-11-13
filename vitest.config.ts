@@ -1,4 +1,4 @@
-import { playwright } from '@vitest/browser-playwright';
+import { defineBrowserCommand, playwright } from '@vitest/browser-playwright';
 import { defineConfig } from 'vitest/config';
 
 // Plain Vitest, deliberately without the WXT plugin: core tests must pass with no
@@ -38,6 +38,12 @@ export default defineConfig({
             headless: true,
             provider: playwright(),
             instances: [{ browser: 'firefox' }],
+            commands: {
+              // Lets a UI test check what the rows do under prefers-reduced-motion (O39).
+              setReducedMotion: defineBrowserCommand<[reduce: boolean]>(async (ctx, reduce) => {
+                await ctx.page.emulateMedia({ reducedMotion: reduce ? 'reduce' : 'no-preference' });
+              }),
+            },
           },
         },
       },

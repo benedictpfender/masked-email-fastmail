@@ -1,3 +1,4 @@
+import type { ChangeRequest } from './changes/types';
 import type { CreateResult } from './create/service';
 import type { CreateArgs } from './types';
 
@@ -39,6 +40,16 @@ export interface AliasCommands {
   create(args: CreateArgs): Promise<CreateResult>;
 }
 
+/**
+ * Row actions run in the background (O32, R105). Each call resolves when the background has
+ * ended the job (or the message could not be delivered); the outcome is read from storage.
+ */
+export interface ChangeCommands {
+  apply(request: ChangeRequest): Promise<void>;
+  /** Removes the `failed` records of these aliases. */
+  dismiss(ids: readonly string[]): Promise<void>;
+}
+
 export interface Platform {
   /** Non-secret state only (cache, sort, failures). The token never passes through here in the UI. */
   storage: KeyValueStore;
@@ -46,4 +57,5 @@ export interface Platform {
   currentSite: CurrentSite;
   commands: ConnectionCommands;
   aliases: AliasCommands;
+  changes: ChangeCommands;
 }

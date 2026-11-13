@@ -14,6 +14,11 @@ export interface ListViewInput {
   /** Raw search text (normalised inside). */
   query: string;
   justCreatedId: string | null;
+  /**
+   * Rows the user just acted on (R108). A held row stays in its natural group although it no
+   * longer matches the filter or the search; it is left out of the group header counts.
+   */
+  heldIds?: ReadonlySet<string>;
 }
 
 export type GroupId = 'just-created' | 'site' | 'other' | 'results';
@@ -71,16 +76,20 @@ function emptyTextFor(rows: readonly MaskedEmail[], text: string): string | null
 }
 
 function buildResults(pool: readonly MaskedEmail[], input: ListViewInput, q: string): ListGroup {
+  const matching = (alias: MaskedEmail): boolean =>
+    matchesFilter(alias, input.filter) && matchesQuery(alias, q);
+  const held = (alias: MaskedEmail): boolean => input.heldIds?.has(alias.id) === true;
   const rows = pool
-    .filter((alias) => matchesFilter(alias, input.filter) && matchesQuery(alias, q))
+    .filter((alias) => matching(alias) || held(alias))
     .toSorted(compareAliases(input.sort));
+  const matches = rows.filter(matching).length;
   const quoted = `“${input.query.trim()}”`;
   const word = FILTER_WORD[input.filter];
   return {
     id: 'results',
     label: 'Results',
     tile: null,
-    countText: plural(rows.length, 'match', 'matches'),
+    countText: plural(matches, 'match', 'matches'),
     collapsible: false,
     showsSortChip: true,
     rows,
@@ -146,12 +155,22 @@ export function buildListView(input: ListViewInput): ListView {
     return key;
   };
 
+  // Held rows that no longer match the filter stay in their group but are not counted (R108).
   const siteRows: MaskedEmail[] = [];
   const otherRows: MaskedEmail[] = [];
+  let siteMatching = 0;
+  let otherMatching = 0;
   for (const alias of pool) {
-    if (alias === justCreated || !matchesFilter(alias, filter)) continue;
-    if (site !== null && keyOf(alias) === site.key) siteRows.push(alias);
-    else otherRows.push(alias);
+    if (alias === justCreated) continue;
+    const matches = matchesFilter(alias, filter);
+    if (!matches && input.heldIds?.has(alias.id) !== true) continue;
+    if (site !== null && keyOf(alias) === site.key) {
+      siteRows.push(alias);
+      if (matches) siteMatching += 1;
+    } else {
+      otherRows.push(alias);
+      if (matches) otherMatching += 1;
+    }
   }
   siteRows.sort(compare);
   otherRows.sort(compare);
@@ -165,7 +184,7 @@ export function buildListView(input: ListViewInput): ListView {
     keyOf(justCreated) === site.key
       ? 1
       : 0;
-  const siteCount = siteRows.length + justOnSite;
+  const siteCount = siteMatching + justOnSite;
 
   if (site !== null) {
     groups.push({
@@ -198,7 +217,7 @@ export function buildListView(input: ListViewInput): ListView {
     id: 'other',
     label: site !== null ? 'Other aliases' : 'All aliases',
     tile: null,
-    countText: plural(otherRows.length, 'alias', 'aliases'),
+    countText: plural(otherMatching, 'alias', 'aliases'),
     collapsible: true,
     showsSortChip: site === null,
     rows: otherRows,

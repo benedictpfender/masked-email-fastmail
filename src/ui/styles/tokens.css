@@ -105,6 +105,10 @@
   --create-line-icon-gap: 8px; /* between a panel line's icon and its text */
   --create-failure-height: 30px;
   --footer-height: 36px;
+  --row-field-height: 30px; /* the row note field, and the least height of an expanded row's footer (§5.1) */
+  --undo-line-height: 2px; /* the line along the bottom of the Undo bar (§5.1) */
+  --highlight-pad-y: 3px; /* padding of a highlighted detail line; a negative margin of the same size keeps it in place */
+  --highlight-pad-x: 6px;
   --menu-item-height: 30px;
   --quiet-height: 24px;
   --section-height: 28px;

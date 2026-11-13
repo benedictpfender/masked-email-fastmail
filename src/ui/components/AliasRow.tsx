@@ -1,11 +1,52 @@
-import { memo, useId, type CSSProperties, type ReactNode } from 'react';
+import { memo, useEffect, useId, useRef, type CSSProperties, type ReactNode } from 'react';
 import type { MaskedEmail } from '../../core/types';
 import { highlight } from '../../core/list/search';
 import { formatDateTime, relativeLong, relativeShort } from '../../core/relativeTime';
 import { siteHost, siteKey, tileLetterFromKey } from '../../core/site';
 import { tileColour } from '../../core/tile';
-import { BlockIcon, ChevronDownIcon, GlobeIcon, MailIcon, NoteIcon } from '../icons';
+import { CONFIRM_TEXT } from '../../core/changes/wording';
+import {
+  BlockIcon,
+  ChevronDownIcon,
+  DeletedIcon,
+  GlobeIcon,
+  MailIcon,
+  NoteIcon,
+  UndoIcon,
+} from '../icons';
+import { FailureStrip } from './FailureStrip';
+import { RowNote } from './RowNote';
+import { UndoBar } from './UndoBar';
 import './AliasRow.css';
+
+/** What a row shows beyond the alias itself (R104, R107, R113); the hook computes it. */
+export interface RowState {
+  /** The Undo bar replaces the card. */
+  undo: boolean;
+  /** The "Still getting mail" confirmation is open. */
+  confirming: boolean;
+  /** The strip's wording, or null for no strip. */
+  failure: string | null;
+}
+
+/**
+ * Everything a row can do. One stable object (not a closure per render) so `memo` can skip rows
+ * that did not change; the handlers take the row's own id or alias.
+ */
+export interface RowActions {
+  onSwitch: (alias: MaskedEmail) => void;
+  onDelete: (alias: MaskedEmail) => void;
+  onDeleteAnyway: (alias: MaskedEmail) => void;
+  onCancelDelete: () => void;
+  onUndo: (id: string) => void;
+  onUndoExpired: (id: string) => void;
+  onRestore: (alias: MaskedEmail) => void;
+  onSaveNote: (alias: MaskedEmail, text: string) => void;
+  onRetry: (id: string) => void;
+  onDismissFailure: (id: string) => void;
+  /** The row was used (chevron, copy target, note), which replaces or dismisses its strip (R113). */
+  onUse: (id: string) => void;
+}
 
 interface AliasRowProps {
   alias: MaskedEmail;
@@ -19,6 +60,8 @@ interface AliasRowProps {
   onCopy: (alias: MaskedEmail) => unknown;
   feedback: 'copied' | 'copy-failed' | null;
   justCreated: boolean;
+  row: RowState;
+  actions: RowActions;
 }
 
 /** A style object that may carry the tile's custom property, without a type assertion. */
@@ -37,16 +80,30 @@ function Highlighted({ text, query }: { text: string; query: string }) {
   });
 }
 
-function DetailLine({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+function DetailLine({
+  icon,
+  warn = false,
+  children,
+}: {
+  icon: ReactNode;
+  /** The yellow highlight of a delete that asks first (handoff §5.1). */
+  warn?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <div className="alias-row__line">
+    <div className={warn ? 'alias-row__line alias-row__line--warn' : 'alias-row__line'}>
       <span className="alias-row__line-icon">{icon}</span>
       {children}
     </div>
   );
 }
 
-/** Alias row, handoff §5.1: collapsed card plus read-only details (step 5 adds editing and delete). */
+/**
+ * Alias row, handoff §5.1: the collapsed card (tile, address, switch, copy), the expanded details
+ * (note editor, delete or restore footer, confirm for an alias with recent mail), the Undo bar that
+ * replaces the card after a delete, and the failure strip. It holds no state about the change
+ * itself: `row` and `actions` come from the popup's rows hook, and it only restores focus (R109).
+ */
 export const AliasRow = memo(function AliasRow({
   alias,
   now,
@@ -56,13 +113,30 @@ export const AliasRow = memo(function AliasRow({
   onCopy,
   feedback,
   justCreated,
+  row,
+  actions,
 }: AliasRowProps) {
   const detailsId = useId();
+  // Where focus goes once the action just taken has changed the row (R109): the control it was on
+  // is gone by then. Set in the handler, used after the next render, then forgotten.
+  const copyRef = useRef<HTMLButtonElement>(null);
+  const undoRef = useRef<HTMLButtonElement>(null);
+  const deleteRef = useRef<HTMLButtonElement>(null);
+  const focusAfter = useRef<'undo' | 'copy' | 'delete' | null>(null);
+  useEffect(() => {
+    const target = focusAfter.current;
+    focusAfter.current = null;
+    if (target === 'undo') undoRef.current?.focus();
+    else if (target === 'copy') copyRef.current?.focus();
+    else if (target === 'delete') deleteRef.current?.focus();
+  });
   const copy = () => {
     onCopy(alias);
+    actions.onUse(alias.id);
   };
   const toggleExpand = () => {
     onToggleExpand(alias.id);
+    actions.onUse(alias.id);
   };
   const enabled = alias.state === 'enabled';
   const deleted = alias.state === 'deleted';
@@ -83,15 +157,36 @@ export const AliasRow = memo(function AliasRow({
   const feedbackText =
     feedback === 'copied' ? '✓ Copied' : feedback === 'copy-failed' ? 'Couldn’t copy' : '';
 
+  if (row.undo) {
+    return (
+      <li className="alias-row" data-alias-id={alias.id} data-state={alias.state} data-undo="true">
+        <UndoBar
+          address={alias.email}
+          buttonRef={undoRef}
+          onUndo={() => {
+            focusAfter.current = 'copy';
+            actions.onUndo(alias.id);
+          }}
+          onExpired={() => {
+            actions.onUndoExpired(alias.id);
+          }}
+        />
+      </li>
+    );
+  }
+
   return (
     <li
       className="alias-row"
+      data-alias-id={alias.id}
       data-state={alias.state}
       data-expanded={expanded}
       data-just-created={justCreated}
+      data-failed={row.failure !== null}
     >
       <div className="alias-row__head">
         <button
+          ref={copyRef}
           type="button"
           className="alias-row__copy"
           aria-label={`Copy ${alias.email}`}
@@ -136,6 +231,9 @@ export const AliasRow = memo(function AliasRow({
             aria-label={enabled ? 'Disable alias' : 'Enable alias'}
             title={enabled ? 'Active · click to disable' : 'Disabled · click to enable'}
             className="alias-row__switch"
+            onClick={() => {
+              actions.onSwitch(alias);
+            }}
           >
             <span className="switch__track">
               <span className="switch__knob" />
@@ -153,46 +251,134 @@ export const AliasRow = memo(function AliasRow({
           <ChevronDownIcon />
         </button>
       </div>
+      {row.failure !== null && (
+        <FailureStrip
+          text={row.failure}
+          onRetry={() => {
+            actions.onRetry(alias.id);
+          }}
+          onDismiss={() => {
+            actions.onDismissFailure(alias.id);
+          }}
+        />
+      )}
       <div id={detailsId} className="alias-row__details" hidden={!expanded}>
-        <DetailLine icon={<NoteIcon size={14} />}>
-          {alias.description === '' ? (
-            <span className="alias-row__empty">No note</span>
+        <div className="alias-row__lines">
+          {deleted ? (
+            <DetailLine icon={<NoteIcon size={14} />}>
+              {alias.description === '' ? (
+                <span className="alias-row__empty">No note</span>
+              ) : (
+                <span className="alias-row__line-text">
+                  <Highlighted text={alias.description} query={query} />
+                </span>
+              )}
+            </DetailLine>
           ) : (
-            <span className="alias-row__line-text">
+            <RowNote
+              value={alias.description}
+              onStart={() => {
+                actions.onUse(alias.id);
+              }}
+              onSave={(text) => {
+                actions.onSaveNote(alias, text);
+              }}
+            >
               <Highlighted text={alias.description} query={query} />
-            </span>
+            </RowNote>
           )}
-        </DetailLine>
-        <DetailLine icon={<GlobeIcon size={14} />}>
-          {host === null ? (
-            <span className="alias-row__empty">No site</span>
-          ) : (
-            <span className="alias-row__line-text mono">{host}</span>
-          )}
-        </DetailLine>
-        <DetailLine icon={<MailIcon size={14} />}>
-          {lastMail === null ? (
-            <span className="alias-row__line-text">No mail yet</span>
-          ) : (
-            <span className="alias-row__line-text" title={formatDateTime(lastMail)}>
-              Last mail {lowerFirst(relativeLong(lastMail, now))}
-            </span>
-          )}
-        </DetailLine>
-        {alias.state === 'disabled' && (
-          <DetailLine icon={<BlockIcon size={14} />}>
-            <span className="alias-row__line-text">Disabled · mail goes to Trash</span>
+          <DetailLine icon={<GlobeIcon size={14} />}>
+            {host === null ? (
+              <span className="alias-row__empty">No site</span>
+            ) : (
+              <span className="alias-row__line-text mono">{host}</span>
+            )}
           </DetailLine>
-        )}
-        {deleted && (
-          <DetailLine icon={<BlockIcon size={14} />}>
-            <span className="alias-row__line-text alias-row__line-text--danger">
-              Deleted · mail bounces
-            </span>
+          <DetailLine icon={<MailIcon size={14} />} warn={row.confirming}>
+            {lastMail === null ? (
+              <span className="alias-row__line-text">No mail yet</span>
+            ) : (
+              <span className="alias-row__line-text" title={formatDateTime(lastMail)}>
+                Last mail {lowerFirst(relativeLong(lastMail, now))}
+              </span>
+            )}
           </DetailLine>
-        )}
-        <div className="alias-row__created" title={formatDateTime(created)}>
-          Created {lowerFirst(relativeLong(created, now))}
+          {alias.state === 'disabled' && (
+            <DetailLine icon={<BlockIcon size={14} />}>
+              <span className="alias-row__line-text">Disabled · mail goes to Trash</span>
+            </DetailLine>
+          )}
+          {deleted && (
+            <DetailLine icon={<BlockIcon size={14} />}>
+              <span className="alias-row__line-text alias-row__line-text--danger">
+                Deleted · mail bounces
+              </span>
+            </DetailLine>
+          )}
+        </div>
+        <div className="alias-row__footer">
+          {row.confirming && !deleted ? (
+            <>
+              <span className="visually-hidden" role="alert">
+                {CONFIRM_TEXT}
+              </span>
+              <button
+                type="button"
+                className="alias-row__action alias-row__action--cancel"
+                onClick={() => {
+                  focusAfter.current = 'delete';
+                  actions.onCancelDelete();
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="alias-row__action alias-row__action--danger"
+                onClick={() => {
+                  focusAfter.current = 'undo';
+                  actions.onDeleteAnyway(alias);
+                }}
+              >
+                <DeletedIcon size={14} />
+                Delete anyway
+              </button>
+            </>
+          ) : (
+            <>
+              <span className="alias-row__created" title={formatDateTime(created)}>
+                Created {lowerFirst(relativeLong(created, now))}
+              </span>
+              {deleted ? (
+                <button
+                  type="button"
+                  className="alias-row__action alias-row__action--restore"
+                  onClick={() => {
+                    focusAfter.current = 'copy';
+                    actions.onRestore(alias);
+                  }}
+                >
+                  <UndoIcon size={14} />
+                  Restore
+                </button>
+              ) : (
+                <button
+                  ref={deleteRef}
+                  type="button"
+                  className="alias-row__action alias-row__action--danger"
+                  aria-label="Delete alias"
+                  title="Delete alias (you can undo)"
+                  onClick={() => {
+                    focusAfter.current = 'undo';
+                    actions.onDelete(alias);
+                  }}
+                >
+                  <DeletedIcon size={14} />
+                  Delete
+                </button>
+              )}
+            </>
+          )}
         </div>
       </div>
     </li>

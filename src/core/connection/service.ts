@@ -1,5 +1,6 @@
 import type { JmapClient, JmapSession } from '../jmap/client';
 import { JmapError } from '../jmap/errors';
+import type { Lock } from '../lock';
 import type { KeyValueStore } from '../platform';
 import type { MaskedEmail } from '../types';
 import { statusForError } from './errors';
@@ -34,8 +35,10 @@ export function createConnectionService(deps: {
   store: KeyValueStore;
   client: JmapClient;
   now: () => number;
+  /** Guards the final read and write of `aliases` against the change and create services, and the store writes of `saveToken` and `clearToken` (R115). */
+  lock: Lock;
 }): ConnectionService {
-  const { store, client, now } = deps;
+  const { store, client, now, lock } = deps;
 
   async function readConnection(): Promise<ConnectionState> {
     return (await store.get<ConnectionState>(KEYS.connection)) ?? INITIAL_CONNECTION;
@@ -103,52 +106,71 @@ export function createConnectionService(deps: {
     try {
       const session = await client.getSession(token);
       const aliases = await client.getMaskedEmails(session, token);
-      await store.set({
-        [KEYS.token]: token,
-        [KEYS.session]: session,
-        [KEYS.aliases]: aliases,
-        [KEYS.connection]: {
-          status: 'connected',
-          account: session.username,
-          lastSyncedAt: now(),
-          syncingSince: null,
-          errorDetail: null,
-        } satisfies ConnectionState,
+      // A new account has no use for the old one's notes of changes (R103). The store writes
+      // are locked, so a settle of the old account cannot land between them (R115).
+      await lock.run(async () => {
+        await store.remove([KEYS.changes]);
+        await store.set({
+          [KEYS.token]: token,
+          [KEYS.session]: session,
+          [KEYS.aliases]: aliases,
+          [KEYS.connection]: {
+            status: 'connected',
+            account: session.username,
+            lastSyncedAt: now(),
+            syncingSince: null,
+            errorDetail: null,
+          } satisfies ConnectionState,
+        });
       });
     } catch (error) {
       const { status, errorDetail } = statusForError(error);
       if (status === 'invalid-token' || status === 'no-permission') {
-        // The token is wrong: drop it and its session, but keep the cached aliases.
-        await store.remove([KEYS.token, KEYS.session]);
-        await store.set({
-          [KEYS.connection]: {
-            ...INITIAL_CONNECTION,
-            status,
-            errorDetail,
-            lastSyncedAt: previous.lastSyncedAt,
-          } satisfies ConnectionState,
+        // The token is wrong: drop it and its session, but keep the cached aliases. The
+        // change records go too: a `pending` one would show a patched row until the next start.
+        await lock.run(async () => {
+          await store.remove([KEYS.token, KEYS.session, KEYS.changes]);
+          await store.set({
+            [KEYS.connection]: {
+              ...INITIAL_CONNECTION,
+              status,
+              errorDetail,
+              lastSyncedAt: previous.lastSyncedAt,
+            } satisfies ConnectionState,
+          });
         });
       } else {
         // The token could not be verified. Keep it so a retry can use it, but drop the
         // session: it may belong to the previous token's account.
-        await store.remove([KEYS.session]);
-        await store.set({
-          [KEYS.token]: token,
-          [KEYS.connection]: {
-            ...previous,
-            status,
-            errorDetail,
-            syncingSince: null,
-            account: null,
-          } satisfies ConnectionState,
+        await lock.run(async () => {
+          await store.remove([KEYS.session]);
+          await store.set({
+            [KEYS.token]: token,
+            [KEYS.connection]: {
+              ...previous,
+              status,
+              errorDetail,
+              syncingSince: null,
+              account: null,
+            } satisfies ConnectionState,
+          });
         });
       }
     }
   }
 
   async function clearToken(): Promise<void> {
-    await store.remove([KEYS.token, KEYS.session, KEYS.aliases, KEYS.unseenCreateId]);
-    await store.set({ [KEYS.connection]: INITIAL_CONNECTION });
+    // Locked, so a settle in flight cannot write the old account's rows or records back (R115).
+    await lock.run(async () => {
+      await store.remove([
+        KEYS.token,
+        KEYS.session,
+        KEYS.aliases,
+        KEYS.unseenCreateId,
+        KEYS.changes,
+      ]);
+      await store.set({ [KEYS.connection]: INITIAL_CONNECTION });
+    });
   }
 
   async function sync(): Promise<void> {
@@ -206,18 +228,22 @@ export function createConnectionService(deps: {
           aliases = await client.getMaskedEmails(session, token);
         }
       }
-      if (!(await isCurrent())) return;
-      // A create may have cached an alias while the fetch ran (R79); keep it.
-      const cachedNow = (await store.get<MaskedEmail[]>(KEYS.aliases)) ?? [];
-      await store.set({
-        [KEYS.aliases]: mergeSyncResult(aliases, cachedAtStart, cachedNow),
-        [KEYS.connection]: {
-          status: 'connected',
-          account: session.username,
-          lastSyncedAt: now(),
-          syncingSince: null,
-          errorDetail: null,
-        } satisfies ConnectionState,
+      // One flat locked section, with no request in it (R115). The token check is inside it,
+      // so a clearToken or saveToken that landed first makes this write nothing.
+      await lock.run(async () => {
+        if (!(await isCurrent())) return;
+        // A create or a settled change may have cached a row while the fetch ran (R79, O37).
+        const cachedNow = (await store.get<MaskedEmail[]>(KEYS.aliases)) ?? [];
+        await store.set({
+          [KEYS.aliases]: mergeSyncResult(aliases, cachedAtStart, cachedNow),
+          [KEYS.connection]: {
+            status: 'connected',
+            account: session.username,
+            lastSyncedAt: now(),
+            syncingSince: null,
+            errorDetail: null,
+          } satisfies ConnectionState,
+        });
       });
     } catch (error) {
       if (!(await isCurrent())) return;

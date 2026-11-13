@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KEYS } from '../../core/connection/state';
+import type { ChangeRecords } from '../../core/changes/types';
 import type { MaskedEmail } from '../../core/types';
 import { createPreviewPlatform, parsePreviewOptions } from './platform';
 
@@ -8,6 +9,14 @@ describe('parsePreviewOptions createFail', () => {
     expect(parsePreviewOptions('').createFails).toBe(false);
     expect(parsePreviewOptions('?createFail=0').createFails).toBe(false);
     expect(parsePreviewOptions('?createFail=1').createFails).toBe(true);
+  });
+});
+
+describe('parsePreviewOptions changeFail', () => {
+  it('is off by default and on for ?changeFail=1', () => {
+    expect(parsePreviewOptions('').changeFails).toBe(false);
+    expect(parsePreviewOptions('?changeFail=0').changeFails).toBe(false);
+    expect(parsePreviewOptions('?changeFail=1').changeFails).toBe(true);
   });
 });
 
@@ -60,5 +69,97 @@ describe('preview aliases.create', () => {
     await vi.advanceTimersByTimeAsync(900);
     await expect(pending).resolves.toEqual({ ok: false });
     expect(await platform.storage.get<MaskedEmail[]>(KEYS.aliases)).toEqual(before);
+  });
+});
+
+describe('preview changes', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  const row = async (platform: ReturnType<typeof createPreviewPlatform>, id: string) =>
+    (await platform.storage.get<MaskedEmail[]>(KEYS.aliases))?.find((item) => item.id === id);
+
+  it('patches the row after a short delay and leaves no record', async () => {
+    const platform = createPreviewPlatform(parsePreviewOptions(''));
+    const before = await row(platform, 'm1');
+    const pending = platform.changes.apply({
+      id: 'm1',
+      kind: 'disable',
+      patch: { state: 'disabled' },
+    });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await row(platform, 'm1')).toEqual(before);
+    await vi.advanceTimersByTimeAsync(1000);
+    await pending;
+    expect(await row(platform, 'm1')).toEqual({ ...before, state: 'disabled' });
+    expect(await platform.storage.get(KEYS.changes)).toBeUndefined();
+  });
+
+  it('edits the note and keeps the other rows', async () => {
+    const platform = createPreviewPlatform(parsePreviewOptions(''));
+    const other = await row(platform, 'm2');
+    const pending = platform.changes.apply({
+      id: 'm1',
+      kind: 'note',
+      patch: { description: 'Work' },
+    });
+    await vi.advanceTimersByTimeAsync(1000);
+    await pending;
+    expect((await row(platform, 'm1'))?.description).toBe('Work');
+    expect(await row(platform, 'm2')).toEqual(other);
+  });
+
+  it('with ?changeFail=1 writes a failed record and leaves the row', async () => {
+    const platform = createPreviewPlatform(parsePreviewOptions('?changeFail=1'));
+    const before = await row(platform, 'm1');
+    const pending = platform.changes.apply({
+      id: 'm1',
+      kind: 'disable',
+      patch: { state: 'disabled' },
+    });
+    await vi.advanceTimersByTimeAsync(1000);
+    await pending;
+    expect(await row(platform, 'm1')).toEqual(before);
+    expect(await platform.storage.get<ChangeRecords>(KEYS.changes)).toEqual({
+      m1: {
+        kind: 'disable',
+        patch: { state: 'disabled' },
+        status: 'failed',
+        at: expect.any(Number),
+      },
+    });
+  });
+
+  it('dismiss removes the failed records of the given ids only', async () => {
+    const platform = createPreviewPlatform(parsePreviewOptions('?changeFail=1'));
+    const pending = ['m1', 'm2'].map((id) =>
+      platform.changes.apply({ id, kind: 'enable', patch: { state: 'enabled' } }),
+    );
+    await vi.advanceTimersByTimeAsync(1000);
+    await Promise.all(pending);
+    await platform.changes.dismiss(['m1', 'unknown']);
+    expect(Object.keys((await platform.storage.get<ChangeRecords>(KEYS.changes)) ?? {})).toEqual([
+      'm2',
+    ]);
+  });
+
+  it('a success drops an older failed record of the same alias', async () => {
+    const platform = createPreviewPlatform(parsePreviewOptions(''));
+    await platform.storage.set({
+      [KEYS.changes]: {
+        m1: { kind: 'disable', patch: { state: 'disabled' }, status: 'failed', at: 1 },
+        m2: { kind: 'disable', patch: { state: 'disabled' }, status: 'failed', at: 1 },
+      },
+    });
+    const pending = platform.changes.apply({
+      id: 'm1',
+      kind: 'enable',
+      patch: { state: 'enabled' },
+    });
+    await vi.advanceTimersByTimeAsync(1000);
+    await pending;
+    expect(Object.keys((await platform.storage.get<ChangeRecords>(KEYS.changes)) ?? {})).toEqual([
+      'm2',
+    ]);
   });
 });

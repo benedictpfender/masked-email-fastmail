@@ -11,6 +11,8 @@ export const KEYS = {
   listSort: 'listSort',
   /** Id of an alias created while no popup was waiting for it; the next popup pins it (O27, R96). */
   unseenCreateId: 'unseenCreateId',
+  /** One record per alias with a row action in flight or failed; only the background writes it (O32, R103). */
+  changes: 'changes',
 } as const;
 export const SECRET_KEYS: readonly string[] = [KEYS.token];
 export const DEFAULT_ADDRESS_DOMAIN = 'fastmail.com';
