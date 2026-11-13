@@ -11,11 +11,13 @@ import type { ChangeRecords } from '../core/changes/types';
 import type { CreateArgs, MaskedEmail } from '../core/types';
 import { AliasList } from './components/AliasList';
 import { CreateBar } from './components/CreateBar';
+import { FailureBar } from './components/FailureBar';
 import { Footer } from './components/Footer';
 import { FunnelMenu } from './components/FunnelMenu';
 import { SearchField } from './components/SearchField';
 import { Settings } from './components/Settings';
 import { useCreate } from './hooks/useCreate';
+import { useFailureNotices } from './hooks/useFailureNotices';
 import { useListView } from './hooks/useListView';
 import { useNow } from './hooks/useNow';
 import { useRowActions } from './hooks/useRowActions';
@@ -26,19 +28,25 @@ import './App.css';
 
 type View = 'list' | 'settings';
 
+function noop(): void {}
+
 const NO_ALIASES: MaskedEmail[] = [];
 const NO_CHANGES: ChangeRecords = {};
 const STALE_AFTER_MS = 60_000;
 const AUTO_RETRY_MS = 30_000;
 const JUST_SYNCED_MS = 2_500;
+const NO_VISIBLE: ReadonlyMap<string, boolean> = new Map();
+const BAR_TITLE = 'Fastmail didn’t accept the change. Show it to try again.';
 
 interface AppProps {
   initialView?: View;
   /** Preview only (like initialView): start with this alias in the Just created group. */
   initialJustCreatedId?: string;
+  /** Tests only: the dwell before an on-screen failure strip counts as seen (default 9 s). */
+  seenAfterMs?: number | undefined;
 }
 
-export function App({ initialView, initialJustCreatedId }: AppProps = {}) {
+export function App({ initialView, initialJustCreatedId, seenAfterMs }: AppProps = {}) {
   const platform = usePlatform();
   const now = useNow();
   const { value: connection, loaded: connectionLoaded } = useStored<ConnectionState>(
@@ -181,6 +189,23 @@ export function App({ initialView, initialJustCreatedId }: AppProps = {}) {
 
   const nowDate = useMemo(() => new Date(now), [now]);
 
+  // Which failure strips are on screen, as the list's observer reports them (R122).
+  const [stripVisible, setStripVisible] = useState(NO_VISIBLE);
+  const onStripVisibility = useCallback((next: ReadonlyMap<string, boolean>) => {
+    setStripVisible((current) => (current.size === 0 && next.size === 0 ? current : next));
+  }, []);
+  const notices = useFailureNotices({
+    aliases,
+    records: changes,
+    suppressed: rows.suppressed,
+    view: list.view,
+    rowState: rows.rowState,
+    visible: stripVisible,
+    active: view === 'list',
+    keepRef: rows.keepRef,
+    seenAfterMs,
+  });
+
   if (!loaded || view === null) return null;
 
   if (view === 'settings') {
@@ -256,6 +281,7 @@ export function App({ initialView, initialJustCreatedId }: AppProps = {}) {
           rowState={rows.rowState}
           actions={rows.actions}
           searchRef={searchRef}
+          onStripVisibility={onStripVisibility}
         />
       </main>
       {/* Copy announcements live here, not in the rows: two persistent regions, like the footer's. */}
@@ -270,6 +296,17 @@ export function App({ initialView, initialJustCreatedId }: AppProps = {}) {
           <span key={copyFeedback.seq}>Couldn’t copy</span>
         ) : null}
       </span>
+      {notices.bar !== null && (
+        <FailureBar
+          // A changed set of failures is a new bar with a fresh timer (R123).
+          key={notices.bar.key}
+          text={notices.bar.text}
+          title={BAR_TITLE}
+          // Show follows with the rule that takes the user to the failed row (R124).
+          onShow={noop}
+          onClose={notices.onBarClose}
+        />
+      )}
       <Footer
         status={footerStatus(connection, now)}
         onSync={syncFromFooter}
