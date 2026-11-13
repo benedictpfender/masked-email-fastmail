@@ -261,8 +261,8 @@ export function createJmapClient(deps: { fetch: FetchLike; timeoutMs?: number })
       const body = await request(session.apiUrl, token, 'POST', payload);
       const [name, result] = firstMethodResponse(body);
       if (name !== 'MaskedEmail/set') throw new JmapError('bad-response');
-      if (isRecord(result.updated) && id in result.updated) return 'updated';
-      if (isRecord(result.notUpdated) && id in result.notUpdated) return 'rejected';
+      if (isRecord(result.updated) && Object.hasOwn(result.updated, id)) return 'updated';
+      if (isRecord(result.notUpdated) && Object.hasOwn(result.notUpdated, id)) return 'rejected';
       throw new JmapError('bad-response');
     },
   };

@@ -686,6 +686,45 @@ describe('updateMaskedEmail', () => {
     expect(err.kind).toBe('bad-response');
   });
 
+  it.each(['constructor', 'toString', 'hasOwnProperty', '__proto__'])(
+    'does not read the inherited key %s as updated or rejected',
+    async (id) => {
+      const { fetch } = fakeFetch(() =>
+        Promise.resolve(
+          reply(200, {
+            methodResponses: [
+              ['MaskedEmail/set', { updated: { m2: null }, notUpdated: { m3: {} } }, '0'],
+            ],
+          }),
+        ),
+      );
+      const err = await rejection(
+        createJmapClient({ fetch }).updateMaskedEmail(session, 'tok', id, { state: 'enabled' }),
+      );
+      expect(err.kind).toBe('bad-response');
+    },
+  );
+
+  it('still reads an id that is its own key, even one named like an inherited key', async () => {
+    const { fetch } = fakeFetch(() =>
+      Promise.resolve(
+        reply(
+          200,
+          JSON.parse(
+            '{"methodResponses":[["MaskedEmail/set",{"updated":{"constructor":null}},"0"]]}',
+          ),
+        ),
+      ),
+    );
+    const outcome = await createJmapClient({ fetch }).updateMaskedEmail(
+      session,
+      'tok',
+      'constructor',
+      { state: 'enabled' },
+    );
+    expect(outcome).toBe('updated');
+  });
+
   it('refuses an untrusted apiUrl before making any request', async () => {
     const { fetch, calls } = fakeFetch(() =>
       Promise.resolve(setResponse({ updated: { m1: null } })),
