@@ -1,9 +1,10 @@
-import { useEffect, useId, useMemo, useRef, type RefObject } from 'react';
+import { useEffect, useId, useMemo, useRef, type MouseEvent, type RefObject } from 'react';
 import type { SortPrefs } from '../../core/list/sort';
 import type { ListView } from '../../core/list/view';
 import { sortChipText, sortChipTooltip } from '../../core/list/wording';
 import type { MaskedEmail } from '../../core/types';
 import type { CopyFeedback } from '../hooks/useListView';
+import { restartAnimations } from '../restartAnimation';
 import { AliasRow, type RowActions, type RowState } from './AliasRow';
 import { SectionHeader } from './SectionHeader';
 import './AliasList.css';
@@ -64,6 +65,13 @@ function focusNeighbour(list: HTMLElement, rowId: string, search: HTMLInputEleme
   target?.focus();
 }
 
+/** Pointer movement over a fading row starts its fade over; a pointer at rest does not (R125). */
+function restartFade(event: MouseEvent<HTMLDivElement>): void {
+  if (!(event.target instanceof Element)) return;
+  const row = event.target.closest<HTMLElement>('.alias-row[data-leaving="true"]');
+  if (row !== null) restartAnimations(row, 'row-fade');
+}
+
 /** The scrolling list: each group's header, then its rows or its empty text (handoff §4, R23). */
 export function AliasList({
   view,
@@ -87,19 +95,24 @@ export function AliasList({
   const baseId = useId();
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  // A bar that expires while focus is inside it takes its Undo button away: focus moves first (R109).
-  const rowActions = useMemo<RowActions>(
-    () => ({
+  // A bar that expires, or a row that finishes fading, while focus is inside it takes its focused
+  // control away: focus moves first (R109).
+  const rowActions = useMemo<RowActions>(() => {
+    const leave = (id: string): void => {
+      if (scrollRef.current !== null) focusNeighbour(scrollRef.current, id, searchRef.current);
+    };
+    return {
       ...actions,
       onUndoExpired(id) {
-        if (scrollRef.current !== null) {
-          focusNeighbour(scrollRef.current, id, searchRef.current);
-        }
+        leave(id);
         actions.onUndoExpired(id);
       },
-    }),
-    [actions, searchRef],
-  );
+      onFadeEnd(id) {
+        leave(id);
+        actions.onFadeEnd(id);
+      },
+    };
+  }, [actions, searchRef]);
 
   // The alias may reach the list one render after showCreated (storage.onChanged), so the jump waits
   // for the Just created row to exist. Jumping twice is harmless; it is instant, never smooth.
@@ -111,7 +124,8 @@ export function AliasList({
   }, [scrollTopSeq, hasJustCreated]);
 
   return (
-    <div ref={scrollRef} className="alias-list">
+    // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- delegated pointer movement for the fade; not an interactive control
+    <div ref={scrollRef} className="alias-list" onMouseMove={restartFade}>
       {view.groups.map((group) => {
         const rowsId = `${baseId}-${group.id}`;
         // Only the site and other groups are collapsible; the type narrows the key.
@@ -166,6 +180,12 @@ export function AliasList({
                         onCopy={onCopy}
                         feedback={copyFeedback?.id === alias.id ? copyFeedback.kind : null}
                         justCreated={group.id === 'just-created' && alias.id === justCreatedId}
+                        leaving={
+                          view.leavingIds.has(alias.id) &&
+                          !row.undo &&
+                          !row.confirming &&
+                          row.failure === null
+                        }
                         row={row}
                         actions={rowActions}
                       />

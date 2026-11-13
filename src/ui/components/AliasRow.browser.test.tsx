@@ -37,6 +37,7 @@ function makeActions() {
     onRetry: vi.fn<RowActions['onRetry']>(),
     onDismissFailure: vi.fn<RowActions['onDismissFailure']>(),
     onUse: vi.fn<RowActions['onUse']>(),
+    onFadeEnd: vi.fn<RowActions['onFadeEnd']>(),
   } satisfies RowActions;
 }
 type Actions = ReturnType<typeof makeActions>;
@@ -46,6 +47,7 @@ const ignore = (): void => undefined;
 interface RowProps {
   alias?: MaskedEmail;
   row?: RowState;
+  leaving?: boolean;
   actions: RowActions;
   expanded?: boolean;
   onCopy?: (alias: MaskedEmail) => unknown;
@@ -55,6 +57,7 @@ interface RowProps {
 function Row({
   alias = makeAlias(),
   row = IDLE,
+  leaving = false,
   actions,
   expanded = false,
   onCopy = ignore,
@@ -71,6 +74,7 @@ function Row({
         onCopy={onCopy}
         feedback={null}
         justCreated={false}
+        leaving={leaving}
         row={row}
         actions={actions}
       />
@@ -418,5 +422,79 @@ describe('AliasRow note', () => {
 
     expect(page.getByRole('button', { name: /^Edit note/ }).elements()).toEqual([]);
     await expect.element(page.getByText('Receipts', { exact: true }).first()).toBeVisible();
+  });
+});
+
+describe('AliasRow fade (R125)', () => {
+  it('a leaving row has data-leaving and runs the row-fade animation', async () => {
+    const actions = makeActions();
+    const { container } = await render(<Row leaving actions={actions} />);
+
+    const row = rowElement(container);
+    expect(row.dataset.leaving).toBe('true');
+    const style = getComputedStyle(row);
+    expect(style.animationName).toBe('row-fade');
+    expect(style.animationDuration).toBe('2.4s');
+    expect(
+      row
+        .getAnimations()
+        .map((animation) => (animation instanceof CSSAnimation ? animation.animationName : null)),
+    ).toEqual(['row-fade']);
+  });
+
+  it('a row that is not leaving has no animation', async () => {
+    const actions = makeActions();
+    const { container } = await render(<Row actions={actions} />);
+
+    const row = rowElement(container);
+    expect(row.dataset.leaving).toBe('false');
+    expect(getComputedStyle(row).animationName).toBe('none');
+    expect(row.getAnimations()).toEqual([]);
+  });
+
+  it('animationend on the row calls onFadeEnd with its id', async () => {
+    const actions = makeActions();
+    const style: CSSProperties & { '--t-row-fade': string } = { '--t-row-fade': '30ms' };
+    await render(
+      <div style={style}>
+        <Row leaving actions={actions} />
+      </div>,
+    );
+
+    await expect.poll(() => actions.onFadeEnd.mock.calls).toEqual([['a1']]);
+  });
+
+  it('ignores animationend from a child and from another animation', async () => {
+    const actions = makeActions();
+    const { container } = await render(<Row actions={actions} />);
+    const row = rowElement(container);
+
+    row
+      .querySelector('.alias-row__tile')
+      ?.dispatchEvent(
+        new AnimationEvent('animationend', { bubbles: true, animationName: 'row-fade' }),
+      );
+    row.dispatchEvent(
+      new AnimationEvent('animationend', { bubbles: true, animationName: 'other' }),
+    );
+    expect(actions.onFadeEnd).not.toHaveBeenCalled();
+
+    row.dispatchEvent(
+      new AnimationEvent('animationend', { bubbles: true, animationName: 'row-fade' }),
+    );
+    expect(actions.onFadeEnd).toHaveBeenCalledExactlyOnceWith('a1');
+  });
+
+  it('a focus-visible element inside a leaving row stops the animation', async () => {
+    const actions = makeActions();
+    const { container } = await render(<Row leaving actions={actions} />);
+    const row = rowElement(container);
+    expect(getComputedStyle(row).animationName).toBe('row-fade');
+
+    await userEvent.keyboard('{Tab}');
+
+    expect(document.activeElement?.closest('.alias-row')).toBe(row);
+    await expect.poll(() => getComputedStyle(row).animationName).toBe('none');
+    expect(getComputedStyle(row).opacity).toBe('1');
   });
 });

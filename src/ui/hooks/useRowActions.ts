@@ -181,6 +181,9 @@ export function useRowActions({ aliases, records }: UseRowActionsInput): RowActi
       onDismissFailure(id) {
         dispatch({ type: 'dismissFailure', id });
       },
+      onFadeEnd(id) {
+        dispatch({ type: 'released', id });
+      },
       onUse(id) {
         closeConfirm();
         dispatch({ type: 'rowUsed', id });

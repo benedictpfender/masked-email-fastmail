@@ -1,4 +1,4 @@
-import { StrictMode, useRef, type ReactNode } from 'react';
+import { StrictMode, useRef, type CSSProperties, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render, renderHook } from 'vitest-browser-react';
@@ -614,8 +614,22 @@ describe('useListView onViewChange', () => {
 
 const NOW = new Date();
 
+function fadeStyle(fade: string): CSSProperties {
+  const style: CSSProperties & { '--t-row-fade': string } = { '--t-row-fade': fade };
+  return style;
+}
+
 /** The popup's list wired the way App does it, with a plain search input and filter buttons. */
-function Popup({ aliases, records }: { aliases: readonly MaskedEmail[]; records: ChangeRecords }) {
+function Popup({
+  aliases,
+  records,
+  fade,
+}: {
+  aliases: readonly MaskedEmail[];
+  records: ChangeRecords;
+  /** Overrides the 2.4 s `--t-row-fade` token. */
+  fade?: string | undefined;
+}) {
   const rows = useRowActions({ aliases, records });
   const list = useListView(rows.aliases, null, {
     heldIds: rows.held,
@@ -623,8 +637,9 @@ function Popup({ aliases, records }: { aliases: readonly MaskedEmail[]; records:
   });
   const searchRef = useRef<HTMLInputElement>(null);
   return (
-    <div style={{ width: 380 }}>
+    <div style={{ width: 380, ...(fade === undefined ? {} : fadeStyle(fade)) }}>
       <input aria-label="Search" ref={searchRef} />
+      <output aria-label="Active count">{list.view.counts.active}</output>
       <button
         type="button"
         onClick={() => {
@@ -671,9 +686,13 @@ function Popup({ aliases, records }: { aliases: readonly MaskedEmail[]; records:
   );
 }
 
-async function renderPopup(aliases: readonly MaskedEmail[], records: ChangeRecords = NO_RECORDS) {
+async function renderPopup(
+  aliases: readonly MaskedEmail[],
+  records: ChangeRecords = NO_RECORDS,
+  fade?: string,
+) {
   const fake = makePlatform();
-  const screen = await render(<Popup aliases={aliases} records={records} />, {
+  const screen = await render(<Popup aliases={aliases} records={records} fade={fade} />, {
     wrapper: wrapperFor(fake.platform),
   });
   await expect.element(page.getByLabelText('Search')).toBeVisible();
@@ -872,5 +891,123 @@ describe('rows in the list', () => {
 
     await expect.element(page.getByRole('alert')).toBeVisible();
     expect(page.getByRole('alert').element().textContent).toContain('Couldn’t disable');
+  });
+});
+
+function isListed(address: string): boolean {
+  return Array.from(document.querySelectorAll('li.alias-row')).some((li) =>
+    li.textContent.includes(address),
+  );
+}
+
+function fadeOf(address: string): CSSAnimation | undefined {
+  return rowFor(address)
+    .getAnimations()
+    .find(
+      (animation): animation is CSSAnimation =>
+        animation instanceof CSSAnimation && animation.animationName === 'row-fade',
+    );
+}
+
+/** Disables FIRST under the Active filter, which leaves it held and no longer matching. */
+async function disableFirstUnderActive(fade: string, aliases = two()) {
+  const popup = await renderPopup(aliases, NO_RECORDS, fade);
+  await userEvent.click(page.getByRole('button', { name: 'Active filter' }));
+  await userEvent.click(inRow(FIRST, '.alias-row__switch'));
+  return popup;
+}
+
+describe('the row fade (R125)', () => {
+  it('disabling a row under the Active filter keeps it, then removes it after the fade, and the counts update at once', async () => {
+    await disableFirstUnderActive('80ms');
+
+    expect(rowFor(FIRST).dataset.leaving).toBe('true');
+    expect(page.getByLabelText('Active count').element().textContent).toBe('1');
+
+    await expect.poll(() => isListed(FIRST)).toBe(false);
+    expect(isListed(SECOND)).toBe(true);
+    expect(page.getByLabelText('Active count').element().textContent).toBe('1');
+  });
+
+  it('a mousemove over the leaving row restarts its animation (currentTime goes back below 40 ms)', async () => {
+    await disableFirstUnderActive('3s');
+    const fade = fadeOf(FIRST);
+    if (fade === undefined) throw new Error('The row does not fade');
+    await expect.poll(() => Number(fade.currentTime)).toBeGreaterThan(150);
+
+    inRow(FIRST, '.alias-row__tile').dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+
+    expect(Number(fade.currentTime)).toBeLessThan(40);
+    expect(isListed(FIRST)).toBe(true);
+  });
+
+  it('a mousemove over a row that is not leaving starts nothing', async () => {
+    await disableFirstUnderActive('3s');
+
+    inRow(SECOND, '.alias-row__tile').dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+
+    expect(rowFor(SECOND).dataset.leaving).toBe('false');
+    expect(rowFor(SECOND).getAnimations()).toEqual([]);
+  });
+
+  it('a failed change cancels the fade and shows the strip', async () => {
+    const { rerender, calls } = await disableFirstUnderActive('3s');
+    expect(rowFor(FIRST).dataset.leaving).toBe('true');
+
+    calls[0]?.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await rerender(
+      <Popup
+        aliases={two()}
+        records={{ a1: { kind: 'disable', patch: { state: 'disabled' }, status: 'failed', at: 1 } }}
+        fade="3s"
+      />,
+    );
+
+    await expect.element(page.getByRole('alert')).toBeVisible();
+    expect(rowFor(FIRST).dataset.leaving).toBe('false');
+    expect(fadeOf(FIRST)).toBeUndefined();
+    expect(isListed(FIRST)).toBe(true);
+  });
+
+  it('a row with an Undo bar does not fade', async () => {
+    await renderPopup(two(), NO_RECORDS, '80ms');
+    await userEvent.click(page.getByRole('button', { name: 'Active filter' }));
+    await expandRow(FIRST);
+    await userEvent.click(inRow(FIRST, '.alias-row__action--danger'));
+
+    expect(rowFor(FIRST).dataset.undo).toBe('true');
+    expect(rowFor(FIRST).dataset.leaving).toBeUndefined();
+    expect(fadeOf(FIRST)).toBeUndefined();
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    expect(isListed(FIRST)).toBe(true);
+  });
+
+  it('a row with an open confirm does not fade', async () => {
+    const recent = makeAlias({
+      id: 'c3',
+      email: 'c3.github@fastmail.com',
+      lastMessageAt: new Date(Date.now() - HOUR).toISOString(),
+    });
+    await renderPopup([recent, makeAlias({ id: 'b2', email: SECOND })], NO_RECORDS, '3s');
+    await userEvent.click(page.getByRole('button', { name: 'Active filter' }));
+    await userEvent.click(inRow(recent.email, '.alias-row__switch'));
+    expect(rowFor(recent.email).dataset.leaving).toBe('true');
+    await expandRow(recent.email);
+
+    await userEvent.click(page.getByRole('button', { name: 'Delete alias' }));
+
+    await expect.element(page.getByRole('button', { name: 'Delete anyway' })).toBeVisible();
+    expect(rowFor(recent.email).dataset.leaving).toBe('false');
+    expect(fadeOf(recent.email)).toBeUndefined();
+  });
+
+  it('focus inside a fading row moves to the next row’s copy target when it is removed', async () => {
+    await disableFirstUnderActive('80ms');
+    inRow(FIRST, '.alias-row__switch').focus();
+
+    await expect.poll(() => isListed(FIRST)).toBe(false);
+
+    expect(document.activeElement).toBe(inRow(SECOND, '.alias-row__copy'));
   });
 });

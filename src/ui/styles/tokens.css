@@ -160,6 +160,8 @@
   /* Motion (replaced by short delays under prefers-reduced-motion) */
   --t-quick: 0.12s;
   --t-row-fade: 2.4s;
+  --t-row-fade-reduced: 0.01s; /* reduced motion: the fade is a blink... */
+  --t-row-fade-delay: 1.5s; /* ...after this delay */
   --t-undo: 6s;
   --t-failure-bar: 9s;
   --t-create-failure: 6s;

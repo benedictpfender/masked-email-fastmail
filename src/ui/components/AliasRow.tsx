@@ -46,6 +46,8 @@ export interface RowActions {
   onDismissFailure: (id: string) => void;
   /** The row was used (chevron, copy target, note), which replaces or dismisses its strip (R113). */
   onUse: (id: string) => void;
+  /** A leaving row finished fading and goes away (R125). */
+  onFadeEnd: (id: string) => void;
 }
 
 interface AliasRowProps {
@@ -60,6 +62,8 @@ interface AliasRowProps {
   onCopy: (alias: MaskedEmail) => unknown;
   feedback: 'copied' | 'copy-failed' | null;
   justCreated: boolean;
+  /** The row no longer matches the view and fades out (R125). */
+  leaving: boolean;
   row: RowState;
   actions: RowActions;
 }
@@ -113,6 +117,7 @@ export const AliasRow = memo(function AliasRow({
   onCopy,
   feedback,
   justCreated,
+  leaving,
   row,
   actions,
 }: AliasRowProps) {
@@ -183,6 +188,13 @@ export const AliasRow = memo(function AliasRow({
       data-expanded={expanded}
       data-just-created={justCreated}
       data-failed={row.failure !== null}
+      data-leaving={leaving}
+      onAnimationEnd={(event) => {
+        // Only the row's own fade ends it: a child's animation bubbles up to here.
+        if (event.target === event.currentTarget && event.animationName === 'row-fade') {
+          actions.onFadeEnd(alias.id);
+        }
+      }}
     >
       <div className="alias-row__head">
         <button
