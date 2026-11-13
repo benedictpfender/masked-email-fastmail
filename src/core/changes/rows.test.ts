@@ -97,7 +97,7 @@ describe('switch', () => {
     expect(result.request).toBeNull();
   });
 
-  it('replaces the overlay with a new token on a second switch of the same alias', () => {
+  it('gives the overlay a new token on a second switch of the same alias', () => {
     const { state, request } = run([sw('a', 'enabled'), sw('a', 'disabled')]);
     expect(request).toEqual({ id: 'a', kind: 'enable', patch: { state: 'enabled' }, token: 2 });
     expect(state.overlay['a']).toEqual({
@@ -207,6 +207,83 @@ describe('cancelDelete and deleteAnyway', () => {
     ]);
     expect(other.request).toBeNull();
     expect(other.state.confirmId).toBe('b');
+  });
+});
+
+describe('the overlay while an older request for the alias is in flight (R104)', () => {
+  const note = (id: string, value: string): RowsEvent => ({
+    type: 'saveNote',
+    id,
+    current: '',
+    value,
+  });
+
+  it('keeps the switch when a note is saved after it', () => {
+    const { state, request } = run([sw('a', 'enabled'), note('a', 'hello')]);
+    expect(request).toEqual({ id: 'a', kind: 'note', patch: { description: 'hello' }, token: 2 });
+    expect(overlayPatches(state)).toEqual({ a: { state: 'disabled', description: 'hello' } });
+    expect(state.overlay['a']).toEqual({
+      kind: 'note',
+      patch: { state: 'disabled', description: 'hello' },
+      token: 2,
+    });
+  });
+
+  it('keeps the note when the switch is flipped after it', () => {
+    const { state, request } = run([note('a', 'hello'), sw('a', 'enabled')]);
+    expect(request).toEqual({ id: 'a', kind: 'disable', patch: { state: 'disabled' }, token: 2 });
+    expect(overlayPatches(state)).toEqual({ a: { description: 'hello', state: 'disabled' } });
+  });
+
+  it('lets the newer value win per field', () => {
+    const { state } = run([note('a', 'one'), sw('a', 'enabled'), note('a', 'two')]);
+    expect(overlayPatches(state)).toEqual({ a: { description: 'two', state: 'disabled' } });
+    expect(state.overlay['a']?.token).toBe(3);
+  });
+
+  it('keeps the merged entry when the reply to the older token arrives', () => {
+    const { state } = run([
+      sw('a', 'enabled'),
+      note('a', 'hello'),
+      { type: 'replied', id: 'a', token: 1 },
+    ]);
+    expect(state.overlay['a']).toEqual({
+      kind: 'note',
+      patch: { state: 'disabled', description: 'hello' },
+      token: 2,
+    });
+  });
+
+  it('drops the merged entry when the reply to the newest token arrives', () => {
+    const { state } = run([
+      sw('a', 'enabled'),
+      note('a', 'hello'),
+      { type: 'replied', id: 'a', token: 1 },
+      { type: 'replied', id: 'a', token: 2 },
+    ]);
+    expect(state.overlay).toEqual({});
+  });
+
+  it('does not carry another alias’s patch over', () => {
+    const { state } = run([sw('a', 'enabled'), note('b', 'hello')]);
+    expect(overlayPatches(state)).toEqual({
+      a: { state: 'disabled' },
+      b: { description: 'hello' },
+    });
+  });
+
+  it('shows the undone state, not the deleted one, after an undo of a delete in flight', () => {
+    const { state } = run([
+      del('a', 'enabled', OLD),
+      { type: 'undo', id: 'a' },
+      { type: 'replied', id: 'a', token: 1 },
+    ]);
+    expect(overlayPatches(state)).toEqual({ a: { state: 'enabled' } });
+  });
+
+  it('keeps a note saved before a delete and shows the row deleted', () => {
+    const { state } = run([note('a', 'hello'), del('a', 'enabled', OLD)]);
+    expect(overlayPatches(state)).toEqual({ a: { description: 'hello', state: 'deleted' } });
   });
 });
 

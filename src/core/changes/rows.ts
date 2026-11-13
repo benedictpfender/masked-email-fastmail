@@ -18,7 +18,7 @@ export interface OverlayEntry {
  * in any state container.
  */
 export interface RowsState {
-  /** Per alias id: the newest request still waiting for its reply. */
+  /** Per alias id: the patches of the requests still waiting for their reply, merged per field, with the newest request's token. */
   overlay: Readonly<Record<string, OverlayEntry>>;
   /** Per alias id: the state to restore, while the Undo bar is up (R107). */
   undo: Readonly<Record<string, RestoreState>>;
@@ -99,8 +99,10 @@ function omit<T>(record: Readonly<Record<string, T>>, id: string): Readonly<Reco
 }
 
 /**
- * Sends a request for the row: it gets a token and an overlay entry (replacing any older one),
- * is held, and shows a new failure strip again if the last one was dismissed.
+ * Sends a request for the row: it gets a token and an overlay entry that merges into any older
+ * one per field, the newest value winning, so the row keeps showing what the user chose while an
+ * older request is still in flight (R104). The row is held, and shows a new failure strip again
+ * if the last one was dismissed.
  */
 function send(
   state: RowsState,
@@ -114,7 +116,11 @@ function send(
       ...extra,
       overlay: {
         ...state.overlay,
-        [request.id]: { kind: request.kind, patch: request.patch, token },
+        [request.id]: {
+          kind: request.kind,
+          patch: { ...state.overlay[request.id]?.patch, ...request.patch },
+          token,
+        },
       },
       held: state.held.includes(request.id) ? state.held : [...state.held, request.id],
       hidden: without(state.hidden, request.id),
