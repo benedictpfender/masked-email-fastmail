@@ -55,6 +55,7 @@ describe('initialRows', () => {
       held: [],
       hidden: [],
       outlined: null,
+      showSeq: 0,
       nextToken: 1,
     });
     expect(overlayPatches(initialRows())).toEqual({});
@@ -645,6 +646,16 @@ describe('showRow', () => {
     expect(state.nextToken).toBe(busy.nextToken);
     expect(request).toBeNull();
     expect(dismiss).toEqual([]);
+  });
+});
+
+describe('showRow repeated', () => {
+  it('counts every Show, also for the row that is already outlined', () => {
+    const first = transition(initialRows(), { type: 'showRow', id: 'a' }, none).state;
+    const again = transition(first, { type: 'showRow', id: 'a' }, none).state;
+    const other = transition(again, { type: 'showRow', id: 'b' }, none).state;
+    expect([first.showSeq, again.showSeq, other.showSeq]).toEqual([1, 2, 3]);
+    expect(again.outlined).toBe('a');
   });
 });
 

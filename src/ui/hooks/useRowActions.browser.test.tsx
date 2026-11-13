@@ -365,6 +365,27 @@ describe('useRowActions showRow', () => {
   });
 });
 
+describe('useRowActions repeated Show', () => {
+  it('gives the outlined row a new row state for every Show, and no other row', async () => {
+    const hook = await setup([makeAlias(), makeAlias({ id: 'a2', email: 'a2@fastmail.com' })]);
+
+    await hook.act(() => {
+      hook.result.current.showRow('a1');
+    });
+    const first = hook.result.current.rowState('a1');
+    const other = hook.result.current.rowState('a2');
+    await hook.act(() => {
+      hook.result.current.showRow('a1');
+    });
+
+    const second = hook.result.current.rowState('a1');
+    expect(second).not.toBe(first);
+    expect(second.showSeq).toBe(first.showSeq + 1);
+    expect(second.outlined).toBe(true);
+    expect(hook.result.current.rowState('a2')).toBe(other);
+  });
+});
+
 describe('useRowActions delete and Undo', () => {
   it('shows the Undo bar for a quiet delete, holds the row and sends delete', async () => {
     const hook = await setup();
@@ -379,6 +400,7 @@ describe('useRowActions delete and Undo', () => {
       confirming: false,
       failure: null,
       outlined: false,
+      showSeq: 0,
     });
     expect(hook.result.current.held.has('a1')).toBe(true);
     expect(hook.apply).toHaveBeenCalledExactlyOnceWith({
@@ -521,6 +543,7 @@ describe('useRowActions confirm', () => {
       confirming: false,
       failure: null,
       outlined: false,
+      showSeq: 0,
     });
     expect(hook.apply).toHaveBeenCalledExactlyOnceWith({
       id: 'a1',

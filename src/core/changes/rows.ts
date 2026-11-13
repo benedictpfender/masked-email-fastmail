@@ -30,6 +30,8 @@ export interface RowsState {
   hidden: readonly string[];
   /** The alias the failure bar's Show brought into view; its card is outlined until it is used or the view changes. */
   outlined: string | null;
+  /** Counts the failure bar's Show events, so a repeated Show for the same row is a new event. */
+  showSeq: number;
   /** The token of the next request. */
   nextToken: number;
 }
@@ -90,6 +92,7 @@ export function initialRows(): RowsState {
     held: [],
     hidden: [],
     outlined: null,
+    showSeq: 0,
     nextToken: 1,
   };
 }
@@ -239,7 +242,14 @@ export function transition(state: RowsState, event: RowsEvent, context: RowsCont
       return { state: { ...state, hidden }, request: null, dismiss: seenIds };
     }
     case 'showRow':
-      return idle({ ...state, held: [event.id], undo: {}, confirmId: null, outlined: event.id });
+      return idle({
+        ...state,
+        held: [event.id],
+        undo: {},
+        confirmId: null,
+        outlined: event.id,
+        showSeq: state.showSeq + 1,
+      });
     case 'released':
       return idle(
         state.held.includes(event.id) ? { ...state, held: without(state.held, event.id) } : state,

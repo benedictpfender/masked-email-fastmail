@@ -56,11 +56,12 @@ function rowStateOf(
   confirming: boolean,
   failure: string | null,
   outlined: boolean,
+  showSeq: number,
 ): RowState {
-  const key = `${undo}|${confirming}|${outlined}|${failure ?? ''}`;
+  const key = `${undo}|${confirming}|${outlined}|${showSeq}|${failure ?? ''}`;
   let state = interned.get(key);
   if (state === undefined) {
-    state = { undo, confirming, failure, outlined };
+    state = { undo, confirming, failure, outlined, showSeq };
     interned.set(key, state);
   }
   return state;
@@ -157,7 +158,7 @@ export function useRowActions({
     return ids;
   }, [undo, effective]);
 
-  const { confirmId, outlined } = state;
+  const { confirmId, outlined, showSeq } = state;
   const rowState = useCallback(
     (id: string): RowState => {
       const record = records[id];
@@ -166,9 +167,10 @@ export function useRowActions({
         record?.status === 'failed' && !(id in overlay) && !hidden.includes(id)
           ? failureText(record.kind)
           : null;
-      return rowStateOf(barIds.has(id), confirmId === id, failure, outlined === id);
+      const shown = outlined === id;
+      return rowStateOf(barIds.has(id), confirmId === id, failure, shown, shown ? showSeq : 0);
     },
-    [records, overlay, hidden, barIds, confirmId, outlined],
+    [records, overlay, hidden, barIds, confirmId, outlined, showSeq],
   );
 
   const actions = useMemo<RowActions>(() => {

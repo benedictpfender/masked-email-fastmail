@@ -718,6 +718,38 @@ describe('Show on the failure bar (R124)', () => {
     expect(strip?.bottom).toBeLessThanOrEqual(box.bottom + 1);
   });
 
+  it('a second Show for the same row scrolls and focuses again', async () => {
+    const aliases = [
+      ...Array.from({ length: 30 }, (_, index) =>
+        makeAlias(`github.a${String(index).padStart(2, '0')}`),
+      ),
+      makeAlias('github.zz', { state: 'deleted' }),
+    ];
+    await renderApp({
+      aliases,
+      records: { 'github.zz': failed('restore', 1) },
+      seenAfterMs: 60_000,
+    });
+    await expect.poll(barText).toContain('Couldn’t restore github.zz');
+    const list = document.querySelector<HTMLElement>('.alias-list');
+    if (list === null) throw new Error('No list');
+    await userEvent.click(showButton());
+    await expect.poll(() => document.activeElement?.className).toContain('failure-strip__retry');
+    await expect.poll(() => list.scrollTop).toBeGreaterThan(0);
+    // The strip is on screen now, so nothing is owed any more.
+    await expect.poll(barElement).toBeNull();
+
+    // The strip leaves the screen before its dwell ends, so the bar owes it again.
+    list.scrollTo({ top: 0 });
+    await expect.poll(barText).toContain('Couldn’t restore github.zz');
+    expect(list.scrollTop).toBe(0);
+    await userEvent.click(showButton());
+
+    await expect.poll(() => document.activeElement?.className).toContain('failure-strip__retry');
+    await expect.poll(() => list.scrollTop).toBeGreaterThan(0);
+    expect(rowOf('github.zz').dataset.outlined).toBe('true');
+  });
+
   it('with two failures Show reveals the oldest and the bar then reads for the other one with a fresh timer', async () => {
     await renderApp({
       aliases: twoDeleted(),

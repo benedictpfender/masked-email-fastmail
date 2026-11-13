@@ -7,7 +7,13 @@ import type { MaskedEmail } from '../../core/types';
 import { AliasRow, type RowActions, type RowState } from './AliasRow';
 
 const NOW = new Date('2026-11-12T12:00:00Z');
-const IDLE: RowState = { undo: false, confirming: false, failure: null, outlined: false };
+const IDLE: RowState = {
+  undo: false,
+  confirming: false,
+  failure: null,
+  outlined: false,
+  showSeq: 0,
+};
 
 function makeAlias(overrides: Partial<MaskedEmail> = {}): MaskedEmail {
   return {
@@ -577,6 +583,31 @@ describe('AliasRow outline (R124)', () => {
       });
       expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: 'nearest' });
       expect(scroll.mock.contexts[0]).toBe(document.querySelector('li.alias-row'));
+    } finally {
+      scroll.mockRestore();
+    }
+  });
+
+  it('scrolls and focuses again for a repeated Show of the outlined row', async () => {
+    const actions = makeActions();
+    const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView');
+    const outlined: RowState = { ...OUTLINED, failure: 'Couldn’t disable', showSeq: 1 };
+    try {
+      const { rerender } = await render(<Row row={outlined} actions={actions} />);
+      await vi.waitFor(() => {
+        expect(scroll).toHaveBeenCalledTimes(1);
+      });
+      const retry = page.getByRole('button', { name: 'Retry' }).element();
+      if (!(retry instanceof HTMLElement)) throw new Error('No Retry');
+      retry.blur();
+      expect(document.activeElement).not.toBe(retry);
+
+      await rerender(<Row row={{ ...outlined, showSeq: 2 }} actions={actions} />);
+
+      await vi.waitFor(() => {
+        expect(scroll).toHaveBeenCalledTimes(2);
+      });
+      expect(document.activeElement).toBe(retry);
     } finally {
       scroll.mockRestore();
     }
