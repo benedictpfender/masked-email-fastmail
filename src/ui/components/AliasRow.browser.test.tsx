@@ -7,7 +7,7 @@ import type { MaskedEmail } from '../../core/types';
 import { AliasRow, type RowActions, type RowState } from './AliasRow';
 
 const NOW = new Date('2026-11-12T12:00:00Z');
-const IDLE: RowState = { undo: false, confirming: false, failure: null };
+const IDLE: RowState = { undo: false, confirming: false, failure: null, outlined: false };
 
 function makeAlias(overrides: Partial<MaskedEmail> = {}): MaskedEmail {
   return {
@@ -496,5 +496,71 @@ describe('AliasRow fade (R125)', () => {
     expect(document.activeElement?.closest('.alias-row')).toBe(row);
     await expect.poll(() => getComputedStyle(row).animationName).toBe('none');
     expect(getComputedStyle(row).opacity).toBe('1');
+  });
+});
+
+describe('AliasRow outline (R124)', () => {
+  const OUTLINED: RowState = { ...IDLE, outlined: true };
+
+  it('has data-outlined while outlined', async () => {
+    const actions = makeActions();
+    const { container, rerender } = await render(<Row actions={actions} />);
+    expect(rowElement(container).dataset.outlined).toBe('false');
+
+    await rerender(<Row row={OUTLINED} actions={actions} />);
+
+    expect(rowElement(container).dataset.outlined).toBe('true');
+  });
+
+  it('is the token’s ring', async () => {
+    const actions = makeActions();
+    const { container } = await render(<Row row={OUTLINED} actions={actions} />);
+    const probe = document.createElement('div');
+    probe.style.boxShadow = 'var(--row-outline)';
+    document.body.append(probe);
+    const ring = getComputedStyle(probe).boxShadow;
+    probe.remove();
+
+    expect(ring).not.toBe('none');
+    expect(getComputedStyle(rowElement(container)).boxShadow).toBe(ring);
+    expect(ring).toContain('0px 0px 0px 2px');
+  });
+
+  it('scrolls into view and focuses Retry when it mounts outlined with a strip', async () => {
+    const actions = makeActions();
+    const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView');
+    try {
+      await render(<Row row={{ ...OUTLINED, failure: 'Couldn’t disable' }} actions={actions} />);
+
+      await vi.waitFor(() => {
+        expect(document.activeElement).toBe(page.getByRole('button', { name: 'Retry' }).element());
+      });
+      expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: 'nearest' });
+      expect(scroll.mock.contexts[0]).toBe(document.querySelector('li.alias-row'));
+    } finally {
+      scroll.mockRestore();
+    }
+  });
+
+  it('focuses the copy target when there is no strip, and acts once when it becomes outlined', async () => {
+    const actions = makeActions();
+    const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView');
+    try {
+      const { rerender } = await render(<Row actions={actions} />);
+      expect(scroll).not.toHaveBeenCalled();
+
+      await rerender(<Row row={OUTLINED} actions={actions} />);
+
+      await vi.waitFor(() => {
+        expect(document.activeElement).toBe(
+          page.getByRole('button', { name: 'Copy github.x7p2q@fastmail.com' }).element(),
+        );
+      });
+      expect(scroll).toHaveBeenCalledTimes(1);
+      await rerender(<Row row={OUTLINED} actions={actions} expanded />);
+      expect(scroll).toHaveBeenCalledTimes(1);
+    } finally {
+      scroll.mockRestore();
+    }
   });
 });

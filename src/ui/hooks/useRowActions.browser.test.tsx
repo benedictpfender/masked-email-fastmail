@@ -278,6 +278,33 @@ describe('useRowActions records', () => {
   });
 });
 
+describe('useRowActions showRow', () => {
+  it('holds and outlines only the row, and a view change clears the outline when nothing else is to release', async () => {
+    const hook = await setup([makeAlias(), makeAlias({ id: 'a2', email: 'a2@fastmail.com' })]);
+
+    await hook.act(() => {
+      hook.result.current.showRow('a1');
+    });
+    expect(hook.result.current.rowState('a1').outlined).toBe(true);
+    expect(hook.result.current.rowState('a2').outlined).toBe(false);
+    expect(hook.result.current.held.has('a1')).toBe(true);
+
+    // The held row is released (it faded away) while the outline stays: only the outline is left.
+    await hook.act(() => {
+      hook.result.current.actions.onFadeEnd('a1');
+    });
+    expect(hook.result.current.held.has('a1')).toBe(false);
+    expect(hook.result.current.rowState('a1').outlined).toBe(true);
+
+    await hook.act(() => {
+      hook.result.current.onViewChange();
+    });
+
+    expect(hook.result.current.rowState('a1').outlined).toBe(false);
+    expect(hook.dismiss).not.toHaveBeenCalled();
+  });
+});
+
 describe('useRowActions delete and Undo', () => {
   it('shows the Undo bar for a quiet delete, holds the row and sends delete', async () => {
     const hook = await setup();
@@ -291,6 +318,7 @@ describe('useRowActions delete and Undo', () => {
       undo: true,
       confirming: false,
       failure: null,
+      outlined: false,
     });
     expect(hook.result.current.held.has('a1')).toBe(true);
     expect(hook.apply).toHaveBeenCalledExactlyOnceWith({
@@ -432,6 +460,7 @@ describe('useRowActions confirm', () => {
       undo: true,
       confirming: false,
       failure: null,
+      outlined: false,
     });
     expect(hook.apply).toHaveBeenCalledExactlyOnceWith({
       id: 'a1',
@@ -565,6 +594,41 @@ describe('useRowActions identity', () => {
     });
 
     expect(fake.apply).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('useListView showAll', () => {
+  it('shows everything without a view change, and releases Just created', async () => {
+    const fake = makePlatform();
+    const onViewChange = vi.fn<() => void>();
+    const hook = await renderHook(
+      () => useListView([makeAlias()], 'a1', { heldIds: new Set(), onViewChange }),
+      { wrapper: wrapperFor(fake.platform) },
+    );
+    await vi.waitFor(() => {
+      expect(hook.result.current.ready).toBe(true);
+    });
+    await hook.act(() => {
+      hook.result.current.setFilter('deleted');
+      hook.result.current.setQuery('git');
+      hook.result.current.toggleCollapse('site');
+      hook.result.current.toggleCollapse('other');
+      hook.result.current.toggleExpand('a1');
+    });
+    onViewChange.mockClear();
+    expect(hook.result.current.justCreatedId).toBeNull();
+
+    await hook.act(() => {
+      hook.result.current.showCreated(makeAlias());
+      hook.result.current.showAll();
+    });
+
+    expect(hook.result.current.filter).toBe('all');
+    expect(hook.result.current.query).toBe('');
+    expect(hook.result.current.collapsed).toEqual({ site: false, other: false });
+    expect(hook.result.current.expandedId).toBeNull();
+    expect(hook.result.current.justCreatedId).toBeNull();
+    expect(onViewChange).not.toHaveBeenCalled();
   });
 });
 

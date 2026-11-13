@@ -28,8 +28,6 @@ import './App.css';
 
 type View = 'list' | 'settings';
 
-function noop(): void {}
-
 const NO_ALIASES: MaskedEmail[] = [];
 const NO_CHANGES: ChangeRecords = {};
 const STALE_AFTER_MS = 60_000;
@@ -206,6 +204,18 @@ export function App({ initialView, initialJustCreatedId, seenAfterMs }: AppProps
     seenAfterMs,
   });
 
+  const { bar } = notices;
+  const { showRow } = rows;
+  const { showAll } = list;
+  // Show takes the user to the oldest failure the bar owes (R124). It is not a view change, so no
+  // failed record is dismissed; the target is then rendered and the bar is owed the rest.
+  const onShow = useCallback(() => {
+    const [first] = bar?.ids ?? [];
+    if (first === undefined) return;
+    showRow(first);
+    showAll();
+  }, [bar, showRow, showAll]);
+
   if (!loaded || view === null) return null;
 
   if (view === 'settings') {
@@ -296,14 +306,13 @@ export function App({ initialView, initialJustCreatedId, seenAfterMs }: AppProps
           <span key={copyFeedback.seq}>Couldn’t copy</span>
         ) : null}
       </span>
-      {notices.bar !== null && (
+      {bar !== null && (
         <FailureBar
           // A changed set of failures is a new bar with a fresh timer (R123).
-          key={notices.bar.key}
-          text={notices.bar.text}
+          key={bar.key}
+          text={bar.text}
           title={BAR_TITLE}
-          // Show follows with the rule that takes the user to the failed row (R124).
-          onShow={noop}
+          onShow={onShow}
           onClose={notices.onBarClose}
         />
       )}

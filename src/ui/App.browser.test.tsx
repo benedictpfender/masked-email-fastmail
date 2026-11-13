@@ -426,3 +426,172 @@ describe('a held row that still fails (Task 5 review)', () => {
     expect(rowOf('github.x7p2q').querySelector('.failure-strip')).not.toBeNull();
   });
 });
+
+function groupToggles(): HTMLElement[] {
+  return Array.from(document.querySelectorAll<HTMLElement>('.alias-list .section-header__toggle'));
+}
+
+function queryText(): string {
+  return page.getByRole('combobox').element().getAttribute('value') ?? '';
+}
+
+function showButton() {
+  return page.getByRole('button', { name: /Show$/ });
+}
+
+/**
+ * A Deleted github row whose Restore failed, in the site group, plus an enabled one elsewhere. Both
+ * groups were collapsed, then the Deleted filter and a search that finds nothing were set, so the
+ * failure is off screen all along.
+ */
+async function showSetup(options: { records?: ChangeRecords; seenAfterMs?: number } = {}) {
+  const view = await renderApp({
+    aliases: [
+      makeAlias('github.x7p2q', { state: 'deleted' }),
+      makeAlias('github.k3m9z', { state: 'deleted' }),
+      makeAlias('example.y1', { forDomain: 'https://example.org' }),
+    ],
+    records: options.records ?? { 'github.x7p2q': failed('restore', 1) },
+    origin: 'https://github.com',
+    height: 800,
+    seenAfterMs: options.seenAfterMs ?? 60_000,
+  });
+  await expect.poll(barText).toContain('Couldn’t restore');
+  for (const toggle of groupToggles()) toggle.click();
+  await userEvent.click(page.getByRole('button', { name: 'Filter and sort' }));
+  await userEvent.click(page.getByRole('menuitemradio', { name: /^Deleted/ }));
+  // The row is now rendered under a collapsed group: wait for the bar to owe it again, so the
+  // search below keeps it (R128).
+  await vi.waitFor(() => {
+    expect(stripOf('github.x7p2q')).not.toBeNull();
+  });
+  await expect.poll(barText).toContain('Couldn’t restore');
+  // The search finds no Deleted alias, so the failed row is not rendered and the bar still owes it.
+  await userEvent.fill(page.getByRole('combobox'), 'example');
+  await expect.poll(() => document.querySelector('.alias-list__rows')).toBeNull();
+  await expect.poll(barText).toContain('Couldn’t restore');
+  return view;
+}
+
+describe('Show on the failure bar (R124)', () => {
+  it('Show clears the filter and the search, opens both groups and outlines the row with its strip', async () => {
+    await showSetup();
+    await expect.poll(barText).toContain(`Couldn’t restore ${FIRST}`);
+    expect(queryText()).toBe('example');
+    expect(page.getByRole('combobox').element().getAttribute('aria-label')).not.toBe(
+      'Search aliases',
+    );
+
+    await userEvent.click(showButton());
+
+    await expect.poll(() => rowOf('github.x7p2q').dataset.outlined).toBe('true');
+    expect(stripOf('github.x7p2q')).not.toBeNull();
+    expect(queryText()).toBe('');
+    expect(page.getByRole('combobox').element().getAttribute('aria-label')).toBe('Search aliases');
+    expect(groupToggles().length).toBeGreaterThan(1);
+    expect(groupToggles().every((toggle) => toggle.ariaExpanded === 'true')).toBe(true);
+    // The other deleted row does not match All, so it is not shown.
+    expect(document.querySelector('[data-alias-id="github.k3m9z"]')).toBeNull();
+    expect(document.querySelector('[data-alias-id="example.y1"]')).not.toBeNull();
+    await expect.poll(barElement).toBeNull();
+  });
+
+  it('Show leaves every failed record in storage', async () => {
+    const { dismiss, markSeen } = await showSetup();
+    await expect.poll(barText).toContain(FIRST);
+
+    await userEvent.click(showButton());
+    await expect.poll(() => rowOf('github.x7p2q').dataset.outlined).toBe('true');
+    await sleep(100);
+
+    expect(dismiss).not.toHaveBeenCalled();
+    expect(stripOf('github.x7p2q')).not.toBeNull();
+    // The strip is on screen and its dwell has not run: nothing is marked seen yet.
+    expect(markSeen).not.toHaveBeenCalled();
+  });
+
+  it('Show scrolls the row into view and focuses its Retry', async () => {
+    const aliases = [
+      ...Array.from({ length: 30 }, (_, index) =>
+        makeAlias(`github.a${String(index).padStart(2, '0')}`),
+      ),
+      makeAlias('github.zz', { state: 'deleted' }),
+    ];
+    await renderApp({
+      aliases,
+      records: { 'github.zz': failed('restore', 1) },
+      seenAfterMs: 60_000,
+    });
+    await expect.poll(barText).toContain('Couldn’t restore github.zz');
+    const list = document.querySelector<HTMLElement>('.alias-list');
+    if (list === null) throw new Error('No list');
+
+    await userEvent.click(showButton());
+
+    await expect.poll(() => document.activeElement?.className).toContain('failure-strip__retry');
+    expect(document.activeElement?.closest('li')?.dataset.aliasId).toBe('github.zz');
+    expect(list.scrollTop).toBeGreaterThan(0);
+    const strip = stripOf('github.zz')?.getBoundingClientRect();
+    const box = list.getBoundingClientRect();
+    expect(strip?.top).toBeGreaterThanOrEqual(box.top - 1);
+    expect(strip?.bottom).toBeLessThanOrEqual(box.bottom + 1);
+  });
+
+  it('with two failures Show reveals the oldest and the bar then reads for the other one with a fresh timer', async () => {
+    await renderApp({
+      aliases: twoDeleted(),
+      records: {
+        'github.k3m9z': failed('restore', 1),
+        'github.x7p2q': failed('restore', 2),
+      },
+      seenAfterMs: 60_000,
+      barWindow: '3s',
+    });
+    await expect.poll(barText).toContain('2 changes didn’t save');
+    const before = barElement();
+    await sleep(500);
+
+    await userEvent.click(showButton());
+
+    await expect.poll(() => rowOf('github.k3m9z').dataset.outlined).toBe('true');
+    await expect.poll(barText).toContain(`Couldn’t restore ${FIRST}`);
+    const after = barElement();
+    expect(after).not.toBe(before);
+    // A restarted timer is under the time the old bar had already run.
+    const times = (after?.getAnimations() ?? []).map((animation) => Number(animation.currentTime));
+    expect(times.length).toBeGreaterThan(0);
+    expect(Math.max(...times)).toBeLessThan(500);
+    expect(document.querySelector('[data-alias-id="github.x7p2q"]')).toBeNull();
+  });
+
+  it('using the row removes the outline', async () => {
+    await showSetup();
+    await userEvent.click(showButton());
+    await expect.poll(() => rowOf('github.x7p2q').dataset.outlined).toBe('true');
+
+    await userEvent.click(inRow('github.x7p2q', '.alias-row__chevron'));
+
+    await expect.poll(() => rowOf('github.x7p2q').dataset.outlined).toBe('false');
+  });
+
+  it('dismissing its strip removes the outline', async () => {
+    await showSetup();
+    await userEvent.click(showButton());
+    await expect.poll(() => rowOf('github.x7p2q').dataset.outlined).toBe('true');
+
+    await userEvent.click(inRow('github.x7p2q', '.failure-strip__dismiss'));
+
+    await expect.poll(() => document.querySelector('li[data-outlined="true"]')).toBeNull();
+  });
+
+  it('a view change removes the outline', async () => {
+    await showSetup();
+    await userEvent.click(showButton());
+    await expect.poll(() => rowOf('github.x7p2q').dataset.outlined).toBe('true');
+
+    await userEvent.click(page.getByRole('button', { name: 'Filter and sort' }));
+    await userEvent.click(page.getByRole('menuitemradio', { name: /^Active/ }));
+
+    await expect.poll(() => document.querySelector('li[data-outlined="true"]')).toBeNull();
+  });
+});

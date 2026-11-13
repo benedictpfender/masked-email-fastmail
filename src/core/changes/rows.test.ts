@@ -674,6 +674,12 @@ describe('outlined', () => {
     expect(transition(outlinedA, { type: 'rowUsed', id: 'a' }, records).state.outlined).toBeNull();
   });
 
+  it('is cleared when the row is used and has no failed record', () => {
+    const { state, dismiss } = transition(outlinedA, { type: 'rowUsed', id: 'a' }, none);
+    expect(state.outlined).toBeNull();
+    expect(dismiss).toEqual([]);
+  });
+
   it('is cleared when the strip is dismissed', () => {
     expect(
       transition(outlinedA, { type: 'dismissFailure', id: 'a' }, records).state.outlined,

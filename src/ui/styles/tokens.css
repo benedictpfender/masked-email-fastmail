@@ -153,6 +153,7 @@
   /* Shadow */
   --shadow-popover: 0 8px 24px rgb(20 23 28 / 0.14);
   --focus-glow: 0 0 0 3px rgb(36 80 211 / 0.15);
+  --row-outline: 0 0 0 2px rgb(36 80 211 / 0.45); /* the row Show brought into view (R124) */
 
   /* Focus */
   --focus-ring: 2px solid var(--accent);

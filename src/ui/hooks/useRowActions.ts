@@ -37,6 +37,8 @@ export interface RowActionsModel {
   suppressed: ReadonlySet<string>;
   /** The ids the failure bar owes, kept by a view change instead of dismissed (R128). */
   keepRef: { current: readonly string[] };
+  /** The failure bar's Show: holds and outlines only this row, closes undo bars and the question (R124). */
+  showRow: (id: string) => void;
   /** The filter, sort or search changed: release the held rows, the bars and the strips (R36). */
   onViewChange: () => void;
 }
@@ -47,11 +49,16 @@ const NO_OPTIMISTIC_STATE = initialRows();
 // skips rendering while its content is unchanged, whatever else happened in the list.
 const interned = new Map<string, RowState>();
 
-function rowStateOf(undo: boolean, confirming: boolean, failure: string | null): RowState {
-  const key = `${undo}|${confirming}|${failure ?? ''}`;
+function rowStateOf(
+  undo: boolean,
+  confirming: boolean,
+  failure: string | null,
+  outlined: boolean,
+): RowState {
+  const key = `${undo}|${confirming}|${outlined}|${failure ?? ''}`;
   let state = interned.get(key);
   if (state === undefined) {
-    state = { undo, confirming, failure };
+    state = { undo, confirming, failure, outlined };
     interned.set(key, state);
   }
   return state;
@@ -134,7 +141,7 @@ export function useRowActions({ aliases, records }: UseRowActionsInput): RowActi
     return ids;
   }, [undo, effective]);
 
-  const { confirmId } = state;
+  const { confirmId, outlined } = state;
   const rowState = useCallback(
     (id: string): RowState => {
       const record = records[id];
@@ -143,9 +150,9 @@ export function useRowActions({ aliases, records }: UseRowActionsInput): RowActi
         record?.status === 'failed' && !(id in overlay) && !hidden.includes(id)
           ? failureText(record.kind)
           : null;
-      return rowStateOf(barIds.has(id), confirmId === id, failure);
+      return rowStateOf(barIds.has(id), confirmId === id, failure, outlined === id);
     },
-    [records, overlay, hidden, barIds, confirmId],
+    [records, overlay, hidden, barIds, confirmId, outlined],
   );
 
   const actions = useMemo<RowActions>(() => {
@@ -218,6 +225,13 @@ export function useRowActions({ aliases, records }: UseRowActionsInput): RowActi
     dispatch({ type: 'viewChanged', keep: keepRef.current });
   }, [dispatch]);
 
+  const showRow = useCallback(
+    (id: string) => {
+      dispatch({ type: 'showRow', id });
+    },
+    [dispatch],
+  );
+
   return {
     aliases: effective,
     held: heldIds,
@@ -225,6 +239,7 @@ export function useRowActions({ aliases, records }: UseRowActionsInput): RowActi
     actions,
     suppressed,
     keepRef,
+    showRow,
     onViewChange,
   };
 }

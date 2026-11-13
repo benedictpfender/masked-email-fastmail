@@ -27,6 +27,8 @@ export interface RowState {
   confirming: boolean;
   /** The strip's wording, or null for no strip. */
   failure: string | null;
+  /** The failure bar's Show brought this row into view: ring it until it is used (R124). */
+  outlined: boolean;
 }
 
 /**
@@ -135,6 +137,17 @@ export const AliasRow = memo(function AliasRow({
     else if (target === 'copy') copyRef.current?.focus();
     else if (target === 'delete') deleteRef.current?.focus();
   });
+  // Show may render the row for the first time in the same update, so this runs on mount too. The
+  // row is scrolled in instantly, never smoothly, and focus goes to the next action (R124).
+  const rowRef = useRef<HTMLLIElement>(null);
+  const { outlined } = row;
+  useEffect(() => {
+    const element = rowRef.current;
+    if (!outlined || element === null) return;
+    element.scrollIntoView({ block: 'nearest' });
+    const target = element.querySelector<HTMLElement>('.failure-strip__retry') ?? copyRef.current;
+    target?.focus();
+  }, [outlined]);
   const copy = () => {
     onCopy(alias);
     actions.onUse(alias.id);
@@ -182,6 +195,7 @@ export const AliasRow = memo(function AliasRow({
 
   return (
     <li
+      ref={rowRef}
       className="alias-row"
       data-alias-id={alias.id}
       data-state={alias.state}
@@ -189,6 +203,7 @@ export const AliasRow = memo(function AliasRow({
       data-just-created={justCreated}
       data-failed={row.failure !== null}
       data-leaving={leaving}
+      data-outlined={outlined}
       onAnimationEnd={(event) => {
         // Only the row's own fade ends it: a child's animation bubbles up to here.
         if (event.target === event.currentTarget && event.animationName === 'row-fade') {

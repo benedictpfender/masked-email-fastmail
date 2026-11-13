@@ -207,6 +207,11 @@
   border-radius: 0 0 calc(var(--radius-row) - 1px) calc(var(--radius-row) - 1px);
 }
 
+/* The row the failure bar's Show brought into view, until it is used or the view changes (R124). */
+.alias-row[data-outlined='true'] {
+  box-shadow: var(--row-outline);
+}
+
 /* After the expanded rule: a just-created row keeps its success border when expanded. */
 .alias-row[data-just-created='true'] {
   background: var(--success-surface);
