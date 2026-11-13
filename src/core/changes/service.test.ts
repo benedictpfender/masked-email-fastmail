@@ -701,3 +701,93 @@ describe('lock use', () => {
     await done;
   });
 });
+
+describe('a settle interleaved with clearToken and saveToken (R115)', () => {
+  const connected: ConnectionState = {
+    status: 'connected',
+    account: SESSION.username,
+    lastSyncedAt: 500,
+    syncingSince: null,
+    errorDetail: null,
+  };
+  const NEW_TOKEN = 'fmu1-new-account';
+  const NEW_ALIASES = [alias('n1'), alias('n2')];
+
+  /**
+   * A change of alias `a` (it succeeds or fails at the server) and, `afterTurns` event-loop
+   * turns later, a call of the real connection service, on one store whose every access yields.
+   */
+  async function run(
+    lock: Lock,
+    afterTurns: number,
+    outcome: 'updated' | 'rejected',
+    call: (service: ReturnType<typeof createConnectionService>) => Promise<void>,
+  ) {
+    const memory = createMemoryStore({
+      [KEYS.token]: TOKEN,
+      [KEYS.session]: SESSION,
+      [KEYS.aliases]: [alias('a'), alias('b')],
+      [KEYS.connection]: connected,
+    });
+    const store = yieldingStore(memory);
+    const client = fakeClient();
+    client.updateMaskedEmail.mockResolvedValue(outcome === 'updated' ? 'updated' : 'rejected');
+    client.getSession.mockResolvedValue(SESSION);
+    client.getMaskedEmails.mockResolvedValue(NEW_ALIASES);
+    const changes = createChangeService({ store, client, now: () => NOW, lock });
+    const connection = createConnectionService({ store, client, now: () => NOW, lock });
+
+    const change = changes.apply({
+      id: 'a',
+      kind: 'note',
+      patch: { description: 'typed just before' },
+    });
+    await ticks(afterTurns);
+    await Promise.all([change, call(connection)]);
+    return memory;
+  }
+
+  const cases = Array.from({ length: 40 }, (_, afterTurns) => afterTurns);
+
+  it('leaves nothing of the old account after clearToken, at any interleaving', async () => {
+    const results = await Promise.all(
+      cases.flatMap((afterTurns) =>
+        (['updated', 'rejected'] as const).map(async (outcome) => {
+          const memory = await run(createLock(), afterTurns, outcome, (service) =>
+            service.clearToken(),
+          );
+          return { label: `${afterTurns} ${outcome}`, left: Object.keys(memory.dump()).toSorted() };
+        }),
+      ),
+    );
+    for (const { label, left } of results) {
+      expect({ label, left }).toEqual({ label, left: [KEYS.connection] });
+    }
+  });
+
+  it('keeps the new account’s aliases after saveToken, at any interleaving', async () => {
+    const results = await Promise.all(
+      cases.flatMap((afterTurns) =>
+        (['updated', 'rejected'] as const).map(async (outcome) => {
+          const memory = await run(createLock(), afterTurns, outcome, (service) =>
+            service.saveToken(NEW_TOKEN),
+          );
+          return {
+            label: `${afterTurns} ${outcome}`,
+            aliases: await memory.get(KEYS.aliases),
+            changes: await memory.get(KEYS.changes),
+            token: await memory.get(KEYS.token),
+          };
+        }),
+      ),
+    );
+    for (const { label, ...seen } of results) {
+      expect({ label, ...seen }).toEqual({
+        label,
+        aliases: NEW_ALIASES,
+        changes: undefined,
+        token: NEW_TOKEN,
+      });
+    }
+  });
+});

@@ -202,6 +202,27 @@ describe('saveToken and the change records (R103)', () => {
   });
 });
 
+describe('saveToken with a rejected token and the change records (R103)', () => {
+  it.each(['unauthorized', 'no-permission'] as const)(
+    'drops the change records, keeps the cached aliases (%s)',
+    async (kind) => {
+      const { store, client, service } = setup({
+        [KEYS.token]: 'fmu1-old',
+        [KEYS.aliases]: OLD_ALIASES,
+        [KEYS.changes]: {
+          old: { kind: 'disable', patch: { state: 'disabled' }, status: 'pending', at: 1 },
+        },
+        [KEYS.connection]: connected(),
+      });
+      client.getSession.mockRejectedValue(new JmapError(kind));
+      await service.saveToken(TOKEN);
+      expect(await store.get(KEYS.token)).toBeUndefined();
+      expect(await store.get(KEYS.changes)).toBeUndefined();
+      expect(await store.get(KEYS.aliases)).toEqual(OLD_ALIASES);
+    },
+  );
+});
+
 describe('saveToken replacing a token', () => {
   it('drops the old token’s session when the new token cannot be verified', async () => {
     const { store, client, service } = setup({
@@ -783,5 +804,24 @@ describe('sync takes the lock only around its final read and write', () => {
     await blocker;
     await sync;
     expect(await memory.get(KEYS.aliases)).toEqual(OLD_ALIASES);
+  });
+});
+
+describe('saveToken takes the lock only around its store writes', () => {
+  it('does not hold the lock during the token check', async () => {
+    const memory = createMemoryStore({ [KEYS.connection]: connected() });
+    const lock = createLock();
+    const client = fakeClient();
+    const service = createConnectionService({ store: memory, client, now: () => NOW, lock });
+    let release: () => void = () => undefined;
+    client.getSession.mockImplementation(
+      () => new Promise<JmapSession>((resolve) => (release = () => resolve(SESSION))),
+    );
+    const saving = service.saveToken(TOKEN);
+    await ticks(5);
+    await expect(lock.run(() => Promise.resolve('free'))).resolves.toBe('free');
+    release();
+    await saving;
+    expect(await memory.get(KEYS.token)).toBe(TOKEN);
   });
 });
