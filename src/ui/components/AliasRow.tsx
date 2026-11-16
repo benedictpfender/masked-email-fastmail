@@ -1,7 +1,8 @@
 import { memo, useEffect, useId, useRef, type ReactNode } from 'react';
 import type { MaskedEmail } from '../../core/types';
 import { highlight } from '../../core/list/search';
-import { formatDateTime, relativeLong, relativeShort } from '../../core/relativeTime';
+import { createdText, lastMailDetail, lastMailText } from '../../core/list/wording';
+import { formatDateTime, relativeShort } from '../../core/relativeTime';
 import { siteHost, tileLetterFromKey } from '../../core/site';
 import { tileColour } from '../../core/tile';
 import { CONFIRM_TEXT } from '../../core/changes/wording';
@@ -75,10 +76,6 @@ interface AliasRowProps {
   siteKey: string | null;
   /** The saved icon of the alias's site (R141), or null; never set for a row with no site (R142). */
   icon: string | null;
-}
-
-function lowerFirst(text: string): string {
-  return text.charAt(0).toLowerCase() + text.slice(1);
 }
 
 function Highlighted({ text, query }: { text: string; query: string }) {
@@ -179,10 +176,7 @@ export const AliasRow = memo(function AliasRow({
 
   const lastMail = alias.lastMessageAt === null ? null : new Date(alias.lastMessageAt);
   const created = new Date(alias.createdAt);
-  const mailTitle =
-    lastMail === null
-      ? 'No mail yet'
-      : `Last mail ${lowerFirst(relativeLong(lastMail, now))} · ${formatDateTime(lastMail)}`;
+  const mailTitle = lastMailText(lastMail, now);
 
   const copyTitle = alias.description === '' ? alias.email : `${alias.email}\n${alias.description}`;
   const feedbackText =
@@ -338,7 +332,7 @@ export const AliasRow = memo(function AliasRow({
               <span className="alias-row__line-text">No mail yet</span>
             ) : (
               <span className="alias-row__line-text" title={formatDateTime(lastMail)}>
-                Last mail {lowerFirst(relativeLong(lastMail, now))}
+                Last mail {lastMailDetail(lastMail, now)}
               </span>
             )}
           </DetailLine>
@@ -386,7 +380,7 @@ export const AliasRow = memo(function AliasRow({
           ) : (
             <>
               <span className="alias-row__created" title={formatDateTime(created)}>
-                Created {lowerFirst(relativeLong(created, now))}
+                {createdText(created, now)}
               </span>
               {deleted ? (
                 <button
