@@ -78,7 +78,7 @@ describe('the background import graph (R94)', () => {
     walk(ENTRY);
     const files = [...seen].map((f) => relative(ROOT, f));
     expect(files).toContain('src/core/create/service.ts');
-    expect(files).toContain('src/core/create/host.ts');
+    expect(files).toContain('src/core/icons/validate.ts');
     expect(files).toContain('src/shell/extension/messages.ts');
   });
 

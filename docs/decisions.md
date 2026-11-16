@@ -1641,3 +1641,7 @@ Three e2e checks are gone with no end-to-end replacement: the note-edit request 
 #### P33 · Open
 
 The e2e `create` group once raised a 30 s WebDriver timeout and passed on rerun (2026-11-16). It was seen again once in the actions bar-close group during a probe run.
+
+#### R172 · Ruling
+
+Messages are checked only for their type and the fields each handler reads, because only this extension's pages can send them and core has already validated their contents; the icon message keeps its strict check because its data comes from a web page (R136). Amends R105's strict guards and R81's reply parsing.
