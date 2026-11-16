@@ -1589,3 +1589,7 @@ The preview platform is deleted (O57, simplification A5): `src/shell/preview/`, 
 #### O58 · Owner
 
 Rulings are short: at most three sentences of behaviour, with implementation detail in the commit message or the plan. A step plan stays under about 150 lines and moves to `docs/archive/plans/` on merge. Applies from batch 4 of the simplification; older blocks are condensed in batch 14 (simplification D5, 2026-11-16).
+
+#### O59 · Owner
+
+Simplification batches 4 to 11 go ahead without a stop between them: each is planned, built on its own branch, reviewed, and merged to `main` once its review is clean and the suites pass. Work stops before batch 12, the row-action rewrite, for the owner (2026-11-16).
