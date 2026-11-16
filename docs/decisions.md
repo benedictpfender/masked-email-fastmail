@@ -1604,4 +1604,4 @@ The small behaviour changes B2 (drop `pressOrigin`), B3 (one done phase), B4 (pi
 
 #### R166 · Ruling
 
-Browser tests that repeated a core test, or pinned CSS classes and computed styles, are deleted (simplification §5.2, O56). The fade restart, layout stability and the yellow Last mail line keep their tests because nothing else checks them.
+Browser tests that repeated a core test, or pinned CSS classes and computed styles, are deleted (simplification §5.2, O56). The fade restart, layout stability and the yellow Last mail line keep their tests because nothing else checks them. Five hook tests for the confirm question and the Undo bar after a failed delete stay, because that logic is in the hook, not the reducer.

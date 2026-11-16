@@ -179,6 +179,98 @@ describe('useRowActions on open (R121)', () => {
   });
 });
 
+describe('useRowActions confirm and Undo bar wiring', () => {
+  const recent = () => makeAlias({ lastMessageAt: new Date(Date.now() - HOUR).toISOString() });
+
+  it('closes the question when the row is used or its note is edited', async () => {
+    const hook = await setup([recent()]);
+    await hook.act(() => {
+      hook.result.current.actions.onDelete(aliasOf(hook));
+    });
+
+    await hook.act(() => {
+      hook.result.current.actions.onUse('a1');
+    });
+
+    expect(hook.result.current.rowState('a1').confirming).toBe(false);
+  });
+
+  it('closes the question when another row is used, so one row stays open', async () => {
+    const hook = await setup([recent(), makeAlias({ id: 'a2', email: 'a2@fastmail.com' })]);
+    await hook.act(() => {
+      hook.result.current.actions.onDelete(aliasOf(hook, 'a1'));
+    });
+
+    await hook.act(() => {
+      hook.result.current.actions.onUse('a2');
+    });
+
+    expect(hook.result.current.rowState('a1').confirming).toBe(false);
+  });
+
+  it('keeps the question when an Undo bar expires on another row', async () => {
+    const hook = await setup([recent(), makeAlias({ id: 'a2', email: 'a2@fastmail.com' })]);
+    await hook.act(() => {
+      hook.result.current.actions.onDelete(aliasOf(hook, 'a2'));
+    });
+    await hook.act(() => {
+      hook.result.current.actions.onDelete(aliasOf(hook, 'a1'));
+    });
+
+    await hook.act(() => {
+      hook.result.current.actions.onUndoExpired('a2');
+    });
+
+    expect(hook.result.current.rowState('a1').confirming).toBe(true);
+  });
+
+  it('shows no bar when the delete failed and the row is back to normal', async () => {
+    const hook = await setup();
+    await hook.act(() => {
+      hook.result.current.actions.onDelete(aliasOf(hook));
+    });
+    await hook.rerender({
+      aliases: [makeAlias()],
+      records: { a1: { kind: 'delete', patch: { state: 'deleted' }, status: 'failed', at: 1 } },
+    });
+
+    await reply(hook, 0);
+
+    expect(aliasOf(hook).state).toBe('enabled');
+    expect(hook.result.current.rowState('a1').undo).toBe(false);
+    expect(hook.result.current.rowState('a1').failure).toBe('Couldn’t delete');
+  });
+
+  it('shows the bar again when a failed delete is retried, because the reducer still holds the state to restore', async () => {
+    const hook = await setup();
+    await hook.act(() => {
+      hook.result.current.actions.onDelete(aliasOf(hook));
+    });
+    const failed: ChangeRecords = {
+      a1: { kind: 'delete', patch: { state: 'deleted' }, status: 'failed', at: 1 },
+    };
+    await hook.rerender({ aliases: [makeAlias()], records: failed });
+    await reply(hook, 0);
+
+    await hook.act(() => {
+      hook.result.current.actions.onRetry('a1');
+    });
+
+    expect(aliasOf(hook).state).toBe('deleted');
+    expect(hook.result.current.rowState('a1').undo).toBe(true);
+    expect(hook.result.current.rowState('a1').failure).toBeNull();
+    // Undo restores the state from before the first delete.
+    await hook.act(() => {
+      hook.result.current.actions.onUndo('a1');
+    });
+    expect(hook.apply).toHaveBeenLastCalledWith({
+      id: 'a1',
+      kind: 'undo',
+      patch: { state: 'enabled' },
+    });
+  });
+});
+
 describe('useRowActions hasFailures', () => {
   it('is true only while some record is failed', async () => {
     const hook = await setup([makeAlias()], {
