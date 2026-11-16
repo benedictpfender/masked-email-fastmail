@@ -764,6 +764,8 @@ try:
         record("INFO", "timing baseline, 14 aliases: median first paint in the real popup, after the trigger", f"{statistics.median(base_popup):.0f} ms, runs {[round(x) for x in base_popup]}; from the popup document's navigation start {statistics.median(base_popup_nav):.0f} ms")
         if base_tab: record("INFO", "timing baseline, 14 aliases: median FCP, extension page in a tab, from navigation start; excludes panel creation", f"{statistics.median(base_tab):.0f} ms, runs {base_tab}")
         open_popup_page(wait_rows=False); time.sleep(0.5)
+        # The 14-alias popup above is on a site with aliases, so it saved an icon; the 500-alias baseline has none.
+        storage_remove("icons")
         forget_sort(); seed(big_fixture(500))
         reopen(); time.sleep(0.3)
         n = js("return document.querySelectorAll('.alias-row').length")
