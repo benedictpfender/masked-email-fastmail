@@ -45,8 +45,13 @@ export function createConnectionService(deps: {
     return (await store.get<ConnectionState>(KEYS.connection)) ?? INITIAL_CONNECTION;
   }
 
-  /** True when `icons` is stored and does not belong to `account` (R139). A malformed value counts as another account's. */
+  /**
+   * True when `icons` is stored and does not belong to `account` (R139). A malformed value counts
+   * as another account's. Icons are only written for the connected account, so when the stored
+   * connection is already that account the icons value is not read at all. Call it under the lock.
+   */
   async function iconsAreStale(account: string): Promise<boolean> {
+    if ((await readConnection()).account === account) return false;
     const stored = await store.get<unknown>(KEYS.icons);
     return stored !== undefined && parseSiteIcons(stored)?.account !== account;
   }

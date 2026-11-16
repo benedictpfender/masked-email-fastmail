@@ -833,16 +833,24 @@ describe('icons and the account (R139)', () => {
     account: 'other@example.com',
     sites: { 'example.com': `${PNG_PREFIX}BBBB` },
   };
-  const seedFor = (icons: unknown) => ({
+  /** The icons are the connected account's, as the background writes them; `account` is that account. */
+  const seedFor = (icons: unknown, account: string | null = SESSION.username) => ({
     [KEYS.token]: 'fmu1-old',
     [KEYS.session]: SESSION,
     [KEYS.aliases]: OLD_ALIASES,
     [KEYS.icons]: icons,
-    [KEYS.connection]: connected(),
+    [KEYS.connection]: connected({ account }),
   });
+  const OTHER = OTHER_ICONS.account;
+
+  /** How many times the icons value was read, which is the large one. */
+  function countIconReads(store: ReturnType<typeof setup>['store']): () => number {
+    const get = vi.spyOn(store, 'get');
+    return () => get.mock.calls.filter(([key]) => key === KEYS.icons).length;
+  }
 
   it('saveToken for a different account removes icons before the new aliases are written', async () => {
-    const { store, service } = setup(seedFor(OTHER_ICONS));
+    const { store, service } = setup(seedFor(OTHER_ICONS, OTHER));
     const seen: Record<string, unknown>[] = [];
     store.subscribe((changes) => seen.push(changes));
     await service.saveToken(TOKEN);
@@ -856,7 +864,7 @@ describe('icons and the account (R139)', () => {
   });
 
   it('saveToken removes icons that are malformed', async () => {
-    const { store, service } = setup(seedFor('junk'));
+    const { store, service } = setup(seedFor('junk', OTHER));
     await service.saveToken(TOKEN);
     expect(await store.get(KEYS.icons)).toBeUndefined();
   });
@@ -869,7 +877,7 @@ describe('icons and the account (R139)', () => {
   });
 
   it('sync that finds a different account removes icons', async () => {
-    const { store, client, service } = setup(seedFor(OTHER_ICONS));
+    const { store, client, service } = setup(seedFor(OTHER_ICONS, OTHER));
     client.getSession.mockResolvedValue(SESSION);
     await store.set({ [KEYS.token]: TOKEN });
     await service.sync();
@@ -884,8 +892,45 @@ describe('icons and the account (R139)', () => {
     expect(await store.get(KEYS.icons)).toEqual(ICONS);
   });
 
+  it('sync for the connected account does not read the icons', async () => {
+    const { store, service } = setup(seedFor(ICONS));
+    await store.set({ [KEYS.token]: TOKEN });
+    const reads = countIconReads(store);
+    await service.sync();
+    expect(reads()).toBe(0);
+    expect(await store.get(KEYS.icons)).toEqual(ICONS);
+    expect(await store.get(KEYS.aliases)).toEqual(NEW_ALIASES);
+  });
+
+  it('saveToken for the connected account does not read the icons', async () => {
+    const { store, service } = setup(seedFor(ICONS));
+    const reads = countIconReads(store);
+    await service.saveToken(TOKEN);
+    expect(reads()).toBe(0);
+    expect(await store.get(KEYS.icons)).toEqual(ICONS);
+  });
+
+  it('sync with no connected account yet still compares the icons', async () => {
+    const { store, service } = setup(seedFor(OTHER_ICONS, null));
+    await store.set({ [KEYS.token]: TOKEN });
+    await service.sync();
+    expect(await store.get(KEYS.icons)).toBeUndefined();
+  });
+
+  it('saveToken after clearToken keeps the same account’s icons and drops another’s', async () => {
+    const same = setup(seedFor(ICONS));
+    await same.service.clearToken();
+    await same.service.saveToken(TOKEN);
+    expect(await same.store.get(KEYS.icons)).toEqual(ICONS);
+
+    const other = setup(seedFor(OTHER_ICONS));
+    await other.service.clearToken();
+    await other.service.saveToken(TOKEN);
+    expect(await other.store.get(KEYS.icons)).toBeUndefined();
+  });
+
   it('sync that is no longer current keeps icons', async () => {
-    const { store, client, service } = setup(seedFor(OTHER_ICONS));
+    const { store, client, service } = setup(seedFor(OTHER_ICONS, OTHER));
     client.getMaskedEmails.mockImplementation(async () => {
       await store.set({ [KEYS.token]: 'another-token' });
       return NEW_ALIASES;
