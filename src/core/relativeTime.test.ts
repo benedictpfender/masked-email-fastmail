@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  formatDate,
-  formatDateTime,
-  hasRecentMail,
-  relativeLong,
-  relativeShort,
-} from './relativeTime';
+import { formatDate, formatDateTime, relativeLong, relativeShort } from './relativeTime';
 
 const now = new Date('2026-11-10T12:00:00Z');
 const ago = (ms: number) => new Date(now.getTime() - ms);
@@ -89,13 +83,5 @@ describe('formatDateTime', () => {
 
   it('does not pad a single-digit day', () => {
     expect(formatDateTime(new Date(2026, 5, 3, 23, 59))).toBe('3 Jun 2026, 23:59');
-  });
-});
-
-describe('hasRecentMail', () => {
-  it('is true for mail under 7 days old only', () => {
-    expect(hasRecentMail(ago(6 * day), now)).toBe(true);
-    expect(hasRecentMail(ago(7 * day), now)).toBe(false);
-    expect(hasRecentMail(null, now)).toBe(false);
   });
 });

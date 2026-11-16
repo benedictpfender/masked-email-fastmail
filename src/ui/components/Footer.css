@@ -69,10 +69,6 @@
   background: var(--danger-hover);
 }
 
-.footer__sync--icon {
-  padding: 0 6px;
-}
-
 .footer__link {
   padding: 0 6px;
   font-weight: 500;
