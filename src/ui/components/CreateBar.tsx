@@ -1,7 +1,7 @@
 import { useId, type ReactNode } from 'react';
-import type { CreateOptions, CreateViewState } from '../../core/create/options';
+import type { CreateViewState } from '../../core/create/options';
 import { MAX_NOTE, MAX_PREFIX } from '../../core/create/limits';
-import type { CreateField, CreatePhase } from '../../core/create/machine';
+import type { CreatePhase } from '../../core/create/machine';
 import {
   ADDRESS_SUFFIX,
   COPIED,
@@ -35,34 +35,14 @@ import {
   SpinnerIcon,
   WarningIcon,
 } from '../icons';
+import type { CreateModel } from '../hooks/useCreate';
 import { EditableLine } from './EditableLine';
 import './CreateBar.css';
 
-export type { CreateField, CreatePhase };
-
 interface CreateBarProps {
-  options: CreateOptions;
-  view: CreateViewState;
+  model: CreateModel;
   /** The display domain after `.xxxxx@` (O2). */
   addressDomain: string;
-  open: boolean;
-  onToggleOpen: () => void;
-  editing: CreateField | null;
-  onEditing: (next: CreateField | null) => void;
-  phase: CreatePhase;
-  /** True while the red footer is wanted; it unmounts while creating, so each failure remounts it and restarts its fade. */
-  error: boolean;
-  onErrorEnd: () => void;
-  /** Shows the grey "Trimmed to the site’s domain" line. */
-  trimmed: boolean;
-  /** The domain problem shows only after a commit or a press of Create (the prototype's flag). */
-  domainFlagged: boolean;
-  onTypePrefix: (value: string) => void;
-  onTypeNote: (value: string) => void;
-  onTypeDomain: (value: string) => void;
-  onCommitDomain: () => void;
-  onClearDomain: () => void;
-  onCreate: () => void;
 }
 
 function MainLabel({
@@ -109,28 +89,28 @@ function MainLabel({
 
 /**
  * The Create split button, its options panel and the failure footer (handoff §5.2, R72–R78, R83–R87).
- * Fully controlled: the parent owns every value and decides what each press does.
+ * Fully controlled: the model owns every value and decides what each press does (the machine ignores a press outside idle and a toggle while creating).
  */
-export function CreateBar({
-  options,
-  view,
-  addressDomain,
-  open,
-  onToggleOpen,
-  editing,
-  onEditing,
-  phase,
-  error,
-  onErrorEnd,
-  trimmed,
-  domainFlagged,
-  onTypePrefix,
-  onTypeNote,
-  onTypeDomain,
-  onCommitDomain,
-  onClearDomain,
-  onCreate,
-}: CreateBarProps) {
+export function CreateBar({ model, addressDomain }: CreateBarProps) {
+  const {
+    options,
+    view,
+    open,
+    onToggleOpen,
+    editing,
+    onEditing,
+    phase,
+    error,
+    onErrorEnd,
+    trimmed,
+    domainFlagged,
+    onTypePrefix,
+    onTypeNote,
+    onTypeDomain,
+    onCommitDomain,
+    onClearDomain,
+    onCreate,
+  } = model;
   const reasonId = useId();
   const panelId = useId();
 
@@ -169,10 +149,7 @@ export function CreateBar({
           aria-disabled={off}
           aria-describedby={describedBy}
           title={view.disabledReason ?? undefined}
-          onClick={() => {
-            // The parent decides what a press means; a flagged domain problem still needs the press.
-            if (phase === 'idle') onCreate();
-          }}
+          onClick={onCreate}
         >
           <MainLabel phase={phase} label={view.label} />
         </button>
@@ -185,9 +162,7 @@ export function CreateBar({
           aria-disabled={view.chevronDisabled}
           aria-describedby={view.chevronDisabled ? reasonId : undefined}
           title={view.chevronDisabled ? (view.disabledReason ?? undefined) : undefined}
-          onClick={() => {
-            if (!view.chevronDisabled && phase !== 'creating') onToggleOpen();
-          }}
+          onClick={onToggleOpen}
         >
           <ChevronDownIcon
             className={`create__chevron-icon${panelShown ? ' create__chevron-icon--open' : ''}`}

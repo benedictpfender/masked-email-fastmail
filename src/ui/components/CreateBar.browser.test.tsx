@@ -31,7 +31,9 @@ import {
   TRIMMED,
 } from '../../core/create/wording';
 import { domClick, ignore } from '../testing/fixtures';
-import { CreateBar, type CreateField, type CreatePhase } from './CreateBar';
+import type { CreateField, CreatePhase } from '../../core/create/machine';
+import type { CreateModel } from '../hooks/useCreate';
+import { CreateBar } from './CreateBar';
 
 const ADDRESS_DOMAIN = 'fastmail.com';
 const TAB_HOST = 'shop.example.com';
@@ -79,31 +81,34 @@ function Harness({
 }: HarnessProps) {
   const [open, setOpen] = useState(initialOpen);
   const [editing, setEditing] = useState<CreateField | null>(initialEditing);
-  return (
-    <CreateBar
-      options={options}
-      view={createView(options, status, ADDRESS_DOMAIN, TAB_HOST)}
-      addressDomain={ADDRESS_DOMAIN}
-      open={open}
-      onToggleOpen={() => {
-        spies.onToggleOpen();
-        setOpen((current) => !current);
-      }}
-      editing={editing}
-      onEditing={setEditing}
-      phase={phase}
-      error={error}
-      onErrorEnd={spies.onErrorEnd}
-      trimmed={trimmed}
-      domainFlagged={domainFlagged}
-      onTypePrefix={ignore}
-      onTypeNote={ignore}
-      onTypeDomain={ignore}
-      onCommitDomain={ignore}
-      onClearDomain={ignore}
-      onCreate={spies.onCreate}
-    />
-  );
+  const view = createView(options, status, ADDRESS_DOMAIN, TAB_HOST);
+  const model: CreateModel = {
+    options,
+    view,
+    open,
+    editing,
+    phase,
+    error,
+    trimmed,
+    domainFlagged,
+    // The machine ignores a press outside idle and a toggle while creating or disabled; the model gates them, so the harness does too.
+    onCreate: () => {
+      if (phase === 'idle') spies.onCreate();
+    },
+    onToggleOpen: () => {
+      if (view.chevronDisabled || phase === 'creating') return;
+      spies.onToggleOpen();
+      setOpen((current) => !current);
+    },
+    onEditing: setEditing,
+    onErrorEnd: spies.onErrorEnd,
+    onTypePrefix: ignore,
+    onTypeNote: ignore,
+    onTypeDomain: ignore,
+    onCommitDomain: ignore,
+    onClearDomain: ignore,
+  };
+  return <CreateBar model={model} addressDomain={ADDRESS_DOMAIN} />;
 }
 
 function mainButton(name = IDLE_NAME) {

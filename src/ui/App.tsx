@@ -238,26 +238,7 @@ export function App({ seenAfterMs }: AppProps = {}) {
   return (
     <div className="popup">
       <div className="popup__create">
-        <CreateBar
-          options={create.options}
-          view={create.view}
-          addressDomain={addressDomain}
-          open={create.open}
-          onToggleOpen={create.onToggleOpen}
-          editing={create.editing}
-          onEditing={create.onEditing}
-          phase={create.phase}
-          error={create.error}
-          onErrorEnd={create.onErrorEnd}
-          trimmed={create.trimmed}
-          domainFlagged={create.domainFlagged}
-          onTypePrefix={create.onTypePrefix}
-          onTypeNote={create.onTypeNote}
-          onTypeDomain={create.onTypeDomain}
-          onCommitDomain={create.onCommitDomain}
-          onClearDomain={create.onClearDomain}
-          onCreate={create.onCreate}
-        />
+        <CreateBar model={create} addressDomain={addressDomain} />
       </div>
       <header className="popup__header">
         <SearchField
