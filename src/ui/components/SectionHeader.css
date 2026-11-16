@@ -31,19 +31,6 @@
   outline-offset: -1px;
 }
 
-.section-header__tile {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: var(--tile-small);
-  height: var(--tile-small);
-  border-radius: var(--radius-tile-small);
-  color: var(--on-accent);
-  font-weight: 700;
-  font-size: var(--text-tile-small);
-  pointer-events: none;
-}
-
 .section-header__heading {
   display: flex;
   flex: 1;

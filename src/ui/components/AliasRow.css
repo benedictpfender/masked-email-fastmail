@@ -27,25 +27,6 @@
   outline-offset: -1px;
 }
 
-.alias-row__tile {
-  display: grid;
-  place-items: center;
-  width: var(--tile);
-  height: var(--tile);
-  border-radius: var(--radius-tile);
-  background: var(--tile-muted-surface);
-  color: var(--muted);
-  font-weight: 700;
-  font-size: var(--text-body);
-  pointer-events: none;
-}
-
-/* Hash-coloured tile (enabled aliases with a site); --tile-bg is set inline from the palette. */
-.alias-row__tile[data-coloured='true'] {
-  background: var(--tile-bg);
-  color: var(--on-accent);
-}
-
 .alias-row__text {
   display: grid;
   min-width: 0;

@@ -1,4 +1,4 @@
-import { memo, useEffect, useId, useRef, type CSSProperties, type ReactNode } from 'react';
+import { memo, useEffect, useId, useRef, type ReactNode } from 'react';
 import type { MaskedEmail } from '../../core/types';
 import { highlight } from '../../core/list/search';
 import { formatDateTime, relativeLong, relativeShort } from '../../core/relativeTime';
@@ -16,6 +16,7 @@ import {
 } from '../icons';
 import { FailureStrip } from './FailureStrip';
 import { RowNote } from './RowNote';
+import { SiteTile } from './SiteTile';
 import { UndoBar } from './UndoBar';
 import './AliasRow.css';
 
@@ -70,10 +71,9 @@ interface AliasRowProps {
   leaving: boolean;
   row: RowState;
   actions: RowActions;
+  /** Saved site icons by site key (R141); empty when none is saved. */
+  icons: ReadonlyMap<string, string>;
 }
-
-/** A style object that may carry the tile's custom property, without a type assertion. */
-type TileStyle = CSSProperties & { '--tile-bg'?: string };
 
 function lowerFirst(text: string): string {
   return text.charAt(0).toLowerCase() + text.slice(1);
@@ -124,6 +124,7 @@ export const AliasRow = memo(function AliasRow({
   leaving,
   row,
   actions,
+  icons,
 }: AliasRowProps) {
   const detailsId = useId();
   // Where focus goes once the action just taken has changed the row (R109): the control it was on
@@ -173,7 +174,8 @@ export const AliasRow = memo(function AliasRow({
   const host = siteHost(alias.forDomain);
   const key = siteKey(alias.forDomain);
   const colour = muted ? null : tileColour(key);
-  const tileStyle: TileStyle | undefined = colour === null ? undefined : { '--tile-bg': colour };
+  // The no-site row (null key) never shows an icon (R142); nothing is looked up with none saved.
+  const icon = icons.size === 0 || key === null ? null : (icons.get(key) ?? null);
 
   const lastMail = alias.lastMessageAt === null ? null : new Date(alias.lastMessageAt);
   const created = new Date(alias.createdAt);
@@ -231,14 +233,13 @@ export const AliasRow = memo(function AliasRow({
           title={copyTitle}
           onClick={copy}
         />
-        <span
-          className="alias-row__tile"
-          data-coloured={colour !== null}
-          style={tileStyle}
-          aria-hidden="true"
-        >
-          {tileLetterFromKey(key)}
-        </span>
+        <SiteTile
+          size="row"
+          letter={tileLetterFromKey(key)}
+          colour={colour}
+          icon={icon}
+          muted={muted}
+        />
         <span className="alias-row__text">
           <span className="alias-row__address mono">{alias.email}</span>
           <span className="alias-row__meta">

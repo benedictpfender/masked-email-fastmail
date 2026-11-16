@@ -1,5 +1,6 @@
 import type { Ref } from 'react';
 import { ChevronDownIcon } from '../icons';
+import { SiteTile } from './SiteTile';
 import './SectionHeader.css';
 
 interface SortChipProps {
@@ -12,7 +13,7 @@ interface SortChipProps {
 interface SectionHeaderProps {
   label: string;
   countText: string;
-  tile: { letter: string; colour: string } | null;
+  tile: { letter: string; colour: string; icon: string | null } | null;
   /** Present for collapsible groups. */
   collapse: { collapsed: boolean; onToggle: () => void; controls: string } | null;
   /** Present on the header that carries the sort chip. */
@@ -28,13 +29,13 @@ export function SectionHeader({ label, countText, tile, collapse, sortChip }: Se
   return (
     <div className="section-header" data-collapsible={collapse !== null}>
       {tile !== null && (
-        <span
-          className="section-header__tile"
-          style={{ background: tile.colour }}
-          aria-hidden="true"
-        >
-          {tile.letter}
-        </span>
+        <SiteTile
+          size="header"
+          letter={tile.letter}
+          colour={tile.colour}
+          icon={tile.icon}
+          muted={false}
+        />
       )}
       <h2 className="section-header__heading">
         {collapse !== null && (

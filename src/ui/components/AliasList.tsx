@@ -9,6 +9,9 @@ import { AliasRow, type RowActions, type RowState } from './AliasRow';
 import { SectionHeader } from './SectionHeader';
 import './AliasList.css';
 
+/** No icon is saved yet; one shared map so every memoised row gets the same prop (replaced in Task 6). */
+const NO_ICONS: ReadonlyMap<string, string> = new Map();
+
 interface AliasListProps {
   view: ListView;
   sort: SortPrefs;
@@ -213,7 +216,11 @@ export function AliasList({
             <SectionHeader
               label={group.label}
               countText={group.countText}
-              tile={group.tile}
+              tile={
+                group.tile === null
+                  ? null
+                  : { letter: group.tile.letter, colour: group.tile.colour, icon: null }
+              }
               collapse={
                 collapseKey === null
                   ? null
@@ -264,6 +271,7 @@ export function AliasList({
                         }
                         row={row}
                         actions={rowActions}
+                        icons={NO_ICONS}
                       />
                     );
                   })}

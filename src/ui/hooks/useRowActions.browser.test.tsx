@@ -1130,7 +1130,7 @@ describe('the row fade (R125)', () => {
     if (fade === undefined) throw new Error('The row does not fade');
     await expect.poll(() => Number(fade.currentTime)).toBeGreaterThan(150);
 
-    inRow(FIRST, '.alias-row__tile').dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+    inRow(FIRST, '.site-tile').dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
 
     expect(Number(fade.currentTime)).toBeLessThan(40);
     expect(isListed(FIRST)).toBe(true);
@@ -1139,7 +1139,7 @@ describe('the row fade (R125)', () => {
   it('a mousemove over a row that is not leaving starts nothing', async () => {
     await disableFirstUnderActive('3s');
 
-    inRow(SECOND, '.alias-row__tile').dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+    inRow(SECOND, '.site-tile').dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
 
     expect(rowFor(SECOND).dataset.leaving).toBe('false');
     expect(rowFor(SECOND).getAnimations()).toEqual([]);

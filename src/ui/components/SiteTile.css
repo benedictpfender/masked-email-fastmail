@@ -1,0 +1,51 @@
+.site-tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  background: var(--tile-muted-surface);
+  color: var(--muted);
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.site-tile[data-size='row'] {
+  width: var(--tile);
+  height: var(--tile);
+  border-radius: var(--radius-tile);
+  font-size: var(--text-body);
+}
+
+.site-tile[data-size='header'] {
+  width: var(--tile-small);
+  height: var(--tile-small);
+  border-radius: var(--radius-tile-small);
+  font-size: var(--text-tile-small);
+}
+
+/* Hash-coloured tile; --tile-bg is set inline from the palette. */
+.site-tile[data-coloured='true'] {
+  background: var(--tile-bg);
+  color: var(--on-accent);
+}
+
+/* A saved icon fills the tile on white (O48); a muted one sits on the grey surface (O50, R39). */
+.site-tile[data-icon='true'] {
+  background: var(--tile-icon-surface);
+}
+
+.site-tile[data-icon='true'][data-muted='true'] {
+  background: var(--tile-muted-surface);
+}
+
+.site-tile img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.site-tile[data-muted='true'] img {
+  filter: grayscale(1);
+  opacity: var(--tile-icon-muted-opacity);
+}

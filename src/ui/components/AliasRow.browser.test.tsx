@@ -49,6 +49,7 @@ function makeActions() {
 type Actions = ReturnType<typeof makeActions>;
 
 const ignore = (): void => undefined;
+const NO_ICONS: ReadonlyMap<string, string> = new Map();
 
 interface RowProps {
   alias?: MaskedEmail;
@@ -83,6 +84,7 @@ function Row({
         leaving={leaving}
         row={row}
         actions={actions}
+        icons={NO_ICONS}
       />
     </ul>
   );
@@ -516,7 +518,7 @@ describe('AliasRow fade (R125)', () => {
     const row = rowElement(container);
 
     row
-      .querySelector('.alias-row__tile')
+      .querySelector('.site-tile')
       ?.dispatchEvent(
         new AnimationEvent('animationend', { bubbles: true, animationName: 'row-fade' }),
       );

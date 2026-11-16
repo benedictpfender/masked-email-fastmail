@@ -27,7 +27,7 @@ export interface ListGroup {
   id: GroupId;
   label: string;
   /** Site group only. */
-  tile: { letter: string; colour: string } | null;
+  tile: { key: string; letter: string; colour: string } | null;
   /** '3 aliases', '1 alias', '0 aliases', '3 matches', '1 match'; '' for Just created. */
   countText: string;
   collapsible: boolean;
@@ -211,7 +211,7 @@ export function buildListView(input: ListViewInput): ListView {
     groups.push({
       id: 'site',
       label: site.key,
-      tile: { letter: site.letter, colour: site.colour },
+      tile: { key: site.key, letter: site.letter, colour: site.colour },
       countText: plural(siteCount, 'alias', 'aliases'),
       collapsible: true,
       showsSortChip: true,
