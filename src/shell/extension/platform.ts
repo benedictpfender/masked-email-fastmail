@@ -4,6 +4,7 @@ import type {
   Clipboard,
   ConnectionCommands,
   CurrentSite,
+  IconCommands,
   Platform,
 } from '../../core/platform';
 import {
@@ -11,6 +12,7 @@ import {
   sendConnectionMessage,
   sendCreateMessage,
   sendDismissMessage,
+  sendIconMessage,
   sendSeenMessage,
 } from './messages';
 import { createExtensionStore } from './storage';
@@ -52,6 +54,10 @@ const changes: ChangeCommands = {
   markSeen: (ids) => sendSeenMessage(ids),
 };
 
+const icons: IconCommands = {
+  save: (key, favIconUrl) => sendIconMessage(key, favIconUrl),
+};
+
 export const extensionPlatform: Platform = {
   storage: createExtensionStore({ hideSecrets: true }),
   clipboard,
@@ -59,4 +65,5 @@ export const extensionPlatform: Platform = {
   commands,
   aliases,
   changes,
+  icons,
 };

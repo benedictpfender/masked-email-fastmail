@@ -32,7 +32,7 @@ nsITextInputProcessor (Firefox 159 has no windowUtils.sendKeyEvent and headless 
 A real Esc in the popup never reaches the page (the panel closes first), so the popup's Esc handling is checked
 with a dispatched KeyboardEvent and the real-Esc outcome is reported as it is observed (see the 'keys' group).
 """
-import base64, copy, http.server, json, os, socket, ssl, subprocess, sys, threading, time, traceback
+import base64, copy, http.server, json, os, socket, ssl, struct, subprocess, sys, threading, time, traceback, zlib
 from pathlib import Path
 
 FIREFOX = "/Applications/Firefox.app/Contents/MacOS/firefox"
@@ -171,9 +171,24 @@ fake_server.socket = tls.wrap_socket(fake_server.socket, server_side=True)
 fake_port = fake_server.server_address[1]
 threading.Thread(target=fake_server.serve_forever, daemon=True).start()
 
+# The 32 x 32 favicon the page server serves (zlib and struct only; same picture as e2e_popup_list.py).
+def make_png(w, h, pixel):
+    def chunk(kind, data):
+        body = kind + data
+        return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body))
+    raw = b"".join(b"\x00" + b"".join(bytes(pixel(x, y)) for x in range(w)) for y in range(h))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+FAVICON_PNG = make_png(32, 32, lambda x, y: (0, 90, 200, 255) if 8 <= x < 24 and 8 <= y < 24 else (255, 120, 0, 255))
+def png_url(png): return "data:image/png;base64," + base64.b64encode(png).decode()
+NEW_HOST = "newsite.example"   # a site the fixture has no alias for
+
 # A plain local server, so a tab can have a github.com host (network.dns.localDomains below).
 class Page(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
+        if self.path == "/favicon.ico":
+            self.send_response(200); self.send_header("content-type", "image/png"); self.end_headers()
+            self.wfile.write(FAVICON_PNG); return
         self.send_response(200); self.send_header("content-type", "text/html"); self.end_headers()
         self.wfile.write(b"<title>local</title><h1>local test page</h1>")
     def log_message(self, *a): pass
@@ -184,7 +199,7 @@ threading.Thread(target=page_server.serve_forever, daemon=True).start()
 (prof / "user.js").write_text(
     f'user_pref("marionette.port", {PORT});\n'
     'user_pref("browser.shell.checkDefaultBrowser", false);\n'
-    'user_pref("network.dns.localDomains", "api.fastmail.com,github.com,login.github.com");\n'
+    f'user_pref("network.dns.localDomains", "api.fastmail.com,github.com,login.github.com,{NEW_HOST}");\n'
     f'user_pref("network.socket.forcePort", "443={fake_port}");\n'
     'user_pref("network.stricttransportsecurity.preloadlist", false);\n'
     'user_pref("dom.security.https_first", false);\n')
@@ -436,7 +451,7 @@ def to_ext_page():
     m.cmd("WebDriver:Navigate", {"url": f"moz-extension://{host}/popup.html"})
     wait_for(lambda: js("return !!document.querySelector('.popup, .settings')"), 8)
     time.sleep(0.2)
-def fresh(site=True, fake=None, connection="connected", aliases=None):
+def fresh(site=True, fake=None, connection="connected", aliases=None, site_host="github.com", wait_icon=False):
     """Resets the fake and the storage, then opens the real popup on a github.com tab (or on about:blank)."""
     global T
     T = Popup
@@ -446,7 +461,9 @@ def fresh(site=True, fake=None, connection="connected", aliases=None):
     FAKE.reset()
     for k, v in (fake or {}).items(): setattr(FAKE, k, v)
     time.sleep(0.3)
-    m.cmd("WebDriver:Navigate", {"url": f"http://github.com:{page_port}/" if site else "about:blank"}); time.sleep(0.4)
+    m.cmd("WebDriver:Navigate", {"url": f"http://{site_host}:{page_port}/" if site else "about:blank"}); time.sleep(0.4)
+    if wait_icon and not wait_for(lambda: chrome("return window.gBrowser.getIcon(window.gBrowser.selectedTab) || null;"), 8):
+        raise RuntimeError(f"Firefox reported no icon for {site_host} within 8 s")
     if open_popup() is None: raise RuntimeError("the action popup did not open")
     if not wait_for(lambda: exists(".alias-row"), 8): raise RuntimeError("no rows in the popup")
     time.sleep(0.3)
@@ -463,6 +480,13 @@ def watch_label(until, timeout=6.0):
         if until([x[1] for x in seen]): break
         time.sleep(0.03)
     return seen
+
+def enter_token():
+    """Types the token into Settings' empty field and clicks out of it, which accepts it."""
+    wait_for(lambda: js("return !!document.querySelector('input[aria-label=\"API token\"]')"), 5)
+    el = m.cmd("WebDriver:FindElement", {"using": "css selector", "value": 'input[aria-label="API token"]'})["value"]
+    m.cmd("WebDriver:ElementSendKeys", {"id": list(el.values())[0], "text": TOKEN})
+    js("document.querySelector('.settings__title').setAttribute('tabindex','-1'); document.querySelector('.settings__title').focus();")
 
 try:
     m = M(); m.cmd("WebDriver:NewSession", {"capabilities": {}})
@@ -481,10 +505,7 @@ try:
     # ================= connect the real way: a token typed into Settings; the real session check runs =================
     def connect():
         to_ext_page()
-        wait_for(lambda: js("return !!document.querySelector('input[aria-label=\"API token\"]')"), 5)
-        el = m.cmd("WebDriver:FindElement", {"using": "css selector", "value": 'input[aria-label="API token"]'})["value"]
-        m.cmd("WebDriver:ElementSendKeys", {"id": list(el.values())[0], "text": TOKEN})
-        js("document.querySelector('.settings__title').setAttribute('tabindex','-1'); document.querySelector('.settings__title').focus();")
+        enter_token()
         ok = wait_for(lambda: (storage_get("connection") or {}).get("status") == "connected", 10)
         check("setup: typing a token into Settings reaches the fake over https (real session check) and connects", bool(ok),
               (storage_get("connection") or {}).get("status"))
@@ -885,6 +906,67 @@ try:
         gone = wait_for(lambda: storage_get_ui("unseenCreateId") is None, 3)
         check("O27 reopen: ... and the marker is gone", bool(gone), storage_get_ui("unseenCreateId"))
     run("reopened-popup", reopened_popup)
+
+    # ================= step 7: saved site icons (the fake's session names e2e@example.com) =================
+    # The icon service writes only for a known account (R138); the background reads the tab's icon only
+    # through the popup. Every wait polls storage and ends when the value appears.
+    def icons_now(): return storage_get_ui("icons")
+    def wait_icon(key, timeout=5.0):
+        return wait_for(lambda: ((icons_now() or {}).get("sites") or {}).get(key), timeout, 0.1)
+    def seed_icons(account, sites): storage_set({"icons": {"account": account, "sites": sites}})
+    ICON_A, ICON_B = png_url(FAVICON_PNG), png_url(make_png(8, 8, lambda x, y: (200, 30, 30, 255)))
+
+    def icons_create():
+        # A site with no alias: nothing is saved on open; a create there saves the tab's icon (R140).
+        fresh(site=True, site_host=NEW_HOST, wait_icon=True)
+        check("icons-create: opening on a site with no alias saves nothing", ((icons_now() or {}).get("sites") or {}).get(NEW_HOST) is None, icons_now())
+        open_panel(); press_create()
+        wait_for(lambda: len(FAKE.creates) == 1, 5)
+        check("icons-create: the create request was sent for the new site", len(FAKE.creates) == 1 and NEW_HOST in create_body()["forDomain"], create_body()["forDomain"] if FAKE.creates else None)
+        got = wait_icon(NEW_HOST)
+        check("icons-create: after the create the site's icon is stored as a PNG data URL", isinstance(got, str) and got.startswith("data:image/png;base64,"), (got or "none")[:60])
+        stored = icons_now() or {}
+        check("icons-create: stored under the account e2e@example.com", stored.get("account") == "e2e@example.com", stored.get("account"))
+    run("icons-create", icons_create)
+
+    def settings_open():
+        to_ext_page()
+        js("document.querySelector('button[aria-label=\"Settings\"]').click(); return 1;")
+        wait_for(lambda: js("return !!document.querySelector('.settings')"), 5)
+    def clear_token():
+        settings_open()
+        js("document.querySelector('button[aria-label=\"Clear token\"]').click(); return 1;")
+        return wait_for(lambda: (storage_get("connection") or {}).get("status") == "not-set-up", 8)
+    def accept_token():
+        enter_token()
+        return wait_for(lambda: (storage_get("connection") or {}).get("status") == "connected" and bool(storage_get("aliases")), 10)
+
+    def icons_clear():
+        if popup_open_now(): close_popup()
+        to_ext_page()
+        storage_set({"aliases": FIXTURE, "connection": connection_fresh()})
+        seed_icons("e2e@example.com", {"github.com": ICON_A})
+        ok = clear_token()
+        check("icons-clear: clearing the token in Settings reaches Not set up", bool(ok), (storage_get("connection") or {}).get("status"))
+        check("icons-clear: ... and keeps icons", storage_get("icons") == {"account": "e2e@example.com", "sites": {"github.com": ICON_A}}, str(storage_get("icons"))[:80])
+    run("icons-clear", icons_clear)
+
+    def icons_same_account():
+        # icons (account e2e@example.com) were kept by the previous group; accept the token again.
+        before = storage_get("icons")
+        ok = accept_token()
+        check("icons-same-account: the token is accepted (connected, aliases cached)", bool(ok), (storage_get("connection") or {}).get("status"))
+        check("icons-same-account: a token for the same account keeps icons", before is not None and storage_get("icons") == before, str(storage_get("icons"))[:80])
+    run("icons-same-account", icons_same_account)
+
+    def icons_account():
+        seed_icons("other@example.com", {"github.com": ICON_B})
+        ok = clear_token()
+        check("icons-account: the token is cleared and the other account's icons are still there", bool(ok) and (storage_get("icons") or {}).get("account") == "other@example.com", str(storage_get("icons"))[:80])
+        ok = accept_token()
+        check("icons-account: the token is accepted (connected, aliases cached)", bool(ok), (storage_get("connection") or {}).get("status"))
+        check("icons-account: a token for a different account removes icons", storage_get("icons") is None, str(storage_get("icons"))[:80])
+    run("icons-account", icons_account)
 
 except Exception:
     traceback.print_exc()

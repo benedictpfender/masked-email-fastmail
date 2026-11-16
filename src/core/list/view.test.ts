@@ -90,6 +90,12 @@ describe('buildListView: groups mode', () => {
     expect(other.countText).toBe('1 alias');
   });
 
+  it("the site group's tile carries the site key", () => {
+    const aliases = [alias('a', { forDomain: GH })];
+    const view = buildListView(input({ aliases, currentSite: 'https://www.github.com' }));
+    expect(group(view, 'site').tile?.key).toBe('github.com');
+  });
+
   it('builds the site group with label, tile and count', () => {
     const aliases = [
       alias('a', { forDomain: GH }),
@@ -100,7 +106,11 @@ describe('buildListView: groups mode', () => {
     expect(view.groups.map((g) => g.id)).toEqual(['site', 'other']);
     const site = group(view, 'site');
     expect(site.label).toBe('github.com');
-    expect(site.tile).toEqual({ letter: 'G', colour: tileColour('github.com') });
+    expect(site.tile).toEqual({
+      key: 'github.com',
+      letter: 'G',
+      colour: tileColour('github.com'),
+    });
     expect(site.collapsible).toBe(true);
     expect(site.countText).toBe('2 aliases');
     expect(site.emptyText).toBeNull();

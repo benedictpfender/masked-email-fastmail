@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { KEYS } from '../../core/connection/state';
+import { KEYS, type ConnectionState } from '../../core/connection/state';
+import { usableIcons } from '../../core/icons/validate';
+import { siteKey } from '../../core/site';
 import type { ChangeRecords } from '../../core/changes/types';
 import type { MaskedEmail } from '../../core/types';
 import { createPreviewPlatform, parsePreviewOptions } from './platform';
@@ -175,5 +177,39 @@ describe('preview changes', () => {
     expect(Object.keys((await platform.storage.get<ChangeRecords>(KEYS.changes)) ?? {})).toEqual([
       'm2',
     ]);
+  });
+});
+
+describe('preview icons', () => {
+  const fakeIcon = () => 'data:image/png;base64,AAAA';
+
+  it('parses ?icons=1 only', () => {
+    expect(parsePreviewOptions('').icons).toBe(false);
+    expect(parsePreviewOptions('?icons=0').icons).toBe(false);
+    expect(parsePreviewOptions('?icons=1').icons).toBe(true);
+  });
+
+  it('save resolves and leaves icons unset', async () => {
+    const platform = createPreviewPlatform(parsePreviewOptions('?icons=0'), fakeIcon);
+    await expect(
+      platform.icons.save('github.com', 'data:image/png;base64,AAAA'),
+    ).resolves.toBeUndefined();
+    expect(await platform.storage.get(KEYS.icons)).toBeUndefined();
+  });
+
+  it('does not seed icons without ?icons=1', async () => {
+    const platform = createPreviewPlatform(parsePreviewOptions(''), fakeIcon);
+    expect(await platform.storage.get(KEYS.icons)).toBeUndefined();
+  });
+
+  it('seeds icons for the sample sites under the preview account', async () => {
+    const platform = createPreviewPlatform(parsePreviewOptions('?icons=1'), fakeIcon);
+    const stored = await platform.storage.get<{ account: string }>(KEYS.icons);
+    const connection = await platform.storage.get<ConnectionState>(KEYS.connection);
+    expect(stored?.account).toBe(connection?.account);
+    const icons = usableIcons(stored);
+    expect(icons.size).toBeGreaterThan(10);
+    expect(icons.get(siteKey('https://github.com') ?? '')).toBe(fakeIcon());
+    expect(icons.get(siteKey('https://news.example.org') ?? '')).toBe(fakeIcon());
   });
 });

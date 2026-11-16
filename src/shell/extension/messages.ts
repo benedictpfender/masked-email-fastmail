@@ -1,4 +1,5 @@
 import { isLegalHost } from '../../core/create/host';
+import { isIconSource, isSiteKeyShape } from '../../core/icons/validate';
 import type { CreateResult } from '../../core/create/service';
 import { MAX_NOTE, PREFIX_PATTERN } from '../../core/create/limits';
 import type { ChangeKind, ChangeRequest } from '../../core/changes/types';
@@ -246,6 +247,32 @@ export async function sendDismissMessage(ids: readonly string[]): Promise<void> 
 export async function sendSeenMessage(ids: readonly string[]): Promise<void> {
   try {
     const message: SeenMessage = { type: 'changes/seen', ids: [...ids] };
+    await browser.runtime.sendMessage(message);
+  } catch {
+    // Swallowed on purpose.
+  }
+}
+
+/** Popup-to-background request to save a site's icon (R135). The source is untrusted: never log it. */
+export interface IconMessage {
+  type: 'icons/save';
+  key: string;
+  favIconUrl: string;
+}
+
+/** Strict: the background decodes the source, so anything but a site key and a `data:` image is dropped. */
+export function isIconMessage(value: unknown): value is IconMessage {
+  if (!isPlainObject(value) || !hasOnlyKeys(value, ['type', 'key', 'favIconUrl'])) return false;
+  return (
+    value['type'] === 'icons/save' &&
+    isSiteKeyShape(value['key']) &&
+    isIconSource(value['favIconUrl'])
+  );
+}
+
+export async function sendIconMessage(key: string, favIconUrl: string): Promise<void> {
+  try {
+    const message: IconMessage = { type: 'icons/save', key, favIconUrl };
     await browser.runtime.sendMessage(message);
   } catch {
     // Swallowed on purpose.

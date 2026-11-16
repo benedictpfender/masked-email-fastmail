@@ -27,6 +27,8 @@ export interface ListViewModel {
   ready: boolean;
   /** The current tab's origin, read once; null when there is no site. */
   origin: string | null;
+  /** The current tab's icon as the browser reports it, read with the origin; null when none. */
+  favIconUrl: string | null;
   view: ListView;
   filter: Filter;
   query: string;
@@ -89,7 +91,7 @@ export function useListView(
   { heldIds = NO_HELD, onViewChange }: ListViewOptions = {},
 ): ListViewModel {
   const { clipboard } = usePlatform();
-  const { origin, loaded: siteLoaded } = useCurrentSite();
+  const { origin, favIconUrl, loaded: siteLoaded } = useCurrentSite();
   const { prefs: sort, setPrefs, loaded: sortLoaded } = useSortPrefs();
 
   const [filter, setFilterState] = useState<Filter>('all');
@@ -188,6 +190,7 @@ export function useListView(
   return {
     ready: siteLoaded && sortLoaded,
     origin,
+    favIconUrl,
     view,
     filter,
     query,

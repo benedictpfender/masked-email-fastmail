@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { CONFIRM_TEXT } from '../../core/changes/wording';
+import { siteKey } from '../../core/site';
 import type { MaskedEmail } from '../../core/types';
+import { makePng } from '../testing/makePng';
 import { AliasRow, type RowActions, type RowState } from './AliasRow';
 
 const NOW = new Date('2026-11-12T12:00:00Z');
@@ -58,6 +60,7 @@ interface RowProps {
   expanded?: boolean;
   onCopy?: (alias: MaskedEmail) => unknown;
   onToggleExpand?: (id: string) => void;
+  icon?: string | null;
 }
 
 function Row({
@@ -68,6 +71,7 @@ function Row({
   expanded = false,
   onCopy = ignore,
   onToggleExpand = ignore,
+  icon = null,
 }: RowProps) {
   return (
     <ul style={{ margin: 0, padding: 0 }}>
@@ -83,6 +87,8 @@ function Row({
         leaving={leaving}
         row={row}
         actions={actions}
+        siteKey={siteKey(alias.forDomain)}
+        icon={icon}
       />
     </ul>
   );
@@ -129,6 +135,42 @@ function headElement(container: HTMLElement): HTMLElement {
   if (!head) throw new Error('No .alias-row__head rendered');
   return head;
 }
+
+describe('AliasRow site icon', () => {
+  const ICON = makePng(1, '#d32450');
+
+  function tileIn(container: HTMLElement): HTMLElement {
+    const tile = container.querySelector<HTMLElement>('.site-tile');
+    if (!tile) throw new Error('No .site-tile rendered');
+    return tile;
+  }
+
+  it('shows the icon it is given', async () => {
+    const { container } = await render(<Row actions={makeActions()} icon={ICON} />);
+    const img = (): HTMLImageElement | null => tileIn(container).querySelector('img');
+    await expect.poll(() => img()?.complete).toBe(true);
+    expect(img()?.getAttribute('src')).toBe(ICON);
+    expect(img()?.naturalWidth).toBeGreaterThan(0);
+  });
+
+  it('shows the letter when it has no icon', async () => {
+    const { container } = await render(
+      <Row alias={makeAlias({ forDomain: 'https://example.org' })} actions={makeActions()} />,
+    );
+    const tile = tileIn(container);
+    expect(tile.querySelector('img')).toBeNull();
+    expect(tile.textContent).toBe('E');
+  });
+
+  it('shows the at sign for a row with no site', async () => {
+    const { container } = await render(
+      <Row alias={makeAlias({ forDomain: '' })} actions={makeActions()} />,
+    );
+    const tile = tileIn(container);
+    expect(tile.querySelector('img')).toBeNull();
+    expect(tile.textContent).toBe('@');
+  });
+});
 
 describe('AliasRow switch', () => {
   it('is a switch whose aria-checked and title follow the displayed state', async () => {
@@ -516,7 +558,7 @@ describe('AliasRow fade (R125)', () => {
     const row = rowElement(container);
 
     row
-      .querySelector('.alias-row__tile')
+      .querySelector('.site-tile')
       ?.dispatchEvent(
         new AnimationEvent('animationend', { bubbles: true, animationName: 'row-fade' }),
       );

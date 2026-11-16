@@ -1,4 +1,5 @@
 import type { JmapClient, JmapSession } from '../jmap/client';
+import { parseSiteIcons } from '../icons/validate';
 import { JmapError } from '../jmap/errors';
 import type { Lock } from '../lock';
 import type { KeyValueStore } from '../platform';
@@ -44,6 +45,17 @@ export function createConnectionService(deps: {
     return (await store.get<ConnectionState>(KEYS.connection)) ?? INITIAL_CONNECTION;
   }
 
+  /**
+   * True when `icons` is stored and does not belong to `account` (R139). A malformed value counts
+   * as another account's. Icons are only written for the connected account, so when the stored
+   * connection is already that account the icons value is not read at all. Call it under the lock.
+   */
+  async function iconsAreStale(account: string): Promise<boolean> {
+    if ((await readConnection()).account === account) return false;
+    const stored = await store.get<unknown>(KEYS.icons);
+    return stored !== undefined && parseSiteIcons(stored)?.account !== account;
+  }
+
   async function failWith(previous: ConnectionState, error: unknown): Promise<void> {
     await store.set({
       [KEYS.connection]: {
@@ -60,7 +72,7 @@ export function createConnectionService(deps: {
 
     const schemaVersion = await store.get<number>(KEYS.schemaVersion);
     if (schemaVersion !== SCHEMA_VERSION) {
-      await store.remove([KEYS.session, KEYS.aliases, KEYS.connection]);
+      await store.remove([KEYS.session, KEYS.aliases, KEYS.connection, KEYS.icons]);
       await store.set({ [KEYS.schemaVersion]: SCHEMA_VERSION });
       needsSync = hasToken;
     }
@@ -106,10 +118,13 @@ export function createConnectionService(deps: {
     try {
       const session = await client.getSession(token);
       const aliases = await client.getMaskedEmails(session, token);
-      // A new account has no use for the old one's notes of changes (R103). The store writes
-      // are locked, so a settle of the old account cannot land between them (R115).
+      // A new account has no use for the old one's notes of changes (R103) or saved icons
+      // (R139). The store writes are locked, so a settle of the old account cannot land
+      // between them (R115).
       await lock.run(async () => {
-        await store.remove([KEYS.changes]);
+        await store.remove(
+          (await iconsAreStale(session.username)) ? [KEYS.changes, KEYS.icons] : [KEYS.changes],
+        );
         await store.set({
           [KEYS.token]: token,
           [KEYS.session]: session,
@@ -232,6 +247,7 @@ export function createConnectionService(deps: {
       // so a clearToken or saveToken that landed first makes this write nothing.
       await lock.run(async () => {
         if (!(await isCurrent())) return;
+        if (await iconsAreStale(session.username)) await store.remove([KEYS.icons]);
         // A create or a settled change may have cached a row while the fetch ran (R79, O37).
         const cachedNow = (await store.get<MaskedEmail[]>(KEYS.aliases)) ?? [];
         await store.set({

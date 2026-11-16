@@ -58,6 +58,7 @@ function makePlatform() {
     },
     aliases: { create: () => Promise.resolve({ ok: false }) },
     changes: { apply, dismiss, markSeen: () => Promise.resolve() },
+    icons: { save: () => Promise.resolve() },
   };
   return { platform, calls, apply, dismiss };
 }
@@ -776,6 +777,7 @@ describe('useListView onViewChange', () => {
 });
 
 const NOW = new Date();
+const NO_ICONS: ReadonlyMap<string, string> = new Map();
 
 function fadeStyle(fade: string): CSSProperties {
   const style: CSSProperties & { '--t-row-fade': string } = { '--t-row-fade': fade };
@@ -830,6 +832,7 @@ function Popup({
       <AliasList
         view={list.view}
         sort={list.sort}
+        icons={NO_ICONS}
         now={NOW}
         query=""
         expandedId={list.expandedId}
@@ -1129,7 +1132,7 @@ describe('the row fade (R125)', () => {
     if (fade === undefined) throw new Error('The row does not fade');
     await expect.poll(() => Number(fade.currentTime)).toBeGreaterThan(150);
 
-    inRow(FIRST, '.alias-row__tile').dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+    inRow(FIRST, '.site-tile').dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
 
     expect(Number(fade.currentTime)).toBeLessThan(40);
     expect(isListed(FIRST)).toBe(true);
@@ -1138,7 +1141,7 @@ describe('the row fade (R125)', () => {
   it('a mousemove over a row that is not leaving starts nothing', async () => {
     await disableFirstUnderActive('3s');
 
-    inRow(SECOND, '.alias-row__tile').dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+    inRow(SECOND, '.site-tile').dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
 
     expect(rowFor(SECOND).dataset.leaving).toBe('false');
     expect(rowFor(SECOND).getAnimations()).toEqual([]);

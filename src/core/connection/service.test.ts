@@ -3,6 +3,7 @@ import type { JmapClient, JmapSession } from '../jmap/client';
 import { REQUEST_TIMEOUT_MS } from '../jmap/client';
 import { JmapError } from '../jmap/errors';
 import { createLock, type Lock } from '../lock';
+import { PNG_PREFIX } from '../icons/types';
 import { createMemoryStore } from '../testing/memoryStore';
 import { ticks, yieldingStore } from '../testing/yieldingStore';
 import type { MaskedEmail } from '../types';
@@ -823,5 +824,140 @@ describe('saveToken takes the lock only around its store writes', () => {
     release();
     await saving;
     expect(await memory.get(KEYS.token)).toBe(TOKEN);
+  });
+});
+
+describe('icons and the account (R139)', () => {
+  const ICONS = { account: SESSION.username, sites: { 'example.com': `${PNG_PREFIX}AAAA` } };
+  const OTHER_ICONS = {
+    account: 'other@example.com',
+    sites: { 'example.com': `${PNG_PREFIX}BBBB` },
+  };
+  /** The icons are the connected account's, as the background writes them; `account` is that account. */
+  const seedFor = (icons: unknown, account: string | null = SESSION.username) => ({
+    [KEYS.token]: 'fmu1-old',
+    [KEYS.session]: SESSION,
+    [KEYS.aliases]: OLD_ALIASES,
+    [KEYS.icons]: icons,
+    [KEYS.connection]: connected({ account }),
+  });
+  const OTHER = OTHER_ICONS.account;
+
+  /** How many times the icons value was read, which is the large one. */
+  function countIconReads(store: ReturnType<typeof setup>['store']): () => number {
+    const get = vi.spyOn(store, 'get');
+    return () => get.mock.calls.filter(([key]) => key === KEYS.icons).length;
+  }
+
+  it('saveToken for a different account removes icons before the new aliases are written', async () => {
+    const { store, service } = setup(seedFor(OTHER_ICONS, OTHER));
+    const seen: Record<string, unknown>[] = [];
+    store.subscribe((changes) => seen.push(changes));
+    await service.saveToken(TOKEN);
+    const removed = seen.findIndex((changes) => KEYS.icons in changes);
+    const written = seen.findIndex((changes) => KEYS.aliases in changes);
+    expect(removed).toBeGreaterThanOrEqual(0);
+    expect(seen[removed]?.[KEYS.icons]).toBeUndefined();
+    expect(removed).toBeLessThan(written);
+    expect(await store.get(KEYS.icons)).toBeUndefined();
+    expect(await store.get(KEYS.aliases)).toEqual(NEW_ALIASES);
+  });
+
+  it('saveToken removes icons that are malformed', async () => {
+    const { store, service } = setup(seedFor('junk', OTHER));
+    await service.saveToken(TOKEN);
+    expect(await store.get(KEYS.icons)).toBeUndefined();
+  });
+
+  it('saveToken for the same account keeps icons', async () => {
+    const { store, service } = setup(seedFor(ICONS));
+    await service.saveToken(TOKEN);
+    expect(await store.get(KEYS.icons)).toEqual(ICONS);
+    expect(await store.get(KEYS.aliases)).toEqual(NEW_ALIASES);
+  });
+
+  it('sync that finds a different account removes icons', async () => {
+    const { store, client, service } = setup(seedFor(OTHER_ICONS, OTHER));
+    client.getSession.mockResolvedValue(SESSION);
+    await store.set({ [KEYS.token]: TOKEN });
+    await service.sync();
+    expect(await store.get(KEYS.icons)).toBeUndefined();
+    expect(await store.get(KEYS.aliases)).toEqual(NEW_ALIASES);
+  });
+
+  it('sync that finds the same account keeps icons', async () => {
+    const { store, service } = setup(seedFor(ICONS));
+    await store.set({ [KEYS.token]: TOKEN });
+    await service.sync();
+    expect(await store.get(KEYS.icons)).toEqual(ICONS);
+  });
+
+  it('sync for the connected account does not read the icons', async () => {
+    const { store, service } = setup(seedFor(ICONS));
+    await store.set({ [KEYS.token]: TOKEN });
+    const reads = countIconReads(store);
+    await service.sync();
+    expect(reads()).toBe(0);
+    expect(await store.get(KEYS.icons)).toEqual(ICONS);
+    expect(await store.get(KEYS.aliases)).toEqual(NEW_ALIASES);
+  });
+
+  it('saveToken for the connected account does not read the icons', async () => {
+    const { store, service } = setup(seedFor(ICONS));
+    const reads = countIconReads(store);
+    await service.saveToken(TOKEN);
+    expect(reads()).toBe(0);
+    expect(await store.get(KEYS.icons)).toEqual(ICONS);
+  });
+
+  it('sync with no connected account yet still compares the icons', async () => {
+    const { store, service } = setup(seedFor(OTHER_ICONS, null));
+    await store.set({ [KEYS.token]: TOKEN });
+    await service.sync();
+    expect(await store.get(KEYS.icons)).toBeUndefined();
+  });
+
+  it('saveToken after clearToken keeps the same account’s icons and drops another’s', async () => {
+    const same = setup(seedFor(ICONS));
+    await same.service.clearToken();
+    await same.service.saveToken(TOKEN);
+    expect(await same.store.get(KEYS.icons)).toEqual(ICONS);
+
+    const other = setup(seedFor(OTHER_ICONS));
+    await other.service.clearToken();
+    await other.service.saveToken(TOKEN);
+    expect(await other.store.get(KEYS.icons)).toBeUndefined();
+  });
+
+  it('sync that is no longer current keeps icons', async () => {
+    const { store, client, service } = setup(seedFor(OTHER_ICONS, OTHER));
+    client.getMaskedEmails.mockImplementation(async () => {
+      await store.set({ [KEYS.token]: 'another-token' });
+      return NEW_ALIASES;
+    });
+    await service.sync();
+    expect(await store.get(KEYS.icons)).toEqual(OTHER_ICONS);
+  });
+
+  it('clearToken keeps icons', async () => {
+    const { store, service } = setup(seedFor(ICONS));
+    await service.clearToken();
+    expect(await store.get(KEYS.icons)).toEqual(ICONS);
+  });
+
+  it.each(['unauthorized', 'no-permission'] as const)(
+    'an invalid token keeps icons (%s)',
+    async (kind) => {
+      const { store, client, service } = setup(seedFor(ICONS));
+      client.getSession.mockRejectedValue(new JmapError(kind));
+      await service.saveToken(TOKEN);
+      expect(await store.get(KEYS.icons)).toEqual(ICONS);
+    },
+  );
+
+  it('a schema change removes icons', async () => {
+    const { store, service } = setup({ ...seedFor(ICONS), [KEYS.schemaVersion]: 0 });
+    await service.startup();
+    expect(await store.get(KEYS.icons)).toBeUndefined();
   });
 });

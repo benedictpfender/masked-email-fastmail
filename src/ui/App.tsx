@@ -21,6 +21,8 @@ import { useFailureNotices } from './hooks/useFailureNotices';
 import { useListView } from './hooks/useListView';
 import { useNow } from './hooks/useNow';
 import { useRowActions } from './hooks/useRowActions';
+import { useSaveSiteIcon } from './hooks/useSaveSiteIcon';
+import { useSiteIcons } from './hooks/useSiteIcons';
 import { useStored } from './hooks/useStored';
 import { useUnseenCreate } from './hooks/useUnseenCreate';
 import { usePlatform } from './platform';
@@ -47,6 +49,8 @@ interface AppProps {
 export function App({ initialView, initialJustCreatedId, seenAfterMs }: AppProps = {}) {
   const platform = usePlatform();
   const now = useNow();
+  // First among the stored reads: the icons are the largest value, so their read starts first.
+  const { icons, loaded: iconsLoaded } = useSiteIcons();
   const { value: connection, loaded: connectionLoaded } = useStored<ConnectionState>(
     KEYS.connection,
     INITIAL_CONNECTION,
@@ -74,25 +78,6 @@ export function App({ initialView, initialJustCreatedId, seenAfterMs }: AppProps
   // An alias created while no popup was waiting is pinned on the next open, not copied (O27, R96).
   const unseen = useUnseenCreate(aliases, showCreated);
   const { drop: dropUnseen } = unseen;
-  // The new alias is pinned first, then copied; the copy result decides "Copied" or "Created" (R83).
-  // The marker is dropped after the copy has started, so the storage read never delays the clipboard write.
-  const onCreated = useCallback(
-    async (alias: MaskedEmail): Promise<boolean> => {
-      showCreated(alias);
-      const copying = copy(alias);
-      await dropUnseen(alias.id);
-      return copying;
-    },
-    [showCreated, copy, dropUnseen],
-  );
-  const createAlias = useCallback((args: CreateArgs) => platform.aliases.create(args), [platform]);
-  const create = useCreate({
-    origin: list.origin,
-    status: connection.status,
-    addressDomain,
-    createAlias,
-    onCreated,
-  });
   // Wait for everything the first paint depends on, so the list never flashes "No aliases yet"
   // over a populated cache, shows the default sort and then jumps, or switches to the site groups.
   // The address domain is part of it: the Create button label shows it.
@@ -105,7 +90,37 @@ export function App({ initialView, initialJustCreatedId, seenAfterMs }: AppProps
     addressDomainLoaded &&
     list.ready &&
     unseen.loaded &&
+    iconsLoaded &&
     (view !== null || !unseen.pending);
+  // After the first paint, and only for a site the user has an alias for, the tab's icon is sent
+  // to the background to be saved (R140); a create on the site sends it too.
+  const { afterCreate } = useSaveSiteIcon({
+    ready: loaded && view !== null,
+    origin: list.origin,
+    favIconUrl: list.favIconUrl,
+    aliases,
+    stored: icons,
+  });
+  // The new alias is pinned first, then copied; the copy result decides "Copied" or "Created" (R83).
+  // The marker is dropped after the copy has started, so the storage read never delays the clipboard write.
+  const onCreated = useCallback(
+    async (alias: MaskedEmail): Promise<boolean> => {
+      showCreated(alias);
+      const copying = copy(alias);
+      afterCreate(alias);
+      await dropUnseen(alias.id);
+      return copying;
+    },
+    [showCreated, copy, afterCreate, dropUnseen],
+  );
+  const createAlias = useCallback((args: CreateArgs) => platform.aliases.create(args), [platform]);
+  const create = useCreate({
+    origin: list.origin,
+    status: connection.status,
+    addressDomain,
+    createAlias,
+    onCreated,
+  });
   const [justSynced, setJustSynced] = useState(false);
 
   // lastSyncedAt at the time the user pressed a footer sync button; null when none is pending.
@@ -276,6 +291,7 @@ export function App({ initialView, initialJustCreatedId, seenAfterMs }: AppProps
         <AliasList
           view={list.view}
           sort={list.sort}
+          icons={icons}
           now={nowDate}
           query={list.highlightQuery}
           expandedId={list.expandedId}

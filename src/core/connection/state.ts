@@ -13,6 +13,8 @@ export const KEYS = {
   unseenCreateId: 'unseenCreateId',
   /** One record per alias with a row action in flight or failed; only the background writes it (O32, R103). */
   changes: 'changes',
+  /** Saved site icons, `{ account, sites }`; only the background writes it (R135). */
+  icons: 'icons',
 } as const;
 export const SECRET_KEYS: readonly string[] = [KEYS.token];
 export const DEFAULT_ADDRESS_DOMAIN = 'fastmail.com';

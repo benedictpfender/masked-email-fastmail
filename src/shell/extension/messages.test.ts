@@ -3,11 +3,13 @@ import type { MaskedEmail } from '../../core/types';
 import {
   isChangeMessage,
   isDismissMessage,
+  isIconMessage,
   isSeenMessage,
   isCreateMessage,
   sendChangeMessage,
   sendCreateMessage,
   sendDismissMessage,
+  sendIconMessage,
   sendSeenMessage,
 } from './messages';
 
@@ -348,5 +350,68 @@ describe('sendChangeMessage and sendDismissMessage', () => {
     await expect(
       sendChangeMessage({ id: 'a1', kind: 'enable', patch: { state: 'enabled' } }),
     ).resolves.toBeUndefined();
+  });
+});
+
+const PNG_SOURCE = 'data:image/png;base64,iVBORw0KGgo=';
+
+describe('isIconMessage', () => {
+  const icon = (extra: Record<string, unknown> = {}) => ({
+    type: 'icons/save',
+    key: 'github.com',
+    favIconUrl: PNG_SOURCE,
+    ...extra,
+  });
+
+  it('accepts a site key with an image data URL', () => {
+    expect(isIconMessage(icon())).toBe(true);
+    expect(isIconMessage(icon({ key: 'xn--bcher-kva.example' }))).toBe(true);
+    expect(isIconMessage(icon({ favIconUrl: 'data:image/svg+xml;utf8,<svg/>' }))).toBe(true);
+  });
+
+  it('rejects extra keys, a missing key and another type', () => {
+    expect(isIconMessage(icon({ extra: 1 }))).toBe(false);
+    expect(isIconMessage({ type: 'icons/save', key: 'github.com' })).toBe(false);
+    expect(isIconMessage({ type: 'icons/save', favIconUrl: PNG_SOURCE })).toBe(false);
+    expect(isIconMessage(icon({ type: 'icons/delete' }))).toBe(false);
+    expect(isIconMessage(null)).toBe(false);
+    expect(isIconMessage([])).toBe(false);
+    expect(isIconMessage(new Map())).toBe(false);
+  });
+
+  it('rejects a key that is not a site key', () => {
+    expect(isIconMessage(icon({ key: 'GitHub.com' }))).toBe(false);
+    expect(isIconMessage(icon({ key: '' }))).toBe(false);
+    expect(isIconMessage(icon({ key: 'https://github.com' }))).toBe(false);
+    expect(isIconMessage(icon({ key: 5 }))).toBe(false);
+  });
+
+  it('rejects a source that is not an allowed data URL', () => {
+    expect(isIconMessage(icon({ favIconUrl: 'https://github.com/favicon.ico' }))).toBe(false);
+    expect(isIconMessage(icon({ favIconUrl: 'data:text/html,<script>1</script>' }))).toBe(false);
+    expect(isIconMessage(icon({ favIconUrl: `${PNG_SOURCE}${'A'.repeat(262_144)}` }))).toBe(false);
+    expect(isIconMessage(icon({ favIconUrl: null }))).toBe(false);
+  });
+});
+
+describe('sendIconMessage', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('sends exactly the typed icon message and resolves', async () => {
+    const spy = vi.fn<(message: unknown) => Promise<unknown>>(() => Promise.resolve(undefined));
+    vi.stubGlobal('browser', { runtime: { sendMessage: spy } });
+    await expect(sendIconMessage('github.com', PNG_SOURCE)).resolves.toBeUndefined();
+    expect(spy).toHaveBeenCalledWith({
+      type: 'icons/save',
+      key: 'github.com',
+      favIconUrl: PNG_SOURCE,
+    });
+  });
+
+  it('swallows a rejected send', async () => {
+    vi.stubGlobal('browser', {
+      runtime: { sendMessage: () => Promise.reject(new Error('Could not establish connection')) },
+    });
+    await expect(sendIconMessage('github.com', PNG_SOURCE)).resolves.toBeUndefined();
   });
 });
