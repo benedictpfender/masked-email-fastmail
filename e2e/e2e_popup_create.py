@@ -524,14 +524,15 @@ def main():
             # 1. typing alone sends nothing
             el = lib.m.cmd("WebDriver:FindElement", {"using": "css selector", "value": 'input[aria-label="API token"]'})["value"]
             lib.m.cmd("WebDriver:ElementSendKeys", {"id": list(el.values())[0], "text": TOKEN})
-            check("token-reopen: typing a token sends nothing (field stays, status 'Not set up', no request)",
-                  row()["field"] and status() == "Not set up" and not FAKE.sessions, (row(), status(), len(FAKE.sessions)))
+            typed = wait_for(lambda: js("return document.querySelector('input[aria-label=\"API token\"]').value;") == TOKEN, 3)  # the app has processed the input
+            check("token-reopen: typing a token sends nothing before Enter or a click-out (immediate check; the typed value is in the field)",
+                  bool(typed) and row()["field"] and status() == "Not set up" and not FAKE.sessions, (typed, row(), status(), len(FAKE.sessions)))
             # 2. clicking out accepts it: dots, locked through the check and the rejection
             js("document.querySelector('.settings__title').setAttribute('tabindex','-1'); document.querySelector('.settings__title').focus(); return 1;")
             check("token-reopen: clicking out of the field turns it into dots (no field left)",
                   wait_for(lambda: not row()["field"] and row()["dots"] is not None, 3) is True, row())
             check("token-reopen: the check ends with the status 'Invalid token'", bool(wait_for(lambda: status() == "Invalid token", 10)), status())
-            check("token-reopen: after the rejection the token shows as red dots 'Token rejected', not a field", locked_rejected(), row())
+            check("token-reopen: after the rejection the token shows as red dots 'Token rejected', not a field", bool(wait_for(locked_rejected, 3)), row())
             check("token-reopen: ... and focus moved to Clear token", (active() or "").startswith("BUTTON|Clear token"), active())
             shot("token-reopen-1-rejected-locked")
             # 3. reopen: still locked as rejected dots
@@ -542,7 +543,7 @@ def main():
                   bool(wait_for(lambda: js("return [...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Token error');"), 5)))
             js("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Token error').click(); return 1;")
             check("token-reopen: Settings after the reopen still says 'Invalid token'", bool(wait_for(lambda: status() == "Invalid token", 5)), status())
-            check("token-reopen: ... and the token is still locked as red dots 'Token rejected', not a field", locked_rejected(), row())
+            check("token-reopen: ... and the token is still locked as red dots 'Token rejected', not a field", bool(wait_for(locked_rejected, 3)), row())
             # 4. clearing reopens the empty field and clears the error
             js("document.querySelector('button[aria-label=\"Clear token\"]').click(); return 1;")
             check("token-reopen: Clear token opens the empty field and the status goes back to 'Not set up'",

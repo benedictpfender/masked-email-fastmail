@@ -33,6 +33,7 @@ addon = None      # the installed add-on's id
 work = None       # <work-dir>: profile, certificates and screenshots
 page_port = None  # port of the local page server, when the script has one
 ONLY = set()      # group names given on the command line
+RUN_IF_FLAGS = set()  # flags the script's run_if calls know
 FLAGS = set()     # flags (arguments starting with --) given on the command line; they never filter groups
 results = []      # (status, name, detail)
 DETAIL_LIMIT = None  # characters of a detail shown in a result line (None: all of it)
@@ -84,6 +85,7 @@ def run(name, fn):
 def run_if(flag, name, fn):
     """Like run(), for a group that is a measurement and not a check: it runs only when `flag` is on the
     command line. The flag adds the group to the run; it does not filter the others (group names do)."""
+    RUN_IF_FLAGS.add(flag)
     if flag in FLAGS: run(name, fn)
     elif name in ONLY: print(f"-- {name}: not run, it needs {flag}", flush=True)
 
@@ -460,6 +462,7 @@ def start(port, main, *, fake=None, page=None, dns=(), detail_limit=None):
         host = chrome("return WebExtensionPolicy.getByID(arguments[0]).mozExtensionHostname;", addon)
         m.cmd("WebDriver:SetWindowRect", {"width": 380, "height": 700})
         main()
+        if FLAGS - RUN_IF_FLAGS: print(f"WARN unknown flag(s): {' '.join(sorted(FLAGS - RUN_IF_FLAGS))}", flush=True)
     except Exception:
         traceback.print_exc()
         record("FAIL", "script aborted", "see traceback")
