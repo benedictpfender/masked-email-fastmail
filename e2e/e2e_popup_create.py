@@ -5,61 +5,42 @@ session check runs), and drives the Create bar in the real toolbar popup on a ta
 github.com. The background talks to a local HTTPS server that stands in for api.fastmail.com:
 the extension's host check is untouched and the shipped extension has no test hook.
 
-How the fake is reached (spike result, see spikes/REPORT.md section 6):
-  - openssl (CLI) makes a throwaway CA and a leaf certificate for api.fastmail.com inside <work-dir>/certs;
-  - the profile sets network.dns.localDomains=api.fastmail.com (resolves to 127.0.0.1) and
-    network.socket.forcePort="443=<port>" (https://api.fastmail.com/ goes to the fake's port);
-  - the CA is trusted from chrome context (nsIX509CertDB.addCertFromBase64) in this script's own profile only.
-The fake serves GET /jmap/session and POST /jmap/api/ (MaskedEmail/get and MaskedEmail/set create). It
-records every create request body, and its answer is switchable per check (created, notCreated, HTTP 500,
-a hang, a delayed get, a 401).
+The fake (lib.Fake; how it is reached is described in lib.py, spikes/REPORT.md section 6) records every
+create request body, and its answer is switchable per check (created, notCreated, HTTP 500, a hang, a
+delayed get, a 401).
 
 It prints one PASS / FAIL / SKIP line per check and exits non-zero if anything failed. Screenshots land
 in <work-dir>.
 
 Usage:
   pnpm build && python3 -I e2e/e2e_popup_create.py <work-dir> .output/firefox-mv3 [group ...]
-(with group names, only those groups run; the names are the strings passed to run() below)
+(with group names, only those groups run; the names are the strings passed to run() below; the group
+token-reopen is the token field's lock-to-dots rule, with a rejected token, after accept and after a reopen)
 
 Uses its own profile (<work-dir>/profile) and Marionette port 2853; it never touches another Firefox.
 Side effects: the create checks really write alias addresses (fake ones, @fastmail.com) to the system
 clipboard (headless Firefox on macOS shares the pasteboard), and the run creates a throwaway CA that
 exists only in <work-dir> and is trusted only in this script's own Firefox profile.
 
-The real popup is driven as in e2e_popup_list.py (frame script plus a Sandbox over the popup window).
+The real popup is driven by the helpers in lib.py (frame script plus a Sandbox over the popup window).
 Typing and Enter inside the popup are real key events sent from chrome context with an
 nsITextInputProcessor (Firefox 159 has no windowUtils.sendKeyEvent and headless native key events are dropped).
 A real Esc in the popup never reaches the page (the panel closes first), so the popup's Esc handling is checked
 with a dispatched KeyboardEvent and the real-Esc outcome is reported as it is observed (see the 'keys' group).
 """
-import base64, copy, http.server, json, os, socket, ssl, struct, subprocess, sys, threading, time, traceback, zlib
-from pathlib import Path
+import http.server, json, os, subprocess, sys, time
+sys.dont_write_bytecode = True  # no __pycache__ next to the scripts
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import lib
+from lib import (ENTER, ESC, ACCOUNT, CAPABILITY, FAVICON_PNG, TOKEN, Fake, Popup, Tab, active, alias, attr, check, chrome,
+                 close_popup, connection_fresh, enter_token, ev, exists, info, js, jsa, keys, make_png, open_popup,
+                 png_url, popup_eval, popup_open_now, run, shot, shot_popup, skip, storage_get, storage_get_ui, storage_set,
+                 text_of, to_ext_page, wait_for)
 
-FIREFOX = "/Applications/Firefox.app/Contents/MacOS/firefox"
 PORT = 2853
-work = Path(sys.argv[1]); ext = Path(sys.argv[2]).resolve()
-ONLY = set(sys.argv[3:])
-prof = work / "profile"; prof.mkdir(parents=True, exist_ok=True)
-certs = work / "certs"; certs.mkdir(parents=True, exist_ok=True)
-
-# Keys for WebDriver actions (content keyboard) and their DOM key codes (popup keyboard).
-ENTER, ESC, DOWN, UP, BACKSPACE, TAB = "", "", "", "", "", ""
-KEYCODES = {ENTER: 13, ESC: 27, DOWN: 40, UP: 38, BACKSPACE: 8, TAB: 9}
-
-TOKEN = "fmu1-e2e-fake-token-0000000000000000"
-CAPABILITY = "https://www.fastmail.com/dev/maskedemail"
-ACCOUNT = "u1"
 SITE = "https://github.com"
 CREATE_FAILED = "Couldn’t create the alias. Try again."
 CREATE_LABEL = "Create github.xxxxx@fastmail.com"
-
-NOW = int(time.time() * 1000)
-def iso(ms): return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(ms / 1000))
-def ago(hours): return None if hours is None else iso(NOW - int(hours * 3_600_000))
-
-def alias(key, email, state, domain, note, mail_h, created_d):
-    return {"id": key, "email": email, "state": state, "forDomain": domain, "description": note,
-            "lastMessageAt": ago(mail_h), "createdAt": ago(created_d * 24), "createdBy": "e2e", "url": None}
 
 # 3 github.com aliases (the site group), the rest elsewhere; 'pending' is hidden everywhere. Enough rows
 # (53 listed) that the list scrolls in a 700 px popup.
@@ -75,115 +56,11 @@ FIXTURE = [
 ] + [alias(f"b{i}", f"user.alias{i:04d}@fastmail.com", "enabled", f"https://www.site{i % 20}.example.com", f"Note number {i}",
            (i % 300) + 3, (i % 700) + 1) for i in range(46)]
 
-# ---------------------------------------------------------------- throwaway CA + leaf (openssl CLI)
-def openssl(*args):
-    subprocess.run(["openssl", *args], check=True, cwd=certs, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-for stale in certs.glob("*"): stale.unlink()
-openssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "ca.key", "-out", "ca.pem", "-days", "2",
-        "-subj", "/CN=masked-email e2e throwaway CA", "-addext", "basicConstraints=critical,CA:TRUE",
-        "-addext", "keyUsage=critical,keyCertSign,cRLSign")
-openssl("req", "-newkey", "rsa:2048", "-nodes", "-keyout", "leaf.key", "-out", "leaf.csr", "-subj", "/CN=api.fastmail.com")
-(certs / "ext.cnf").write_text("subjectAltName=DNS:api.fastmail.com\nbasicConstraints=CA:FALSE\n"
-                               "keyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\n")
-openssl("x509", "-req", "-in", "leaf.csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-CAcreateserial", "-out", "leaf.pem",
-        "-days", "2", "-extfile", "ext.cnf")
-CA_DER_B64 = base64.b64encode(subprocess.run(["openssl", "x509", "-in", str(certs / "ca.pem"), "-outform", "DER"],
-                                             capture_output=True, check=True).stdout).decode()
+FAKE = Fake(FIXTURE)
 
-# ---------------------------------------------------------------- the fake Fastmail
-class Fake:
-    """State of the fake, mutated from the script thread and read by the request threads."""
-    def __init__(s): s.reset()
-    def reset(s):
-        s.aliases = copy.deepcopy(FIXTURE)
-        s.create_mode = "created"      # created | notCreated | http500 | hang
-        s.create_delay = 0.0           # seconds before a created / notCreated / 500 answer
-        s.hang_s = 15.0
-        s.get_delay = 0.0              # seconds a MaskedEmail/get is held (after it reads its list)
-        s.force_status = None          # e.g. 401: every request answers it
-        s.creates = []                 # {"t": ..., "body": parsed JSON, "auth": header}
-        s.gets = []                    # {"start": ..., "end": ...}
-        s.sessions = []                # {"t": ..., "auth": header}
-        s.bad_auth = 0
-        s.counter = 0
-FAKE = Fake()
-
-def address_for(prefix, n):
-    suffix = "".join(chr(97 + (n * 7 + i * 5) % 26) for i in range(5))
-    return f"{prefix}.{suffix}@fastmail.com" if prefix else f"word.thing{1000 + n}@fastmail.com"
-
-class Handler(http.server.BaseHTTPRequestHandler):
-    def send_json(s, code, obj):
-        raw = json.dumps(obj).encode()
-        try:
-            s.send_response(code); s.send_header("content-type", "application/json"); s.send_header("content-length", str(len(raw)))
-            s.end_headers(); s.wfile.write(raw)
-        except (BrokenPipeError, ConnectionResetError): pass  # the client timed out and hung up
-    def authed(s):
-        if s.headers.get("Authorization") != f"Bearer {TOKEN}": FAKE.bad_auth += 1
-        if FAKE.force_status:
-            s.send_json(FAKE.force_status, {"type": "forced"}); return False
-        return True
-    def do_GET(s):
-        if s.path != "/jmap/session": s.send_json(404, {}); return
-        FAKE.sessions.append({"t": time.time(), "auth": s.headers.get("Authorization")})
-        if not s.authed(): return
-        s.send_json(200, {"apiUrl": "https://api.fastmail.com/jmap/api/", "username": "e2e@example.com",
-                          "capabilities": {"urn:ietf:params:jmap:core": {}, CAPABILITY: {}},
-                          "primaryAccounts": {CAPABILITY: ACCOUNT}})
-    def do_POST(s):
-        raw = s.rfile.read(int(s.headers.get("content-length", 0))).decode()
-        if s.path != "/jmap/api/": s.send_json(404, {}); return
-        body = json.loads(raw)
-        method, args, _ = body["methodCalls"][0]
-        if method == "MaskedEmail/get":
-            record = {"start": time.time(), "end": None}; FAKE.gets.append(record)
-            if not s.authed(): record["end"] = time.time(); return
-            snapshot = copy.deepcopy(FAKE.aliases)  # read at the start, so a delay returns a stale list
-            if FAKE.get_delay: time.sleep(FAKE.get_delay)
-            s.send_json(200, {"methodResponses": [["MaskedEmail/get", {"accountId": ACCOUNT, "list": snapshot}, "0"]]})
-            record["end"] = time.time(); return
-        if method == "MaskedEmail/set":
-            FAKE.creates.append({"t": time.time(), "body": body, "auth": s.headers.get("Authorization")})
-            if not s.authed(): return
-            mode = FAKE.create_mode
-            if mode == "hang":
-                time.sleep(FAKE.hang_s); s.send_json(500, {}); return
-            if FAKE.create_delay: time.sleep(FAKE.create_delay)
-            if mode == "http500": s.send_json(500, {"type": "serverFail"}); return
-            if mode == "notCreated":
-                s.send_json(200, {"methodResponses": [["MaskedEmail/set", {"accountId": ACCOUNT, "notCreated": {
-                    "c1": {"type": "invalidProperties", "description": "e2e says no"}}}, "0"]]}); return
-            args_c1 = args["create"]["c1"]; FAKE.counter += 1
-            fields = {"id": f"new{FAKE.counter}", "email": address_for(args_c1.get("emailPrefix"), FAKE.counter),
-                      "createdAt": iso(int(time.time() * 1000)), "createdBy": "API Token: e2e", "lastMessageAt": None, "url": None}
-            # Fastmail stores the arguments but does not echo forDomain or description.
-            FAKE.aliases.append({**fields, "state": args_c1.get("state", "pending"), "forDomain": args_c1.get("forDomain", ""),
-                                 "description": args_c1.get("description", "")})
-            s.send_json(200, {"methodResponses": [["MaskedEmail/set", {"accountId": ACCOUNT, "created": {"c1": fields}}, "0"]]}); return
-        s.send_json(200, {"methodResponses": [["error", {"type": "unknownMethod"}, "0"]]})
-    def log_message(s, *a): pass
-
-fake_server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-fake_server.daemon_threads = True
-tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); tls.load_cert_chain(certs / "leaf.pem", certs / "leaf.key")
-fake_server.socket = tls.wrap_socket(fake_server.socket, server_side=True)
-fake_port = fake_server.server_address[1]
-threading.Thread(target=fake_server.serve_forever, daemon=True).start()
-
-# The 32 x 32 favicon the page server serves (zlib and struct only; same picture as e2e_popup_list.py).
-def make_png(w, h, pixel):
-    def chunk(kind, data):
-        body = kind + data
-        return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body))
-    raw = b"".join(b"\x00" + b"".join(bytes(pixel(x, y)) for x in range(w)) for y in range(h))
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
-            + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
-FAVICON_PNG = make_png(32, 32, lambda x, y: (0, 90, 200, 255) if 8 <= x < 24 and 8 <= y < 24 else (255, 120, 0, 255))
-def png_url(png): return "data:image/png;base64," + base64.b64encode(png).decode()
 NEW_HOST = "newsite.example"   # a site the fixture has no alias for
 
-# A plain local server, so a tab can have a github.com host (network.dns.localDomains below).
+# A plain local server, so a tab can have a github.com host (network.dns.localDomains); it serves lib.FAVICON_PNG.
 class Page(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/favicon.ico":
@@ -192,212 +69,8 @@ class Page(http.server.BaseHTTPRequestHandler):
         self.send_response(200); self.send_header("content-type", "text/html"); self.end_headers()
         self.wfile.write(b"<title>local</title><h1>local test page</h1>")
     def log_message(self, *a): pass
-page_server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Page)
-page_port = page_server.server_address[1]
-threading.Thread(target=page_server.serve_forever, daemon=True).start()
 
-(prof / "user.js").write_text(
-    f'user_pref("marionette.port", {PORT});\n'
-    'user_pref("browser.shell.checkDefaultBrowser", false);\n'
-    f'user_pref("network.dns.localDomains", "api.fastmail.com,github.com,login.github.com,{NEW_HOST}");\n'
-    f'user_pref("network.socket.forcePort", "443={fake_port}");\n'
-    'user_pref("network.stricttransportsecurity.preloadlist", false);\n'
-    'user_pref("dom.security.https_first", false);\n')
-proc = subprocess.Popen([FIREFOX, "--marionette", "--headless", "--no-remote", "--profile", str(prof)],
-    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={**os.environ, "MOZ_REMOTE_ALLOW_SYSTEM_ACCESS": "1"})
-
-class M:
-    def __init__(s):
-        for _ in range(60):
-            try: s.sock = socket.create_connection(("127.0.0.1", PORT)); break
-            except OSError: time.sleep(0.5)
-        s.buf = b""; s.i = 0; s.read()
-    def read(s):
-        while b":" not in s.buf: s.buf += s.sock.recv(65536)
-        n, rest = s.buf.split(b":", 1); n = int(n)
-        while len(rest) < n: rest += s.sock.recv(1 << 20)
-        s.buf = rest[n:]; return json.loads(rest[:n])
-    def cmd(s, name, p=None):
-        s.i += 1; d = json.dumps([0, s.i, name, p or {}]).encode()
-        s.sock.sendall(str(len(d)).encode() + b":" + d)
-        _, _, e, r = s.read()
-        if e: raise RuntimeError(f"{name}: {e.get('message')}")
-        return r
-
-results = []  # (status, name, detail)
-def record(status, name, detail=""):
-    results.append((status, name, detail))
-    print(f"{status} {name}" + (f"  [{detail}]" if detail else ""), flush=True)
-def check(name, ok, detail=""): record("PASS" if ok else "FAIL", name, "" if ok and not detail else str(detail))
-def skip(name, why): record("SKIP", name, why)
-def info(name, detail): record("INFO", name, detail)
-
-def run(name, fn):
-    """Runs a group of checks; an exception is a FAIL of the group, not the end of the run."""
-    if ONLY and name not in ONLY: return
-    print(f"-- {name}", flush=True)
-    try: fn()
-    except Exception as exc:
-        record("FAIL", f"{name}: raised", f"{type(exc).__name__}: {exc}")
-        traceback.print_exc(limit=4)
-
-m = None
-host = None
-addon = None
-
-def wait_for(fn, timeout=5.0, step=0.05):
-    end = time.time() + timeout; last = None
-    while time.time() < end:
-        last = fn()
-        if last: return last
-        time.sleep(step)
-    return last
-
-# ---------------------------------------------------------------- content context (extension page as a tab)
-def js(script, *args):
-    return m.cmd("WebDriver:ExecuteScript", {"script": script, "args": list(args)})["value"]
-def jsa(script, *args):
-    return m.cmd("WebDriver:ExecuteAsyncScript", {"script": script, "args": list(args)})["value"]
-def tab_keys(*seq):
-    """Real key events to the focused element of the tab. Each item is one key or a string of characters."""
-    actions = []
-    for item in seq:
-        for ch in item:
-            actions += [{"type": "keyDown", "value": ch}, {"type": "keyUp", "value": ch}]
-    m.cmd("WebDriver:PerformActions", {"actions": [{"type": "key", "id": "kb", "actions": actions}]})
-    m.cmd("WebDriver:ReleaseActions")
-
-def storage_set(data):
-    out = jsa("""const done = arguments[arguments.length - 1];
-        window.browser.storage.local.set(JSON.parse(arguments[0])).then(() => done('ok'), (e) => done('ERR ' + e));""", json.dumps(data))
-    assert out == "ok", out
-def storage_get(key):
-    """From the extension page opened as a tab."""
-    out = jsa("""const done = arguments[arguments.length - 1];
-        window.browser.storage.local.get(arguments[0]).then((r) => done(JSON.stringify(r[arguments[0]] ?? null)), (e) => done('ERR ' + e));""", key)
-    assert not str(out).startswith("ERR"), out
-    return json.loads(out)
-def connection_fresh(status="connected"):
-    return {"status": status, "account": "e2e@example.com", "lastSyncedAt": int(time.time() * 1000),
-            "syncingSince": None, "errorDetail": None}
-
-# ---------------------------------------------------------------- chrome context (the real action popup)
-FRAME_SCRIPT = r"""
-if (!this.__e2eLoaded) { this.__e2eLoaded = true;
-addMessageListener('e2e:eval', async (msg) => {
-  let value, error = null;
-  try {
-    const Cu = Components.utils;
-    const sb = Cu.Sandbox(content, {sandboxPrototype: content, wantXrays: false});
-    value = await Cu.evalInSandbox('(function(){' + msg.data.code + '})()', sb);
-    if (value !== undefined && value !== null && typeof value === 'object') value = JSON.parse(JSON.stringify(value));
-  } catch (e) { error = String(e); }
-  sendAsyncMessage('e2e:result', {id: msg.data.id, value: value === undefined ? null : value, error});
-});
-}
-"""
-FIND_POPUP = "const b = [...document.querySelectorAll('browser')].find(b => b.currentURI && b.currentURI.spec.endsWith('popup.html') && b.closest('panel'));"
-def chrome(script, *args):
-    m.cmd("Marionette:SetContext", {"value": "chrome"})
-    try: return m.cmd("WebDriver:ExecuteScript", {"script": script, "args": list(args)})["value"]
-    finally: m.cmd("Marionette:SetContext", {"value": "content"})
-def popup_msg(name, done_name, payload):
-    m.cmd("Marionette:SetContext", {"value": "chrome"})
-    try:
-        r = m.cmd("WebDriver:ExecuteAsyncScript", {"script": FIND_POPUP + """
-            const done = arguments[arguments.length - 1];
-            const id = Math.random(); const mm = b.messageManager;
-            const doneName = arguments[2];
-            const l = (msg) => { if (msg.data.id !== id) return; mm.removeMessageListener(doneName, l); done(msg.data); };
-            mm.addMessageListener(doneName, l);
-            mm.sendAsyncMessage(arguments[1], Object.assign({id}, arguments[0]));
-        """, "args": [payload, name, done_name]})["value"]
-    finally: m.cmd("Marionette:SetContext", {"value": "content"})
-    if r["error"]: raise RuntimeError(r["error"])
-    return r.get("value")
-def popup_eval(code): return popup_msg("e2e:eval", "e2e:result", {"code": code})
-def popup_keys(*seq):
-    """Real key events into the popup's focused element, through an nsITextInputProcessor on the browser window."""
-    items = []
-    for item in seq:
-        for ch in item:
-            if ch in KEYCODES:
-                name = {ENTER: "Enter", ESC: "Escape", DOWN: "ArrowDown", UP: "ArrowUp", BACKSPACE: "Backspace", TAB: "Tab"}[ch]
-                items.append([name, name, KEYCODES[ch]])
-            elif ch.isalpha(): items.append([ch, "Key" + ch.upper(), 0])
-            elif ch.isdigit(): items.append([ch, "Digit" + ch, 0])
-            else: items.append([ch, "", 0])
-    chrome(FIND_POPUP + """
-        Services.focus.setFocus(b, Services.focus.FLAG_BYKEY);
-        const tip = Cc['@mozilla.org/text-input-processor;1'].createInstance(Ci.nsITextInputProcessor);
-        tip.beginInputTransactionForTests(window);
-        for (const [key, code, keyCode] of arguments[0]) {
-          const ev = new KeyboardEvent('', keyCode ? {key, code, keyCode} : {key, code});
-          tip.keydown(ev); tip.keyup(ev);
-        }
-        return 1;""", items)
-
-def popup_open_now():
-    return bool(chrome(FIND_POPUP + "return !!b;"))
-def open_popup():
-    """Triggers the browser action on the current tab. Returns the epoch ms just before the trigger, or None."""
-    t_epoch = chrome("""
-        const { ExtensionParent } = ChromeUtils.importESModule('resource://gre/modules/ExtensionParent.sys.mjs');
-        const ext = ExtensionParent.GlobalManager.getExtension(arguments[0]);
-        const t = Date.now();
-        ExtensionParent.apiManager.global.browserActionFor(ext).triggerAction(window);
-        return t;
-    """, addon)
-    if not wait_for(popup_open_now, 8): return None
-    chrome(FIND_POPUP + "b.messageManager.loadFrameScript('data:,' + encodeURIComponent(arguments[0]), false);", FRAME_SCRIPT)
-    return t_epoch
-def close_popup():
-    chrome(FIND_POPUP + "if (b) b.closest('panel').hidePopup();")
-    wait_for(lambda: not popup_open_now(), 3)
-
-def shot_popup(name):
-    """Screenshot of the popup panel (WebDriver:TakeScreenshot would capture the tab behind it)."""
-    try:
-        m.cmd("Marionette:SetContext", {"value": "chrome"})
-        url = m.cmd("WebDriver:ExecuteAsyncScript", {"script": FIND_POPUP + """
-            const done = arguments[arguments.length - 1];
-            const r = b.getBoundingClientRect();
-            b.drawSnapshot(0, 0, r.width, r.height, 1, 'white').then((bmp) => {
-                const c = document.createElementNS('http://www.w3.org/1999/xhtml', 'canvas');
-                c.width = bmp.width; c.height = bmp.height; c.getContext('2d').drawImage(bmp, 0, 0);
-                done(c.toDataURL('image/png'));
-            }, (e) => done('ERR ' + e));
-        """, "args": []})["value"]
-        if url.startswith("ERR"): raise RuntimeError(url)
-        (work / f"{name}.png").write_bytes(base64.b64decode(url.split(",", 1)[1])); print("  shot", name, flush=True)
-    except Exception as exc:
-        print(f"  (no screenshot {name}: {type(exc).__name__}: {str(exc)[:100]})", flush=True)
-    finally: m.cmd("Marionette:SetContext", {"value": "content"})
-
-# ---------------------------------------------------------------- the two places the UI is driven: the popup and a tab
-class Popup:
-    name = "popup"
-    ev = staticmethod(popup_eval)
-    keys = staticmethod(popup_keys)
-class Tab:
-    name = "tab"
-    ev = staticmethod(lambda code: js(code))
-    keys = staticmethod(tab_keys)
-T = Popup  # the current target
-
-def ev(code): return T.ev(code)
-def click(css): ev(f"document.querySelector({json.dumps(css)}).click(); return 1;"); time.sleep(0.12)
-def focus(css): ev(f"document.querySelector({json.dumps(css)}).focus(); return 1;")
-def exists(css): return ev(f"return !!document.querySelector({json.dumps(css)});")
-def text_of(css): return ev(f"const e = document.querySelector({json.dumps(css)}); return e ? e.textContent.replace(/\\s+/g, ' ').trim() : null;")
-def attr(css, name): return ev(f"const e = document.querySelector({json.dumps(css)}); return e ? e.getAttribute({json.dumps(name)}) : null;")
-def active(): return ev("const a = document.activeElement; return a ? (a.tagName + '|' + (a.getAttribute('aria-label') || '') + '|' + (a.className || '')) : null;")
-def keys(*seq): T.keys(*seq); time.sleep(0.15)
-
-def storage_get_ui(key):
-    """From whichever page is the current target (the popup or the extension page)."""
-    return json.loads(ev(f"return window.browser.storage.local.get({json.dumps(key)}).then((r) => JSON.stringify(r[{json.dumps(key)}] ?? null));")
-                      if T is Popup else json.dumps(storage_get(key)))
+def click(css): ev(f"document.querySelector({json.dumps(css)}).click(); return 1;")
 
 SNAPSHOT = """
 const txt = (el) => el ? el.textContent.replace(/\\s+/g, ' ').trim() : null;
@@ -429,6 +102,7 @@ def edit_line(n):
     """Starts editing line n (0 prefix, 1 note, 2 domain) by its text button; the field comes up focused and selected."""
     click(LINE_SELECTORS[n] + " .create-line__text")
     wait_for(lambda: exists(LINE_SELECTORS[n] + " .create-line__input"), 2)
+    wait_for(lambda: (active() or "").startswith("INPUT"), 2)
 def field_value(n): return ev(f"return document.querySelector({json.dumps(LINE_SELECTORS[n] + ' .create-line__input')})?.value ?? null;")
 def line_text(n): return text_of(LINE_SELECTORS[n] + " .create-line__text")
 
@@ -447,21 +121,16 @@ def set_clipboard(text):
     chrome("""const h = Cc['@mozilla.org/widget/clipboardhelper;1'].getService(Ci.nsIClipboardHelper); h.copyString(arguments[0]); return 1;""", text)
 
 # ---------------------------------------------------------------- scenarios
-def to_ext_page():
-    m.cmd("WebDriver:Navigate", {"url": f"moz-extension://{host}/popup.html"})
-    wait_for(lambda: js("return !!document.querySelector('.popup, .settings')"), 8)
-    time.sleep(0.2)
 def fresh(site=True, fake=None, connection="connected", aliases=None, site_host="github.com", wait_icon=False):
     """Resets the fake and the storage, then opens the real popup on a github.com tab (or on about:blank)."""
-    global T
-    T = Popup
+    lib.T = Popup
     if popup_open_now(): close_popup()
     to_ext_page()
     storage_set({"aliases": aliases if aliases is not None else FIXTURE, "connection": connection_fresh(connection)})
     FAKE.reset()
     for k, v in (fake or {}).items(): setattr(FAKE, k, v)
     time.sleep(0.3)
-    m.cmd("WebDriver:Navigate", {"url": f"http://{site_host}:{page_port}/" if site else "about:blank"}); time.sleep(0.4)
+    lib.m.cmd("WebDriver:Navigate", {"url": f"http://{site_host}:{lib.page_port}/" if site else "about:blank"}); time.sleep(0.4)
     if wait_icon and not wait_for(lambda: chrome("return window.gBrowser.getIcon(window.gBrowser.selectedTab) || null;"), 8):
         raise RuntimeError(f"Firefox reported no icon for {site_host} within 8 s")
     if open_popup() is None: raise RuntimeError("the action popup did not open")
@@ -481,27 +150,7 @@ def watch_label(until, timeout=6.0):
         time.sleep(0.03)
     return seen
 
-def enter_token():
-    """Types the token into Settings' empty field and clicks out of it, which accepts it."""
-    wait_for(lambda: js("return !!document.querySelector('input[aria-label=\"API token\"]')"), 5)
-    el = m.cmd("WebDriver:FindElement", {"using": "css selector", "value": 'input[aria-label="API token"]'})["value"]
-    m.cmd("WebDriver:ElementSendKeys", {"id": list(el.values())[0], "text": TOKEN})
-    js("document.querySelector('.settings__title').setAttribute('tabindex','-1'); document.querySelector('.settings__title').focus();")
-
-try:
-    m = M(); m.cmd("WebDriver:NewSession", {"capabilities": {}})
-    m.cmd("Marionette:SetContext", {"value": "chrome"})
-    check("fake: the throwaway CA is added to the profile's certificate store",
-          m.cmd("WebDriver:ExecuteScript", {"script": """
-              const db = Cc['@mozilla.org/security/x509certdb;1'].getService(Ci.nsIX509CertDB);
-              db.addCertFromBase64(arguments[0], 'C,,'); return 'added';""", "args": [CA_DER_B64]})["value"] == "added")
-    m.cmd("Marionette:SetContext", {"value": "content"})
-    addon = m.cmd("Addon:Install", {"path": str(ext), "temporary": True})["value"]
-    m.cmd("Marionette:SetContext", {"value": "chrome"})
-    host = m.cmd("WebDriver:ExecuteScript", {"script": "return WebExtensionPolicy.getByID(arguments[0]).mozExtensionHostname;", "args": [addon]})["value"]
-    m.cmd("Marionette:SetContext", {"value": "content"})
-    m.cmd("WebDriver:SetWindowRect", {"width": 380, "height": 700})
-
+def main():
     # ================= connect the real way: a token typed into Settings; the real session check runs =================
     def connect():
         to_ext_page()
@@ -518,142 +167,52 @@ try:
         js("window.browser.storage.local.remove('listSort'); return 1")
     connect()
 
-    # ================= 1. label =================
-    def label():
-        fresh(site=True)
-        check("1 label: on a github.com tab the button reads 'Create github.xxxxx@fastmail.com'", main_label() == CREATE_LABEL, main_label())
-        check("1 label: the main button and the chevron are enabled (aria-disabled false)", main_state()["disabled"] == "false" and chevron_state()["disabled"] == "false", (main_state(), chevron_state()))
-        shot_popup("1-label-github")
-        fresh(site=False)
-        check("1 label: on a tab with no site the button reads 'New alias'", main_label() == "New alias", main_label())
-        open_panel()
-        check("1 label: with no site the domain line reads 'No site · type a domain'", line_text(2) == "No site · type a domain", line_text(2))
-        check("1 label: with no site the prefix line reads 'Fastmail picks the address'", line_text(0) == "Fastmail picks the address", line_text(0))
-        shot_popup("1b-label-no-site")
-    run("label", label)
-
-    # ================= 2. section 12.5: nothing moves when a line starts or ends an edit =================
-    def geometry():
-        return ev("""
-            const r = (el) => { const b = el.getBoundingClientRect(); return [b.top, b.height]; };
-            const panel = document.querySelector('.create__panel');
-            const lines = [...panel.querySelectorAll('.create-line')].map(r);
-            return {panel: r(panel), create: r(document.querySelector('.create')), lines,
-                    listTop: document.querySelector('.popup__header').getBoundingClientRect().top};""")
-    def same(a, b):
-        flat = lambda g: [*g["panel"], *g["create"], g["listTop"], *[x for l in g["lines"] for x in l]]
-        return len(a["lines"]) == len(b["lines"]) and all(abs(x - y) < 0.01 for x, y in zip(flat(a), flat(b)))
-    def height_stable():
-        fresh(site=True); open_panel()
-        base = geometry()
-        check("2 height: the panel has three lines of 34 px", [round(l[1], 2) for l in base["lines"]] == [34, 34, 34], base["lines"])
-        for n, name in enumerate(["prefix", "note", "domain"]):
-            edit_line(n)
-            during = geometry()
-            check(f"2 height: panel, lines and the list below are unchanged while the {name} line is a field", same(base, during), "" if same(base, during) else (base, during))
-            if n == 1: shot_popup("2-note-editing")
-            keys(ENTER)
-            after = geometry()
-            check(f"2 height: ... and after the {name} edit ends", same(base, after), "" if same(base, after) else (base, after))
-        edit_line(1)
-        ph_field = ev(f"return document.querySelector({json.dumps(LINE_SELECTORS[1] + ' .create-line__input')}).placeholder;")
-        keys(ESC)
-        ph_text = line_text(1)
-        check("2 height: the note placeholder is 'Add a note' in field mode", ph_field == "Add a note", ph_field)
-        check("2 height: ... and in text mode", ph_text == "Add a note", ph_text)
-    run("height", height_stable)
-
-    # ================= 3. prefix, domain and validation =================
-    def options_behaviour():
-        fresh(site=True); open_panel()
-        check("3 options: starts from the tab: domain github.com, prefix github", (line_text(2), main_label()) == ("github.com", CREATE_LABEL), (line_text(2), main_label()))
-        edit_line(2); keys("example.org")
-        check("3 options: the prefix follows the typed domain while the field is still open", main_label() == "Create example.xxxxx@fastmail.com", main_label())
-        keys(ENTER)
-        check("3 options: ... and after Enter the domain shows example.org", line_text(2) == "example.org", line_text(2))
-        edit_line(0); keys("MyPrefix")
-        check("3 options: upper case typed in the prefix is lower-cased as it is typed", field_value(0) == "myprefix", field_value(0))
-        keys(ENTER)
-        check("3 options: ... and the label shows the lower-cased prefix", main_label() == "Create myprefix.xxxxx@fastmail.com", main_label())
-        edit_line(2); keys("other.net", ENTER)
-        check("3 options: once edited, the prefix sticks when the domain changes", main_label() == "Create myprefix.xxxxx@fastmail.com" and line_text(2) == "other.net", (main_label(), line_text(2)))
-        click(LINE_SELECTORS[2] + " .create-line__clear")
-        check("3 options: the prefix also sticks after the domain is cleared", main_label() == "Create myprefix.xxxxx@fastmail.com" and line_text(2) == "No site · type a domain", (main_label(), line_text(2)))
-        # a pasted URL is trimmed to its host, with the grey line
-        edit_line(2); keys("https://www.Example.com/some/path?x=1", ENTER)
-        check("3 options: a URL typed into the domain is trimmed to its host", line_text(2) == "example.com", line_text(2))
-        trimmed = text_of(".create__panel .create-line__message")
-        check("3 options: ... with the grey line 'Trimmed to the site’s domain'", trimmed == "Trimmed to the site’s domain", trimmed)
-        shot_popup("3-trimmed")
-        # an invalid prefix greys the main button only
-        edit_line(0); keys("a-b")
-        msg = text_of(".create__panel .create-line__message--problem")
-        check("3 options: an invalid prefix shows the amber line 'Letters, numbers and _ only (max 64)'", msg == "Letters, numbers and _ only (max 64)", msg)
-        keys(ENTER)
-        check("3 options: the main button is aria-disabled with the reason as its title",
-              main_state() == {"disabled": "true", "title": "Fix the address prefix to create"}, main_state())
-        check("3 options: the chevron stays usable (aria-disabled false, no title)", chevron_state()["disabled"] == "false" and chevron_state()["title"] is None, chevron_state())
-        shot_popup("3b-invalid-prefix")
-        before = len(FAKE.creates)
-        press_create(); time.sleep(0.4)
-        check("3 options: pressing the greyed button sends nothing", len(FAKE.creates) == before and main_label() == "Create a-b.xxxxx@fastmail.com", (len(FAKE.creates), main_label()))
-        click(".create__chevron")
-        check("3 options: the chevron still closes the panel", not exists(".create__panel") and chevron_state()["expanded"] == "false", chevron_state())
-        click(".create__chevron")
-        check("3 options: ... and reopens it with the invalid prefix still shown", exists(".create__panel") and line_text(0).startswith("a-b"), line_text(0))
-    run("options", options_behaviour)
-
     # ================= 4. Enter and Esc in a panel field =================
-    # Enter is a real key event in both places. Esc is a real key event in the tab; in the popup it is a dispatched
-    # KeyboardEvent (a real Esc never reaches the page there, see the probe at the end of this group).
+    # Enter is a real key event. Esc is a dispatched KeyboardEvent (a real Esc never reaches the page in the popup,
+    # see the probe at the end of this group).
     ESC_EVENT = ("const a = document.activeElement; const e = new KeyboardEvent('keydown', {key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true});"
                  "a.dispatchEvent(e); return e.defaultPrevented;")
-    def keyboard(target):
-        global T
+    def keyboard():
         try:
             for n, name, label in [(0, "prefix", "Edit address prefix"), (1, "note", "Edit note"), (2, "domain", "Edit linked domain")]:
                 for key, keyname in [(ESC, "Esc"), (ENTER, "Enter")]:
-                    if target is Popup: fresh(site=True)
-                    else:
-                        if popup_open_now(): close_popup()
-                        to_ext_page(); storage_set({"aliases": FIXTURE, "connection": connection_fresh()}); to_ext_page()
-                    T = target
+                    fresh(site=True)
                     open_panel(); edit_line(n)
                     if n == 1: keys("temp note")
-                    check(f"4 keys ({target.name}): the {name} field is open and focused", exists(LINE_SELECTORS[n] + " .create-line__input") and (active() or "").startswith("INPUT"), active())
+                    check(f"4 keys ({Popup.name}): the {name} field is open and focused", exists(LINE_SELECTORS[n] + " .create-line__input") and (active() or "").startswith("INPUT"), active())
                     prevented = None
-                    if key == ESC and target is Popup: prevented = ev(ESC_EVENT); time.sleep(0.15)
+                    if key == ESC: prevented = ev(ESC_EVENT)
                     else: keys(key)
-                    time.sleep(0.25)
-                    still_open = True if target is Tab else popup_open_now()
-                    check(f"4 keys ({target.name}): {keyname} in the {name} field only ends the edit; the {'panel stays' if target is Tab else 'popup stays open'}{' (Esc dispatched as an event, not a real key)' if key == ESC and target is Popup else ''}",
+                    wait_for(lambda: not exists(LINE_SELECTORS[n] + " .create-line__input"), 2)
+                    time.sleep(0.25)  # kept: the popup must still be open afterwards, an absence
+                    still_open = popup_open_now()
+                    check(f"4 keys ({Popup.name}): {keyname} in the {name} field only ends the edit; the popup stays open{' (Esc dispatched as an event, not a real key)' if key == ESC else ''}",
                           not exists(LINE_SELECTORS[n] + " .create-line__input") and exists(".create__panel") and still_open,
                           (exists(".create__panel"), still_open))
                     if prevented is not None:
-                        check(f"4 keys ({target.name}): ... and the Esc keydown was defaultPrevented, so the panel's own Esc handling is not triggered", prevented is True, prevented)
+                        check(f"4 keys ({Popup.name}): ... and the Esc keydown was defaultPrevented, so the panel's own Esc handling is not triggered", prevented is True, prevented)
+                    wait_for(lambda: (active() or "").startswith("BUTTON|" + label), 2)
                     a = active() or ""
-                    check(f"4 keys ({target.name}): ... and focus returns to the {name} line's button", a.startswith("BUTTON|" + label), a)
-            if target is Popup:
-                # Probe: what a real Esc does in the real popup. The page records every keydown into storage, which outlives the popup.
-                fresh(site=True); open_panel(); edit_line(0)
-                ev("""window.__kd = [];
-                    document.addEventListener('keydown', (e) => { window.__kd.push([e.key, e.defaultPrevented]); window.browser.storage.local.set({e2eKeydowns: JSON.stringify(window.__kd)}); }, true);
-                    return 1""")
-                keys("x"); keys(ESC); time.sleep(0.8)
-                closed = not popup_open_now()
-                T = Tab; to_ext_page(); seen = storage_get("e2eKeydowns"); T = Popup
-                keydowns = [k[0] for k in json.loads(seen)] if seen else []
-                if "Escape" in keydowns and not closed:
-                    check("4 keys (popup): a real Esc in a panel field reaches the page and leaves the popup open", True)
-                elif "Escape" not in keydowns and closed:
-                    skip("4 keys (popup): a real Esc in a panel field leaves the popup open",
-                         f"NOT CONFIRMED, and contradicted by the headless run: the popup closed and the page saw only keydowns {keydowns}: the panel took Esc before the page could preventDefault it. Needs a manual check in headed Firefox (also affects step 2's Esc-in-Settings)")
-                else:
-                    check("4 keys (popup): a real Esc in a panel field reaches the page and leaves the popup open", False, f"page saw {keydowns}, popup closed {closed}")
+                    check(f"4 keys ({Popup.name}): ... and focus returns to the {name} line's button", a.startswith("BUTTON|" + label), a)
+            # Probe: what a real Esc does in the real popup. The page records every keydown into storage, which outlives the popup.
+            fresh(site=True); open_panel(); edit_line(0)
+            ev("""window.__kd = [];
+                document.addEventListener('keydown', (e) => { window.__kd.push([e.key, e.defaultPrevented]); window.browser.storage.local.set({e2eKeydowns: JSON.stringify(window.__kd)}); }, true);
+                return 1""")
+            keys("x"); keys(ESC); time.sleep(0.8)  # kept: whether the popup closes is an absence
+            closed = not popup_open_now()
+            lib.T = Tab; to_ext_page(); seen = storage_get("e2eKeydowns"); lib.T = Popup
+            keydowns = [k[0] for k in json.loads(seen)] if seen else []
+            if "Escape" in keydowns and not closed:
+                check("4 keys (popup): a real Esc in a panel field reaches the page and leaves the popup open", True)
+            elif "Escape" not in keydowns and closed:
+                skip("4 keys (popup): a real Esc in a panel field leaves the popup open",
+                     f"NOT CONFIRMED, and contradicted by the headless run: the popup closed and the page saw only keydowns {keydowns}: the panel took Esc before the page could preventDefault it. Needs a manual check in headed Firefox (also affects step 2's Esc-in-Settings)")
+            else:
+                check("4 keys (popup): a real Esc in a panel field reaches the page and leaves the popup open", False, f"page saw {keydowns}, popup closed {closed}")
         finally:
-            T = Popup
-    run("keys-popup", lambda: keyboard(Popup))
-    run("keys-tab", lambda: keyboard(Tab))
+            lib.T = Popup
+    run("keys-popup", keyboard)
 
     # ================= 5. the create =================
     def create_flow():
@@ -689,6 +248,7 @@ try:
         reset = (line_text(2), line_text(0), line_text(1))
         check("5 create: the options reset (github.com, prefix github, empty note)", reset == ("github.com", "github.xxxxx@fastmail.com", "Add a note"), reset)
         click(".create__chevron")
+        wait_for(lambda: not exists(".create__panel"))
         s = snap()
         groups = [(g["label"], g["count"]) for g in s["groups"]]
         check("5 create: the new row sits alone under 'Just created' at the top",
@@ -710,31 +270,14 @@ try:
         # a second create with no note: nothing empty is sent
         FAKE.create_delay = 0
         wait_for(lambda: main_label() == CREATE_LABEL, 3)
-        press_create(); wait_for(lambda: len(FAKE.creates) == 2, 3); time.sleep(0.5)
+        n_aliases = len(FAKE.aliases)
+        press_create(); wait_for(lambda: len(FAKE.creates) == 2 and len(FAKE.aliases) > n_aliases, 3)
+        wait_for(lambda: snap()["groups"][0]["rows"] == [FAKE.aliases[-1]["email"]])
         check("5 create: a create with no note sends no description and no empty field",
               len(FAKE.creates) == 2 and create_body() == {"state": "enabled", "forDomain": SITE, "emailPrefix": "github"}, create_body())
         s = snap()
         check("5 create: the second create replaces Just created (one row, the newer address)", s["groups"][0]["label"] == "Just created" and s["groups"][0]["rows"] == [FAKE.aliases[-1]["email"]], s["groups"][0])
     run("create", create_flow)
-
-    # ================= 6. a typed search is cleared, the filter is kept =================
-    def search_cleared():
-        fresh(site=True)
-        focus(".search-field__input"); keys(":active", ENTER)
-        chip = snap()["filterChip"]
-        check("6 search: the Active filter chip is set", chip == "Active", chip)
-        focus(".search-field__input"); keys("work")
-        s = snap()
-        check("6 search: a query is typed and the list is filtered", s["input"] == "work" and s["groups"][0]["label"] == "Results", (s["input"], [g["label"] for g in s["groups"]]))
-        open_panel(); press_create()
-        wait_for(lambda: len(FAKE.creates) == 1 and snap()["groups"][0]["label"] == "Just created", 6)
-        s = snap()
-        check("6 search: a successful create clears the search text", s["input"] == "", s["input"])
-        check("6 search: ... keeps the Active filter chip", s["filterChip"] == "Active", s["filterChip"])
-        pinned = bool(FAKE.creates) and s["groups"][0]["label"] == "Just created" and s["groups"][0]["rows"] == [FAKE.aliases[-1]["email"]]
-        check("6 search: ... and the new alias is pinned under Just created", pinned, [g["label"] for g in s["groups"]])
-        shot_popup("6-search-cleared")
-    run("search", search_cleared)
 
     # ================= 9. a create while a sync is in flight keeps the alias (R79) =================
     def create_during_sync():
@@ -746,7 +289,7 @@ try:
         wait_for(lambda: len(FAKE.creates) == 1, 3)
         t_create = FAKE.creates[0]["t"] if FAKE.creates else None
         wait_for(lambda: FAKE.gets and FAKE.gets[0]["end"] is not None and (storage_get_ui("connection") or {}).get("syncingSince") is None, 8)
-        time.sleep(0.8)
+        time.sleep(0.8)  # kept: the cache must still hold the alias after the sync's reply, an absence
         ended = FAKE.gets[0]["end"] if FAKE.gets else None
         check("9 sync: the create reached the fake while the sync's MaskedEmail/get was still being held (the overlap is real)",
               started is not None and t_create is not None and ended is not None and started < t_create < ended, (started, t_create, ended))
@@ -798,16 +341,16 @@ try:
         open_panel(); edit_line(1); keys("slow one", ENTER)
         press_create(); t0 = time.time()
         wait_for(lambda: len(FAKE.creates) == 1, 3)
-        time.sleep(1.0)
+        time.sleep(1.0)  # kept: the button must still read 'Creating…' while the request hangs
         check("7 hang: while the request hangs the button reads 'Creating…'", main_label() == "Creating…", main_label())
-        press_create(); time.sleep(0.4)
+        press_create(); time.sleep(0.4)  # kept: nothing more may be sent, an absence
         check("7 hang: a second press while it runs sends nothing more", len(FAKE.creates) == 1, len(FAKE.creates))
         # edits are blocked while the create runs (R84, O27): inert, never the disabled attribute (R11)
         before_lines = [line_text(n) for n in range(3)]
         before_label = main_label()
         for n in range(3): click(LINE_SELECTORS[n] + " .create-line__text")
         click(LINE_SELECTORS[2] + " .create-line__clear")
-        time.sleep(0.3)
+        time.sleep(0.3)  # kept: no field may open and nothing may clear, an absence
         check("7 hang: clicking each of the three lines opens no field", not any(exists(sel + " .create-line__input") for sel in LINE_SELECTORS), [exists(sel + " .create-line__input") for sel in LINE_SELECTORS])
         check("7 hang: ... and the × clears nothing, so the options are unchanged",
               [line_text(n) for n in range(3)] == before_lines and exists(LINE_SELECTORS[2] + " .create-line__clear") and main_label() == before_label == "Creating…",
@@ -841,13 +384,13 @@ try:
         click(".footer__sync")
         got = wait_for(lambda: (storage_get_ui("connection") or {}).get("status") == "invalid-token", 8)
         check("8 token: a real 401 on sync sets the invalid-token state", bool(got), (storage_get_ui("connection") or {}).get("status"))
-        time.sleep(0.4)
         want = "Fix the Fastmail token in settings to create aliases"
+        wait_for(lambda: main_state() == {"disabled": "true", "title": want} and chevron_state()["disabled"] == "true" and not exists(".create__panel"))
         check("8 token: the main button is aria-disabled with the tooltip 'Fix the Fastmail token in settings to create aliases'", main_state() == {"disabled": "true", "title": want}, main_state())
         check("8 token: the chevron is aria-disabled with the same title", chevron_state()["disabled"] == "true" and chevron_state()["title"] == want, chevron_state())
         check("8 token: the open panel closes (a greyed chevron means no panel)", not exists(".create__panel"))
         before = len(FAKE.creates)
-        press_create(); click(".create__chevron"); time.sleep(0.4)
+        press_create(); click(".create__chevron"); time.sleep(0.4)  # kept: nothing may happen, an absence
         check("8 token: pressing either does nothing (no request, no panel)", len(FAKE.creates) == before and not exists(".create__panel"), (len(FAKE.creates), exists(".create__panel")))
         shot_popup("8-token-error")
         FAKE.force_status = None
@@ -861,10 +404,13 @@ try:
         fresh(site=True, fake={"create_delay": 2.0})
         open_panel(); press_create()
         wait_for(lambda: len(FAKE.creates) == 1, 3)
+        n_aliases = len(FAKE.aliases)
         close_popup()
-        time.sleep(3.5)
+        wait_for(lambda: len(FAKE.aliases) > n_aliases, 6)
+        time.sleep(0.6)  # kept: the background caches the alias after the answer, and no storage can be read while the popup is closed
         new = FAKE.aliases[-1]
-        open_popup(); wait_for(lambda: exists(".alias-row"), 8); time.sleep(0.5)
+        open_popup(); wait_for(lambda: exists(".alias-row"), 8)
+        wait_for(lambda: snap()["groups"][0]["label"] == "Just created")
         cached = [a for a in storage_get_ui("aliases") if a["id"] == new["id"]]
         check("R81: a create that finishes after the popup closed is still cached by the background", len(cached) == 1 and cached[0]["forDomain"] == SITE, cached)
         s = snap()
@@ -875,11 +421,11 @@ try:
         check("O27: ... and the marker is gone afterwards (R96)", bool(gone), storage_get_ui("unseenCreateId"))
         # a marker that names an alias that is not cached must not break the popup, and stays until consumed (R97)
         popup_eval("return window.browser.storage.local.set({unseenCreateId: 'no-such-alias'}).then(() => 'ok');")
-        time.sleep(0.4)
+        time.sleep(0.4)  # kept: nothing may be pinned, an absence
         check("O27: a marker naming an alias that is not cached, arriving while the popup is open, pins nothing and breaks nothing",
               snap()["groups"][0]["rows"] == [new["email"]] and exists(".alias-row"), snap()["groups"][0])
         close_popup()
-        open_popup(); ok = wait_for(lambda: exists(".alias-row"), 8); time.sleep(0.4)
+        open_popup(); ok = wait_for(lambda: exists(".alias-row"), 8); time.sleep(0.4)  # kept: nothing may be pinned, an absence
         s = snap()
         check("O27: ... and one already stored at open does not break the popup (rows listed, nothing pinned)",
               bool(ok) and s["groups"][0]["label"] != "Just created" and len(all_rows()) > 10, [(g["label"], g["count"]) for g in s["groups"]])
@@ -913,11 +459,29 @@ try:
     def icons_now(): return storage_get_ui("icons")
     def wait_icon(key, timeout=5.0):
         return wait_for(lambda: ((icons_now() or {}).get("sites") or {}).get(key), timeout, 0.1)
-    def seed_icons(account, sites): storage_set({"icons": {"account": account, "sites": sites}})
     ICON_A, ICON_B = png_url(FAVICON_PNG), png_url(make_png(8, 8, lambda x, y: (200, 30, 30, 255)))
+    def icons_state(token, icons=None):
+        """Each icons group writes the storage it needs at its start (P29): the extension page as the tab, the fake reset,
+        then either a connected state (token, cached aliases, the connected connection) or the state clearToken leaves
+        (no token, session, aliases, unseenCreateId or changes; the initial connection: not-set-up, no account, whose shape
+        mirrors INITIAL_CONNECTION in src/core/connection/state.ts), and the icons record (or none)."""
+        if popup_open_now(): close_popup()
+        to_ext_page()
+        FAKE.reset()
+        gone = [k for k, drop in (("token", not token), ("session", not token), ("aliases", not token), ("unseenCreateId", not token), ("changes", not token), ("icons", not icons)) if drop]
+        if gone:
+            out = jsa("""const done = arguments[arguments.length - 1];
+                window.browser.storage.local.remove(JSON.parse(arguments[0])).then(() => done('ok'), (e) => done('ERR ' + e));""", json.dumps(gone))
+            assert out == "ok", out
+        data = {"token": TOKEN, "aliases": FIXTURE, "connection": connection_fresh()} if token else \
+               {"connection": {"status": "not-set-up", "account": None, "lastSyncedAt": None, "syncingSince": None, "errorDetail": None}}
+        if icons: data["icons"] = icons
+        storage_set(data)
+        to_ext_page()   # the view (Settings when not set up, else the list) is chosen once per open, so reopen on the new state
 
     def icons_create():
         # A site with no alias: nothing is saved on open; a create there saves the tab's icon (R140).
+        icons_state(token=True)
         fresh(site=True, site_host=NEW_HOST, wait_icon=True)
         check("icons-create: opening on a site with no alias saves nothing", ((icons_now() or {}).get("sites") or {}).get(NEW_HOST) is None, icons_now())
         open_panel(); press_create()
@@ -942,17 +506,15 @@ try:
         return wait_for(lambda: (storage_get("connection") or {}).get("status") == "connected" and bool(storage_get("aliases")), 10)
 
     def icons_clear():
-        if popup_open_now(): close_popup()
-        to_ext_page()
-        storage_set({"aliases": FIXTURE, "connection": connection_fresh()})
-        seed_icons("e2e@example.com", {"github.com": ICON_A})
+        icons_state(token=True, icons={"account": "e2e@example.com", "sites": {"github.com": ICON_A}})
         ok = clear_token()
         check("icons-clear: clearing the token in Settings reaches Not set up", bool(ok), (storage_get("connection") or {}).get("status"))
         check("icons-clear: ... and keeps icons", storage_get("icons") == {"account": "e2e@example.com", "sites": {"github.com": ICON_A}}, str(storage_get("icons"))[:80])
     run("icons-clear", icons_clear)
 
     def icons_same_account():
-        # icons (account e2e@example.com) were kept by the previous group; accept the token again.
+        # What clearToken leaves (no token, no aliases, initial connection) with icons of e2e@example.com kept; then the same account's token is accepted.
+        icons_state(token=False, icons={"account": "e2e@example.com", "sites": {"github.com": ICON_A}})
         before = storage_get("icons")
         ok = accept_token()
         check("icons-same-account: the token is accepted (connected, aliases cached)", bool(ok), (storage_get("connection") or {}).get("status"))
@@ -960,7 +522,7 @@ try:
     run("icons-same-account", icons_same_account)
 
     def icons_account():
-        seed_icons("other@example.com", {"github.com": ICON_B})
+        icons_state(token=True, icons={"account": "other@example.com", "sites": {"github.com": ICON_B}})
         ok = clear_token()
         check("icons-account: the token is cleared and the other account's icons are still there", bool(ok) and (storage_get("icons") or {}).get("account") == "other@example.com", str(storage_get("icons"))[:80])
         ok = accept_token()
@@ -968,19 +530,62 @@ try:
         check("icons-account: a token for a different account removes icons", storage_get("icons") is None, str(storage_get("icons"))[:80])
     run("icons-account", icons_account)
 
-except Exception:
-    traceback.print_exc()
-    record("FAIL", "script aborted", "see traceback")
-finally:
-    # Ask Firefox to quit, then make sure it is gone: nothing of this run may outlive it.
-    try:
-        if m is not None: m.cmd("Marionette:Quit", {"flags": ["eForceQuit"]})
-    except Exception: pass
-    try: proc.wait(timeout=10)
-    except subprocess.TimeoutExpired:
-        proc.kill(); proc.wait(timeout=10)
-    fake_server.shutdown(); fake_server.server_close(); page_server.shutdown(); page_server.server_close()
+    # ================= token-reopen: the token field locks to dots after accept and stays locked after a reopen =================
+    # Moved from the old e2e_popup_token.py. The fake answers 401 to everything, so the token is rejected. Every wait polls
+    # the page and ends when the value appears (O44); the status is read with wait_for, not after a fixed sleep (P22).
+    def token_reopen():
+        def status(): return text_of(".settings__status output")
+        def row():
+            return js("""const i = document.querySelector('input[aria-label="API token"]'); const d = document.querySelector('.settings__dots');
+                return {field: !!i, dots: d ? d.getAttribute('aria-label') : null, red: !!d && d.classList.contains('settings__dots--error')};""")
+        def locked_rejected(): return row() == {"field": False, "dots": "Token rejected", "red": True}
+        try:
+            lib.T = Tab
+            clear_token()   # leaves the extension page on Settings with the empty field
+            FAKE.reset(); FAKE.force_status = 401
+            wait_for(lambda: exists('input[aria-label="API token"]'), 5)
+            check("token-reopen: after a clear, Settings shows the empty token field and 'Not set up'",
+                  row()["field"] and status() == "Not set up", (row(), status()))
+            # 1. typing alone sends nothing
+            el = lib.m.cmd("WebDriver:FindElement", {"using": "css selector", "value": 'input[aria-label="API token"]'})["value"]
+            lib.m.cmd("WebDriver:ElementSendKeys", {"id": list(el.values())[0], "text": TOKEN})
+            typed = wait_for(lambda: js("return document.querySelector('input[aria-label=\"API token\"]').value;") == TOKEN, 3)  # the app has processed the input
+            time.sleep(0.5)   # kept: an absence
+            check("token-reopen: typing a token sends nothing before Enter or a click-out (immediate check; the typed value is in the field)",
+                  bool(typed) and row()["field"] and status() == "Not set up" and not FAKE.sessions, (typed, row(), status(), len(FAKE.sessions)))
+            # 2. clicking out accepts it: dots, locked through the check and the rejection
+            js("document.querySelector('.settings__title').setAttribute('tabindex','-1'); document.querySelector('.settings__title').focus(); return 1;")
+            check("token-reopen: clicking out of the field turns it into dots (no field left)",
+                  wait_for(lambda: not row()["field"] and row()["dots"] is not None, 3) is True, row())
+            check("token-reopen: the check ends with the status 'Invalid token'", bool(wait_for(lambda: status() == "Invalid token", 10)), status())
+            check("token-reopen: after the rejection the token shows as red dots 'Token rejected', not a field", bool(wait_for(locked_rejected, 3)), row())
+            check("token-reopen: ... and focus moved to Clear token", (active() or "").startswith("BUTTON|Clear token"), active())
+            shot("token-reopen-1-rejected-locked")
+            # 3. reopen: still locked as rejected dots
+            lib.m.cmd("WebDriver:Navigate", {"url": "about:blank"})
+            lib.m.cmd("WebDriver:Navigate", {"url": f"moz-extension://{lib.host}/popup.html"})
+            wait_for(lambda: exists(".popup, .settings"), 8)
+            check("token-reopen: after a reopen the popup shows the list with the footer 'Token error' button",
+                  bool(wait_for(lambda: js("return [...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Token error');"), 5)))
+            js("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Token error').click(); return 1;")
+            check("token-reopen: Settings after the reopen still says 'Invalid token'", bool(wait_for(lambda: status() == "Invalid token", 5)), status())
+            check("token-reopen: ... and the token is still locked as red dots 'Token rejected', not a field", bool(wait_for(locked_rejected, 3)), row())
+            # 4. clearing reopens the empty field and clears the error
+            js("document.querySelector('button[aria-label=\"Clear token\"]').click(); return 1;")
+            check("token-reopen: Clear token opens the empty field and the status goes back to 'Not set up'",
+                  bool(wait_for(lambda: row()["field"] and status() == "Not set up", 5)), (row(), status()))
+            check("token-reopen: ... and focus is in the field", bool(wait_for(lambda: (active() or "").startswith("INPUT|API token"), 3)), active())
+            # 5. Enter also accepts
+            el = lib.m.cmd("WebDriver:FindElement", {"using": "css selector", "value": 'input[aria-label="API token"]'})["value"]
+            lib.m.cmd("WebDriver:ElementSendKeys", {"id": list(el.values())[0], "text": TOKEN})
+            keys(ENTER)
+            check("token-reopen: Enter also accepts the token (dots, no field)",
+                  wait_for(lambda: not row()["field"] and row()["dots"] is not None, 3) is True, row())
+            check("token-reopen: ... and it ends 'Invalid token' with red dots again", bool(wait_for(lambda: status() == "Invalid token" and locked_rejected(), 10)), (status(), row()))
+            shot("token-reopen-5-enter-rejected")
+        finally:
+            lib.T = Popup
+            FAKE.force_status = None
+    run("token-reopen", token_reopen)
 
-passed = sum(1 for r in results if r[0] == "PASS"); failed = sum(1 for r in results if r[0] == "FAIL"); skipped = sum(1 for r in results if r[0] == "SKIP")
-print(f"\n{passed} PASS, {failed} FAIL, {skipped} SKIP")
-sys.exit(1 if failed else 0)
+lib.start(PORT, main, fake=FAKE, page=Page, dns=["github.com", "login.github.com", NEW_HOST])

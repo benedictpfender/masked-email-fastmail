@@ -1544,11 +1544,11 @@ Two step 6 UI tests that wait on the wall clock failed once each under load whil
 
 - **Status:** Open: not fixed; the same family as P23 and step 6's timing margins
 
-#### P29
+#### P29 · Partly closed by R170
 
 The e2e limits of step 7: the groups `icons-create`, `icons-clear`, `icons-same-account` and `icons-account` in `spikes/e2e_popup_create.py` are order-coupled (`icons-same-account` reads the state `icons-clear` leaves, so the `ONLY` filter gives a false FAIL); `icons-no-alias` proves absence with an awaited witness save for another key, which orders the popup's own save before the check in practice but not strictly; `icons-create`'s "nothing saved on open" is a read at one moment; and `make_png`, `png_url` and the favicon PNG are copied into both scripts (`python3 -I` cannot import a shared module). Storage is read from the popup's own page, not an extension-page tab.
 
-- **Status:** Open: accepted; run the create script whole
+- **Status:** Partly closed by R170: each icons group writes its own state and the PNG helpers are shared; the witness ordering in icons-no-alias and the one-moment read in icons-create remain.
 
 ## Simplification analysis decisions (2026-11-16)
 
@@ -1629,3 +1629,15 @@ On startup with a token but no stored connection, the background shows the sync 
 #### R169 · Ruling
 
 Two gaps are accepted until batch 12: the strip texts for enable, note, undo and delete have no test of `failureText`, and no core test pins the create machine's start state (an initial error would show a red footer on open, visible at once in use). Batch 12 moves the row display into core with tests.
+
+#### R170 · Ruling
+
+The e2e scripts share `e2e/lib.py`, keep only the groups that need a real browser, and wait for conditions instead of fixed sleeps; the timing measurements run with `--timing` (simplification §5.3, O61). The icons groups no longer depend on their order, which closes that part of P29.
+
+#### R171 · Ruling
+
+Three e2e checks are gone with no end-to-end replacement: the note-edit request body (the client and change-service tests assert its shape), a real Esc in a tab (it reaches the same handler the browser tests drive) and the token's real 401 from Fastmail (the fake answers it, so no e2e run contacts Fastmail); the seen and unseen reopen checks went too, because O60 replaces the seen-handshake in batch 13. A typed domain reaching the request is covered in parts by the options and useCreate tests.
+
+#### P33 · Open
+
+The e2e `create` group once raised a 30 s WebDriver timeout and passed on rerun (2026-11-16). It was seen again once in the actions bar-close group during a probe run.
