@@ -80,6 +80,46 @@ describe('readMessage', () => {
     expect(rejected.map((value) => readMessage(value))).toEqual(rejected.map(() => null));
   });
 
+  describe('alias/create domain (O62)', () => {
+    const create = (forDomain: unknown) => ({ type: 'alias/create', options: { forDomain } });
+
+    it('accepts an absent domain and exactly https://<legal host>', () => {
+      const accepted = [
+        { type: 'alias/create', options: {} },
+        create(undefined),
+        create('https://example.com'),
+        create('https://sub.example.co.uk'),
+        create('https://[::1]'),
+        create('https://localhost'),
+      ];
+      expect(accepted.map((message) => readMessage(message))).toEqual(accepted);
+    });
+
+    it('rejects a domain that is not exactly https://<legal host>', () => {
+      const rejected = [
+        'https://under_score.example.com',
+        'https://example.com.',
+        'http://example.com',
+        'https://example.com/path',
+        'https://example.com/',
+        'https://example.com?q=1',
+        'https://example.com#h',
+        'https://example.com:8080',
+        'https://user@example.com',
+        'https://X.com',
+        'https://a b.com',
+        'example.com',
+        'https://',
+        '',
+        5,
+        null,
+      ];
+      expect(rejected.map((forDomain) => readMessage(create(forDomain)))).toEqual(
+        rejected.map(() => null),
+      );
+    });
+  });
+
   describe('icons/save', () => {
     const icon = (extra: Record<string, unknown> = {}) => ({
       type: 'icons/save',
@@ -163,13 +203,29 @@ describe('sendCreateMessage', () => {
     await expect(sendCreateMessage({})).resolves.toEqual({ ok: false });
   });
 
+  it('drops anything extra from a failure reply', async () => {
+    stub(() => Promise.resolve({ ok: false, token: 'fmu1-secret' }));
+    const result = await sendCreateMessage({});
+    expect(result).toEqual({ ok: false });
+    expect(Object.keys(result)).toEqual(['ok']);
+  });
+
   it('returns { ok: false } when the send rejects', async () => {
     stub(() => Promise.reject(new Error('Could not establish connection')));
     await expect(sendCreateMessage({})).resolves.toEqual({ ok: false });
   });
 
   it('returns { ok: false } for a missing or malformed reply', async () => {
-    const replies: unknown[] = [undefined, null, 'ok', {}, { ok: 'yes' }, { ok: true }];
+    const replies: unknown[] = [
+      undefined,
+      null,
+      'ok',
+      {},
+      { ok: 'yes' },
+      { ok: true },
+      { ok: true, alias: null },
+      { ok: true, alias: [] },
+    ];
     const results = await Promise.all(
       replies.map((reply) => {
         stub(() => Promise.resolve(reply));

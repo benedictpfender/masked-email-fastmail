@@ -97,6 +97,10 @@ export default defineBackground({
           return quiet(ready.then(() => service.clearToken()));
         case 'connection/sync':
           return quiet(ready.then(() => syncThenReconcile()));
+        default: {
+          const unhandled: never = message;
+          return unhandled;
+        }
       }
     });
   },

@@ -1,6 +1,6 @@
 /**
- * The limits on the alias prefix and note, shared by the Create panel, the option builders and the
- * popup-to-background message guard. Imports nothing, so the background can use it.
+ * The limits on the alias prefix and note, shared by the Create panel and the option builders.
+ * Imports nothing.
  */
 
 export const MAX_NOTE = 200;

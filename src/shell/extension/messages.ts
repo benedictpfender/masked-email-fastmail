@@ -1,3 +1,4 @@
+import { isLegalHost } from '../../core/create/host';
 import { isIconSource, isSiteKeyShape } from '../../core/icons/validate';
 import type { ChangeRequest } from '../../core/changes/types';
 import type { CreateResult } from '../../core/create/service';
@@ -52,13 +53,26 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** Exactly `https://<hostname>` with a legal host (O62): the one create field checked here. */
+function isCreateDomain(value: unknown): boolean {
+  if (typeof value !== 'string') return false;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  return value === `https://${url.hostname}` && isLegalHost(url.hostname);
+}
+
 const isStringList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === 'string');
 
 /**
  * True when the type is known and the fields its handler reads have the right primitive types
- * (R172). Only this extension's pages can send these and core checks their contents. The icon
- * message is the exception: its data comes from a web page, so it keeps the strict check (R136).
+ * (R172). Only this extension's pages can send these, so contents are trusted from core and the UI.
+ * Two exceptions: a create keeps its domain check (O62), and the icon message keeps its strict
+ * check because its data comes from a web page (R136).
  */
 function isMessage(value: unknown): value is Message {
   if (!isObject(value)) return false;
@@ -69,7 +83,11 @@ function isMessage(value: unknown): value is Message {
     case 'connection/sync':
       return true;
     case 'alias/create':
-      return isObject(value['options']);
+      return (
+        isObject(value['options']) &&
+        (value['options']['forDomain'] === undefined ||
+          isCreateDomain(value['options']['forDomain']))
+      );
     case 'alias/change': {
       const request = value['request'];
       return (
@@ -83,6 +101,7 @@ function isMessage(value: unknown): value is Message {
     case 'changes/seen':
       return isStringList(value['ids']);
     case 'icons/save':
+      // Exactly `type`, `key` and `favIconUrl`, nothing else (R136).
       return (
         Object.keys(value).length === 3 &&
         isSiteKeyShape(value['key']) &&

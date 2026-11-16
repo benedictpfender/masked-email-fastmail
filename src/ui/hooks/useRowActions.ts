@@ -110,7 +110,7 @@ export function useRowActions({
         })();
       }
       if (result.request !== null) {
-        // The token tells this request's reply from an older one's; the message guard rejects it.
+        // The token tells this request's reply from an older one's; the background ignores it.
         const { token, ...request }: RowsRequest = result.request;
         void (async () => {
           try {
