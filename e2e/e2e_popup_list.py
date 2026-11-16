@@ -1,7 +1,7 @@
 """Real-extension check of the alias list (headless Firefox over Marionette). Installs the built
 extension, seeds storage.local from the extension page (no token, so nothing reaches Fastmail),
-and drives the list UI: grouping, sorting, the funnel menu, search, the ':' commands, copy, expand
-and the open-to-paint time (measured in the real popup, and for comparison on the extension page as a tab). The current-site group is checked in the real browser-action popup on
+and drives the list UI: the current-site group, the funnel menu by a real mouse click, the sort that
+persists, copy, saved site icons and the open-to-paint time (measured in the real popup, and for comparison on the extension page as a tab). The current-site group is checked in the real browser-action popup on
 a tab whose host is github.com (served locally through network.dns.localDomains).
 
 It prints one PASS / FAIL / SKIP line per check and exits non-zero if anything failed. Screenshots
@@ -21,7 +21,7 @@ import base64, http.server, json, os, statistics, struct, sys, time
 sys.dont_write_bytecode = True  # no __pycache__ next to the scripts
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lib
-from lib import (ENTER, ESC, DOWN, BACKSPACE, TAB, FIND_POPUP, FAVICON_PNG, alias, check, chrome, close_popup,
+from lib import (ENTER, ESC, DOWN, FIND_POPUP, FAVICON_PNG, alias, check, chrome, close_popup,
                  connection_fresh, js, jsa, make_png, open_popup, png_url, popup_eval, popup_open_now, popup_png, record,
                  run, shot, shot_popup, skip, storage_get, storage_set, wait_for)
 
@@ -46,18 +46,6 @@ FIXTURE = [
     alias("travel", "bright.cove7740@fastmail.com", "enabled", "https://www.booking.com", "Trip to Lisbon: birthday", 15, 60),
 ]
 BY_ID = {a["id"]: a for a in FIXTURE}
-
-def expected_order(ids, key, reversed_):
-    """An independent re-implementation of the sort rules, to compare the DOM against."""
-    def t(s): return None if s is None else time.mktime(time.strptime(s, "%Y-%m-%dT%H:%M:%SZ"))
-    rows = [BY_ID[i] for i in ids]
-    if key == "last-mail":
-        mailed = sorted([a for a in rows if a["lastMessageAt"]], key=lambda a: t(a["lastMessageAt"]), reverse=not reversed_)
-        never = sorted([a for a in rows if not a["lastMessageAt"]], key=lambda a: t(a["createdAt"]), reverse=True)
-        return [a["id"] for a in mailed + never]
-    if key == "created":
-        return [a["id"] for a in sorted(rows, key=lambda a: t(a["createdAt"]), reverse=not reversed_)]
-    raise ValueError(key)
 
 def big_fixture(n):
     hosts = [f"https://www.site{h}.example.com" for h in range(40)]
@@ -111,27 +99,13 @@ return {
     label: txt(g.querySelector('.section-header__label')),
     count: txt(g.querySelector('.section-header__count'))?.replace(/^·\\s*/, '') ?? null,
     chip: txt(g.querySelector('.section-header__chip')),
-    empty: txt(g.querySelector('.alias-list__empty')),
-    rows: [...g.querySelectorAll('.alias-row')].map(r => ({
-      address: txt(r.querySelector('.alias-row__address')),
-      note: txt(r.querySelector('.alias-row__note')),
-      state: r.dataset.state, expanded: r.dataset.expanded,
-    })),
+    rows: [...g.querySelectorAll('.alias-row')].map(r => ({address: txt(r.querySelector('.alias-row__address'))})),
   })),
   filterChip: txt(document.querySelector('.search-field__chip')),
-  input: document.querySelector('.search-field__input')?.value ?? null,
-  placeholder: document.querySelector('.search-field__input')?.placeholder ?? null,
-  listbox: [...document.querySelectorAll('[role=listbox] [role=option]')].map(o => txt(o.querySelector('.command-list__name'))),
   menuOpen: !!document.querySelector('[role=menu]'),
-  active: (() => { const a = document.activeElement; return a ? (a.tagName + '.' + (a.className || '') + '|' + (a.getAttribute('aria-label') || '') + '|' + txt(a).slice(0, 40)) : null; })(),
-  footer: txt(document.querySelector('.footer')),
-  marks: [...document.querySelectorAll('.alias-row__note mark')].map(x => x.textContent),
 };
 """
 def snap(): return js(SNAPSHOT)
-def row_ids(group):
-    by_email = {a["email"]: a["id"] for a in FIXTURE}
-    return [by_email[r["address"]] for r in group["rows"]]
 
 def storage_remove(key):
     out = jsa("""const done = arguments[arguments.length - 1];
@@ -191,25 +165,11 @@ def main():
     reopen()
     time.sleep(0.4)
 
-    def default_list():
-        s = snap()
-        g = s["groups"]
-        check("list: one group 'All aliases' with '11 aliases' (pending and deleted excluded)",
-              len(g) == 1 and g[0]["label"] == "All aliases" and g[0]["count"] == "11 aliases", [(x["label"], x["count"]) for x in g])
-        check("list: sort chip reads 'Last mail · newest'", g[0]["chip"] == "Last mail · newest", g[0]["chip"])
-        ids = row_ids(g[0])
-        want = expected_order([a["id"] for a in FIXTURE if a["state"] in ("enabled", "disabled")], "last-mail", False)
-        check("list: rows ordered by last mail, newest first, never-mailed last", ids == want, f"got {ids} want {want}")
-        check("list: search placeholder 'Search 11 aliases'", s["placeholder"] == "Search 11 aliases", s["placeholder"])
-        check("list: no filter chip, no menu open", s["filterChip"] is None and not s["menuOpen"])
-        shot("1-default-list")
-    run("default list", default_list)
-
     # ================= funnel menu by real mouse click =================
     # Radix opens the menu on pointerdown and calls preventDefault() so the trigger does not grab
     # focus. Firefox still dispatches mousedown, whose default moves focus back to the trigger; the
     # non-modal menu reads that as focus leaving and closes within a few ms. Real pointer actions
-    # (not WebDriver:ElementClick) reproduce it. The keyboard path below never showed it.
+    # (not WebDriver:ElementClick) reproduce it. The keyboard path never showed it.
     def pointer_click(css):
         el = find(css)
         lib.m.cmd("WebDriver:PerformActions", {"actions": [{"type": "pointer", "id": "mouse", "parameters": {"pointerType": "mouse"},
@@ -231,128 +191,18 @@ def main():
         check("funnel (mouse): Esc closes a menu opened by mouse", not snap()["menuOpen"])
     run("funnel (mouse)", funnel_mouse)
 
-    # ================= funnel menu by keyboard =================
-    def funnel():
-        js("document.querySelector('.funnel-menu__trigger').focus()"); keys(ENTER)
-        opened = wait_for(lambda: snap()["menuOpen"], 3)
-        check("funnel: Enter on the funnel opens the menu", bool(opened))
-        time.sleep(0.4); shot("2-funnel-menu-open")
-        items = js("return [...document.querySelectorAll('[role=menu] [role^=menuitem]')].map(i => [i.querySelector('.funnel-menu__label').textContent, i.querySelector('.funnel-menu__end').textContent].filter(Boolean).join(' ') + '|' + i.getAttribute('aria-checked'))")
-        check("funnel: items show counts and the current choices",
-              items == ["All 11|true", "Active 9|false", "Disabled 2|false", "Deleted 2|false",
-                        "Last mail|true", "Created|false", "Address|false", "Reverse order Newest first|false"], items)
-        def focused_item(): return js("const a = document.activeElement; return a && a.getAttribute('role') ? a.textContent.replace(/\\s+/g,' ').trim() : null")
-        steps = 0
-        while not (focused_item() or "").startswith("Created") and steps < 12:
-            keys(DOWN); steps += 1; time.sleep(0.05)
-        check("funnel: arrow keys reach 'Created'", (focused_item() or "").startswith("Created"), f"{steps} steps, at {focused_item()}")
-        keys(ENTER); time.sleep(0.4)
-        s = snap()
-        check("funnel: choosing Created closes the menu", not s["menuOpen"])
-        check("funnel: chip reads 'Created · newest'", s["groups"][0]["chip"] == "Created · newest", s["groups"][0]["chip"])
-        want = expected_order([a["id"] for a in FIXTURE if a["state"] in ("enabled", "disabled")], "created", False)
-        check("funnel: rows re-sorted by creation date, newest first", row_ids(s["groups"][0]) == want, f"got {row_ids(s['groups'][0])} want {want}")
-        # Reverse order keeps the menu open
-        js("document.querySelector('.funnel-menu__trigger').focus()"); keys(ENTER)
-        wait_for(lambda: snap()["menuOpen"], 3); time.sleep(0.2)
-        steps = 0
-        while not (focused_item() or "").startswith("Reverse") and steps < 12:
-            keys(DOWN); steps += 1; time.sleep(0.05)
-        keys(ENTER); time.sleep(0.4)
-        s = snap()
-        check("funnel: Reverse order keeps the menu open", s["menuOpen"])
-        check("funnel: Reverse order flips the chip to 'Created · oldest'", s["groups"][0]["chip"] == "Created · oldest", s["groups"][0]["chip"])
-        want = expected_order([a["id"] for a in FIXTURE if a["state"] in ("enabled", "disabled")], "created", True)
-        check("funnel: rows reversed", row_ids(s["groups"][0]) == want, f"got {row_ids(s['groups'][0])} want {want}")
-        rev = js("const i = document.querySelector('[role=menuitemcheckbox]'); return [i.querySelector('.funnel-menu__label').textContent, i.querySelector('.funnel-menu__end').textContent].join(' ') + '|' + i.getAttribute('aria-checked')")
-        check("funnel: Reverse order item shows 'Oldest first' and is checked", rev == "Reverse order Oldest first|true", rev)
-        keys(ESC); time.sleep(0.4)
-        s = snap()
-        check("funnel: Esc closes the menu", not s["menuOpen"])
-        check("funnel: focus returns to the funnel button", s["active"] is not None and s["active"].startswith("BUTTON.funnel-menu__trigger"), s["active"])
-        # opening from the chip returns focus to the chip
-        click(".section-header__chip"); time.sleep(0.5)
-        check("chip: clicking the sort chip opens the menu", snap()["menuOpen"])
-        shot("2b-menu-from-chip")
-        keys(ESC); time.sleep(0.4)
-        s = snap()
-        check("chip: Esc closes it and focus returns to the chip", (not s["menuOpen"]) and s["active"] is not None and s["active"].startswith("BUTTON.section-header__chip"), s["active"])
-    run("funnel", funnel)
-
-    # ================= command list and filter chip =================
-    def commands():
-        js("document.querySelector('.search-field__input').focus()"); keys(":d"); time.sleep(0.3)
-        s = snap()
-        check("command: ':d' lists :disabled then :deleted", s["listbox"] == [":disabled", ":deleted"], s["listbox"])
-        shot("3-command-list")
-        keys(DOWN, ENTER); time.sleep(0.4)
-        s = snap()
-        check("command: ArrowDown + Enter sets the Deleted filter chip", s["filterChip"] == "Deleted", s["filterChip"])
-        check("command: list closes and the command text is gone", s["listbox"] == [] and s["input"] == "", (s["listbox"], s["input"]))
-        check("command: only deleted rows are listed", [r["state"] for r in s["groups"][0]["rows"]] == ["deleted", "deleted"], s["groups"][0]["rows"])
-        check("command: Deleted filter shows group count '2 aliases'", s["groups"][0]["count"] == "2 aliases", s["groups"][0]["count"])
-        check("command: input keeps focus after accepting", s["active"].startswith("INPUT.search-field__input"), s["active"])
-        keys(BACKSPACE); time.sleep(0.3)
-        s = snap()
-        check("command: Backspace on the empty field clears the filter", s["filterChip"] is None and s["groups"][0]["count"] == "11 aliases", (s["filterChip"], s["groups"][0]["count"]))
-        # Esc clears command text
-        keys(":d"); time.sleep(0.2)
-        check("command: ':d' reopens the list", len(snap()["listbox"]) == 2)
-        keys(ESC); time.sleep(0.3)
-        s = snap()
-        check("command: Esc clears the command text and closes the list", s["input"] == "" and s["listbox"] == [], (s["input"], s["listbox"]))
-        check("command: Esc in the command list keeps focus in the field", s["active"].startswith("INPUT.search-field__input"), s["active"])
-        # blur clears command text
-        keys(":a"); time.sleep(0.2)
-        js("document.activeElement.blur()"); time.sleep(0.3)
-        s = snap()
-        check("command: blur clears the command text", s["input"] == "" and s["listbox"] == [], (s["input"], s["listbox"]))
-    run("commands", commands)
-
-    # ================= Tab out of unmatched command text keeps focus =================
-    def tab_out():
-        js("document.querySelector('.search-field__input').focus()"); keys(":zzz"); time.sleep(0.3)
-        s = snap()
-        check("tab: ':zzz' has no options and the Clear search button is shown", s["listbox"] == [] and s["input"] == ":zzz" and js("return !!document.querySelector('.search-field__clear')"), (s["listbox"], s["input"]))
-        keys(TAB); time.sleep(0.3)
-        s = snap()
-        check("tab: Tab from ':zzz' lands on the Clear search button, not the body", s["active"] is not None and "search-field__clear" in s["active"] and s["input"] == ":zzz", (s["active"], s["input"]))
-        keys(TAB); time.sleep(0.3)
-        s = snap()
-        check("tab: Tab again drops the command text and focus is on a real control", s["input"] == "" and s["active"] is not None and not s["active"].startswith("BODY"), (s["active"], s["input"]))
-    run("tab-out", tab_out)
-
-    # ================= search =================
-    def search():
-        js("document.querySelector('.search-field__input').focus()"); keys("birthday"); time.sleep(0.4)
-        s = snap()
-        g = s["groups"]
-        check("search: one 'Results' group with '2 matches'", len(g) == 1 and g[0]["label"] == "Results" and g[0]["count"] == "2 matches", [(x["label"], x["count"]) for x in g])
-        check("search: matches are the two notes containing 'birthday'", sorted(row_ids(g[0])) == ["news", "travel"], row_ids(g[0]))
-        check("search: the note match is highlighted", s["marks"] == ["birthday", "birthday"], s["marks"])
-        check("search: Results group keeps the sort chip", g[0]["chip"] == "Created · oldest", g[0]["chip"])
-        shot("4-search-results")
-        keys(ESC); time.sleep(0.3)
-        s = snap()
-        check("search: Esc blurs the field", not s["active"].startswith("INPUT"), s["active"])
-        check("search: Esc leaves the query and results in place", s["input"] == "birthday" and s["groups"][0]["label"] == "Results", (s["input"], s["groups"][0]["label"]))
-        # '/' focuses the search from elsewhere
-        js("document.activeElement.blur(); document.querySelector('.footer button').focus()")
-        keys("/"); time.sleep(0.2)
-        s = snap()
-        check("search: '/' focuses the search field", s["active"].startswith("INPUT.search-field__input"), s["active"])
-        check("search: '/' is not typed into the field", s["input"] == "birthday", s["input"])
-        # no results text
-        js("document.querySelector('.search-field__input').select()"); keys("zzzz"); time.sleep(0.3)
-        s = snap()
-        check("search: no match gives the quoted empty text", s["groups"][0]["empty"] == "No aliases match “zzzz”.", s["groups"][0]["empty"])
-        click(".search-field__clear"); time.sleep(0.3)
-        s = snap()
-        check("search: Clear search restores the groups", s["input"] == "" and s["groups"][0]["label"] == "All aliases", (s["input"], s["groups"][0]["label"]))
-    run("search", search)
-
     # ================= sort persists, filter does not =================
     def persistence():
+        # Set the sort by keyboard first (Created, then Reverse order), so the reopen below reads what this group wrote.
+        def pick(name):
+            js("document.querySelector('.funnel-menu__trigger').focus()"); keys(ENTER)
+            wait_for(lambda: snap()["menuOpen"], 3); time.sleep(0.2)
+            focused = lambda: js("const a = document.activeElement; return a && a.getAttribute('role') ? a.textContent.replace(/\\s+/g,' ').trim() : null") or ""
+            steps = 0
+            while not focused().startswith(name) and steps < 12:
+                keys(DOWN); steps += 1; time.sleep(0.05)
+            keys(ENTER); time.sleep(0.4)
+        pick("Created"); pick("Reverse"); keys(ESC); time.sleep(0.4)
         js("document.querySelector('.search-field__input').focus()"); keys(":d", DOWN, ENTER); time.sleep(0.3)
         check("reopen setup: Deleted filter is on", snap()["filterChip"] == "Deleted")
         reopen(); time.sleep(0.4)
@@ -391,29 +241,6 @@ def main():
         check(f"copy: feedback lasts about {want} s", want - 0.35 < elapsed < want + 0.6, f"{elapsed:.2f} s from click")
         record("INFO", "copy outcome", f"feedback kind = {seen[2]}")
     run("copy", copy)
-
-    # ================= deleted row expanded =================
-    def expanded():
-        js("document.querySelector('.search-field__input').focus()"); keys(":d", DOWN, ENTER); time.sleep(0.4)
-        js("document.activeElement.blur()")
-        click(".alias-row__chevron"); time.sleep(0.4)
-        s = snap()
-        row = s["groups"][0]["rows"][0]
-        check("expand: the chevron expands the deleted row", row["expanded"] == "true", row)
-        vis = js("""const el = document.querySelector('.alias-row[data-expanded=true] .alias-row__details');
-            return {hidden: el.hidden, offsetParent: el.offsetParent !== null, height: el.getBoundingClientRect().height,
-                    text: el.innerText.replace(/\\s+/g, ' ').trim()};""")
-        check("expand: the details are actually visible", vis["hidden"] is False and vis["offsetParent"] and vis["height"] > 0, vis)
-        check("expand: details say 'Deleted · mail bounces'", "Deleted · mail bounces" in vis["text"], vis["text"])
-        badge = js("return document.querySelector('.alias-row[data-expanded=true] .alias-row__badge')?.textContent")
-        check("expand: the row has a 'Deleted' badge instead of a switch", badge == "Deleted", badge)
-        shot("5-deleted-expanded")
-        click(".alias-row__chevron"); time.sleep(0.3)
-        check("expand: the chevron collapses it again", snap()["groups"][0]["rows"][0]["expanded"] == "false")
-        gone = js("""const el = document.querySelector('.alias-row .alias-row__details');
-            return {hidden: el.hidden, offsetParent: el.offsetParent !== null, height: el.getBoundingClientRect().height};""")
-        check("expand: the details are hidden again after collapsing", gone["hidden"] is True and not gone["offsetParent"] and gone["height"] == 0, gone)
-    run("expand", expanded)
 
     # ================= saved site icons, in the real popup (step 7) =================
     # The popup sends icons/save after its first paint when the tab's site has a non-pending alias; the

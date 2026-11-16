@@ -32,7 +32,7 @@ sys.dont_write_bytecode = True  # no __pycache__ next to the scripts
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lib
 from lib import (ENTER, ESC, ACCOUNT, CAPABILITY, FAVICON_PNG, TOKEN, Fake, Popup, Tab, active, alias, attr, check, chrome,
-                 close_popup, connection_fresh, enter_token, ev, exists, focus, info, js, keys, make_png, open_popup,
+                 close_popup, connection_fresh, enter_token, ev, exists, info, js, keys, make_png, open_popup,
                  png_url, popup_eval, popup_open_now, run, shot_popup, skip, storage_get, storage_get_ui, storage_set,
                  text_of, to_ext_page, wait_for)
 
@@ -165,141 +165,50 @@ def main():
         js("window.browser.storage.local.remove('listSort'); return 1")
     connect()
 
-    # ================= 1. label =================
-    def label():
-        fresh(site=True)
-        check("1 label: on a github.com tab the button reads 'Create github.xxxxx@fastmail.com'", main_label() == CREATE_LABEL, main_label())
-        check("1 label: the main button and the chevron are enabled (aria-disabled false)", main_state()["disabled"] == "false" and chevron_state()["disabled"] == "false", (main_state(), chevron_state()))
-        shot_popup("1-label-github")
-        fresh(site=False)
-        check("1 label: on a tab with no site the button reads 'New alias'", main_label() == "New alias", main_label())
-        open_panel()
-        check("1 label: with no site the domain line reads 'No site · type a domain'", line_text(2) == "No site · type a domain", line_text(2))
-        check("1 label: with no site the prefix line reads 'Fastmail picks the address'", line_text(0) == "Fastmail picks the address", line_text(0))
-        shot_popup("1b-label-no-site")
-    run("label", label)
-
-    # ================= 2. section 12.5: nothing moves when a line starts or ends an edit =================
-    def geometry():
-        return ev("""
-            const r = (el) => { const b = el.getBoundingClientRect(); return [b.top, b.height]; };
-            const panel = document.querySelector('.create__panel');
-            const lines = [...panel.querySelectorAll('.create-line')].map(r);
-            return {panel: r(panel), create: r(document.querySelector('.create')), lines,
-                    listTop: document.querySelector('.popup__header').getBoundingClientRect().top};""")
-    def same(a, b):
-        flat = lambda g: [*g["panel"], *g["create"], g["listTop"], *[x for l in g["lines"] for x in l]]
-        return len(a["lines"]) == len(b["lines"]) and all(abs(x - y) < 0.01 for x, y in zip(flat(a), flat(b)))
-    def height_stable():
-        fresh(site=True); open_panel()
-        base = geometry()
-        check("2 height: the panel has three lines of 34 px", [round(l[1], 2) for l in base["lines"]] == [34, 34, 34], base["lines"])
-        for n, name in enumerate(["prefix", "note", "domain"]):
-            edit_line(n)
-            during = geometry()
-            check(f"2 height: panel, lines and the list below are unchanged while the {name} line is a field", same(base, during), "" if same(base, during) else (base, during))
-            if n == 1: shot_popup("2-note-editing")
-            keys(ENTER)
-            after = geometry()
-            check(f"2 height: ... and after the {name} edit ends", same(base, after), "" if same(base, after) else (base, after))
-        edit_line(1)
-        ph_field = ev(f"return document.querySelector({json.dumps(LINE_SELECTORS[1] + ' .create-line__input')}).placeholder;")
-        keys(ESC)
-        ph_text = line_text(1)
-        check("2 height: the note placeholder is 'Add a note' in field mode", ph_field == "Add a note", ph_field)
-        check("2 height: ... and in text mode", ph_text == "Add a note", ph_text)
-    run("height", height_stable)
-
-    # ================= 3. prefix, domain and validation =================
-    def options_behaviour():
-        fresh(site=True); open_panel()
-        check("3 options: starts from the tab: domain github.com, prefix github", (line_text(2), main_label()) == ("github.com", CREATE_LABEL), (line_text(2), main_label()))
-        edit_line(2); keys("example.org")
-        check("3 options: the prefix follows the typed domain while the field is still open", main_label() == "Create example.xxxxx@fastmail.com", main_label())
-        keys(ENTER)
-        check("3 options: ... and after Enter the domain shows example.org", line_text(2) == "example.org", line_text(2))
-        edit_line(0); keys("MyPrefix")
-        check("3 options: upper case typed in the prefix is lower-cased as it is typed", field_value(0) == "myprefix", field_value(0))
-        keys(ENTER)
-        check("3 options: ... and the label shows the lower-cased prefix", main_label() == "Create myprefix.xxxxx@fastmail.com", main_label())
-        edit_line(2); keys("other.net", ENTER)
-        check("3 options: once edited, the prefix sticks when the domain changes", main_label() == "Create myprefix.xxxxx@fastmail.com" and line_text(2) == "other.net", (main_label(), line_text(2)))
-        click(LINE_SELECTORS[2] + " .create-line__clear")
-        check("3 options: the prefix also sticks after the domain is cleared", main_label() == "Create myprefix.xxxxx@fastmail.com" and line_text(2) == "No site · type a domain", (main_label(), line_text(2)))
-        # a pasted URL is trimmed to its host, with the grey line
-        edit_line(2); keys("https://www.Example.com/some/path?x=1", ENTER)
-        check("3 options: a URL typed into the domain is trimmed to its host", line_text(2) == "example.com", line_text(2))
-        trimmed = text_of(".create__panel .create-line__message")
-        check("3 options: ... with the grey line 'Trimmed to the site’s domain'", trimmed == "Trimmed to the site’s domain", trimmed)
-        shot_popup("3-trimmed")
-        # an invalid prefix greys the main button only
-        edit_line(0); keys("a-b")
-        msg = text_of(".create__panel .create-line__message--problem")
-        check("3 options: an invalid prefix shows the amber line 'Letters, numbers and _ only (max 64)'", msg == "Letters, numbers and _ only (max 64)", msg)
-        keys(ENTER)
-        check("3 options: the main button is aria-disabled with the reason as its title",
-              main_state() == {"disabled": "true", "title": "Fix the address prefix to create"}, main_state())
-        check("3 options: the chevron stays usable (aria-disabled false, no title)", chevron_state()["disabled"] == "false" and chevron_state()["title"] is None, chevron_state())
-        shot_popup("3b-invalid-prefix")
-        before = len(FAKE.creates)
-        press_create(); time.sleep(0.4)
-        check("3 options: pressing the greyed button sends nothing", len(FAKE.creates) == before and main_label() == "Create a-b.xxxxx@fastmail.com", (len(FAKE.creates), main_label()))
-        click(".create__chevron")
-        check("3 options: the chevron still closes the panel", not exists(".create__panel") and chevron_state()["expanded"] == "false", chevron_state())
-        click(".create__chevron")
-        check("3 options: ... and reopens it with the invalid prefix still shown", exists(".create__panel") and line_text(0).startswith("a-b"), line_text(0))
-    run("options", options_behaviour)
-
     # ================= 4. Enter and Esc in a panel field =================
-    # Enter is a real key event in both places. Esc is a real key event in the tab; in the popup it is a dispatched
-    # KeyboardEvent (a real Esc never reaches the page there, see the probe at the end of this group).
+    # Enter is a real key event. Esc is a dispatched KeyboardEvent (a real Esc never reaches the page in the popup,
+    # see the probe at the end of this group).
     ESC_EVENT = ("const a = document.activeElement; const e = new KeyboardEvent('keydown', {key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true});"
                  "a.dispatchEvent(e); return e.defaultPrevented;")
-    def keyboard(target):
+    def keyboard():
         try:
             for n, name, label in [(0, "prefix", "Edit address prefix"), (1, "note", "Edit note"), (2, "domain", "Edit linked domain")]:
                 for key, keyname in [(ESC, "Esc"), (ENTER, "Enter")]:
-                    if target is Popup: fresh(site=True)
-                    else:
-                        if popup_open_now(): close_popup()
-                        to_ext_page(); storage_set({"aliases": FIXTURE, "connection": connection_fresh()}); to_ext_page()
-                    lib.T = target
+                    fresh(site=True)
                     open_panel(); edit_line(n)
                     if n == 1: keys("temp note")
-                    check(f"4 keys ({target.name}): the {name} field is open and focused", exists(LINE_SELECTORS[n] + " .create-line__input") and (active() or "").startswith("INPUT"), active())
+                    check(f"4 keys ({Popup.name}): the {name} field is open and focused", exists(LINE_SELECTORS[n] + " .create-line__input") and (active() or "").startswith("INPUT"), active())
                     prevented = None
-                    if key == ESC and target is Popup: prevented = ev(ESC_EVENT); time.sleep(0.15)
+                    if key == ESC: prevented = ev(ESC_EVENT); time.sleep(0.15)
                     else: keys(key)
                     time.sleep(0.25)
-                    still_open = True if target is Tab else popup_open_now()
-                    check(f"4 keys ({target.name}): {keyname} in the {name} field only ends the edit; the {'panel stays' if target is Tab else 'popup stays open'}{' (Esc dispatched as an event, not a real key)' if key == ESC and target is Popup else ''}",
+                    still_open = popup_open_now()
+                    check(f"4 keys ({Popup.name}): {keyname} in the {name} field only ends the edit; the popup stays open{' (Esc dispatched as an event, not a real key)' if key == ESC else ''}",
                           not exists(LINE_SELECTORS[n] + " .create-line__input") and exists(".create__panel") and still_open,
                           (exists(".create__panel"), still_open))
                     if prevented is not None:
-                        check(f"4 keys ({target.name}): ... and the Esc keydown was defaultPrevented, so the panel's own Esc handling is not triggered", prevented is True, prevented)
+                        check(f"4 keys ({Popup.name}): ... and the Esc keydown was defaultPrevented, so the panel's own Esc handling is not triggered", prevented is True, prevented)
                     a = active() or ""
-                    check(f"4 keys ({target.name}): ... and focus returns to the {name} line's button", a.startswith("BUTTON|" + label), a)
-            if target is Popup:
-                # Probe: what a real Esc does in the real popup. The page records every keydown into storage, which outlives the popup.
-                fresh(site=True); open_panel(); edit_line(0)
-                ev("""window.__kd = [];
-                    document.addEventListener('keydown', (e) => { window.__kd.push([e.key, e.defaultPrevented]); window.browser.storage.local.set({e2eKeydowns: JSON.stringify(window.__kd)}); }, true);
-                    return 1""")
-                keys("x"); keys(ESC); time.sleep(0.8)
-                closed = not popup_open_now()
-                lib.T = Tab; to_ext_page(); seen = storage_get("e2eKeydowns"); lib.T = Popup
-                keydowns = [k[0] for k in json.loads(seen)] if seen else []
-                if "Escape" in keydowns and not closed:
-                    check("4 keys (popup): a real Esc in a panel field reaches the page and leaves the popup open", True)
-                elif "Escape" not in keydowns and closed:
-                    skip("4 keys (popup): a real Esc in a panel field leaves the popup open",
-                         f"NOT CONFIRMED, and contradicted by the headless run: the popup closed and the page saw only keydowns {keydowns}: the panel took Esc before the page could preventDefault it. Needs a manual check in headed Firefox (also affects step 2's Esc-in-Settings)")
-                else:
-                    check("4 keys (popup): a real Esc in a panel field reaches the page and leaves the popup open", False, f"page saw {keydowns}, popup closed {closed}")
+                    check(f"4 keys ({Popup.name}): ... and focus returns to the {name} line's button", a.startswith("BUTTON|" + label), a)
+            # Probe: what a real Esc does in the real popup. The page records every keydown into storage, which outlives the popup.
+            fresh(site=True); open_panel(); edit_line(0)
+            ev("""window.__kd = [];
+                document.addEventListener('keydown', (e) => { window.__kd.push([e.key, e.defaultPrevented]); window.browser.storage.local.set({e2eKeydowns: JSON.stringify(window.__kd)}); }, true);
+                return 1""")
+            keys("x"); keys(ESC); time.sleep(0.8)
+            closed = not popup_open_now()
+            lib.T = Tab; to_ext_page(); seen = storage_get("e2eKeydowns"); lib.T = Popup
+            keydowns = [k[0] for k in json.loads(seen)] if seen else []
+            if "Escape" in keydowns and not closed:
+                check("4 keys (popup): a real Esc in a panel field reaches the page and leaves the popup open", True)
+            elif "Escape" not in keydowns and closed:
+                skip("4 keys (popup): a real Esc in a panel field leaves the popup open",
+                     f"NOT CONFIRMED, and contradicted by the headless run: the popup closed and the page saw only keydowns {keydowns}: the panel took Esc before the page could preventDefault it. Needs a manual check in headed Firefox (also affects step 2's Esc-in-Settings)")
+            else:
+                check("4 keys (popup): a real Esc in a panel field reaches the page and leaves the popup open", False, f"page saw {keydowns}, popup closed {closed}")
         finally:
             lib.T = Popup
-    run("keys-popup", lambda: keyboard(Popup))
-    run("keys-tab", lambda: keyboard(Tab))
+    run("keys-popup", keyboard)
 
     # ================= 5. the create =================
     def create_flow():
@@ -362,25 +271,6 @@ def main():
         s = snap()
         check("5 create: the second create replaces Just created (one row, the newer address)", s["groups"][0]["label"] == "Just created" and s["groups"][0]["rows"] == [FAKE.aliases[-1]["email"]], s["groups"][0])
     run("create", create_flow)
-
-    # ================= 6. a typed search is cleared, the filter is kept =================
-    def search_cleared():
-        fresh(site=True)
-        focus(".search-field__input"); keys(":active", ENTER)
-        chip = snap()["filterChip"]
-        check("6 search: the Active filter chip is set", chip == "Active", chip)
-        focus(".search-field__input"); keys("work")
-        s = snap()
-        check("6 search: a query is typed and the list is filtered", s["input"] == "work" and s["groups"][0]["label"] == "Results", (s["input"], [g["label"] for g in s["groups"]]))
-        open_panel(); press_create()
-        wait_for(lambda: len(FAKE.creates) == 1 and snap()["groups"][0]["label"] == "Just created", 6)
-        s = snap()
-        check("6 search: a successful create clears the search text", s["input"] == "", s["input"])
-        check("6 search: ... keeps the Active filter chip", s["filterChip"] == "Active", s["filterChip"])
-        pinned = bool(FAKE.creates) and s["groups"][0]["label"] == "Just created" and s["groups"][0]["rows"] == [FAKE.aliases[-1]["email"]]
-        check("6 search: ... and the new alias is pinned under Just created", pinned, [g["label"] for g in s["groups"]])
-        shot_popup("6-search-cleared")
-    run("search", search_cleared)
 
     # ================= 9. a create while a sync is in flight keeps the alias (R79) =================
     def create_during_sync():

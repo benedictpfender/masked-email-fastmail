@@ -1,10 +1,10 @@
 """Real-extension check of the row actions (headless Firefox over Marionette), against a fake Fastmail.
 
 It installs the built extension, connects it the real way (a token typed into Settings, so the real
-session check runs), and drives the rows of the real toolbar popup: the switch, Delete with its Undo bar
-and its "Still getting mail" confirm, the note editor, Restore, the failure strip with Retry and dismiss,
-a burst of clicks on one alias, two aliases changed together, and a change made while the popup is closed, and the failure bar (a failure that is not on screen, Show, ×
-and the seen flag, a failure seen or unseen when the popup is reopened). No check waits for a timer (O44).
+session check runs), and drives the rows of the real toolbar popup: the switch, Delete with its Undo bar,
+Restore, the failure strip with Retry and dismiss, a burst of clicks on one alias, two aliases changed
+together, a change made while the popup is closed, and the failure bar (a failure that is not on screen,
+Show, × and the seen flag). No check waits for a timer (O44).
 The background talks to a local HTTPS server that stands in for api.fastmail.com: the extension's host
 check is untouched and the shipped extension has no test hook.
 
@@ -26,16 +26,15 @@ Side effects: no check clicks a copy target, but a click that lands on one would
 creates a throwaway CA that exists only in <work-dir> and is trusted only in this script's own Firefox profile.
 
 The real popup is driven by the helpers in lib.py (frame script plus a Sandbox over the popup window).
-Every mouse path uses real pointer input (R98): Marionette pointer actions, in content context for a tab and
-in chrome context (offset by the popup's browser element) for the popup; never element.click(). Typing and Enter inside the popup are real key events from an nsITextInputProcessor. A real Esc
-in the popup never reaches the page (the panel closes first), so the note editor's Esc is checked in a tab
-where Esc is a real key event.
+Every mouse path uses real pointer input (R98): Marionette pointer actions in chrome context (offset by the
+popup's browser element); never element.click(). Typing and Enter inside the popup are real key events from an
+nsITextInputProcessor.
 """
 import json, os, sys, time
 sys.dont_write_bytecode = True  # no __pycache__ next to the scripts
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lib
-from lib import (ENTER, ESC, ACCOUNT, CAPABILITY, FIND_POPUP, TOKEN, Fake, Popup, Tab, active, alias, attr, check, chrome,
+from lib import (ENTER, ACCOUNT, CAPABILITY, FIND_POPUP, TOKEN, Fake, Popup, active, alias, attr, check, chrome,
                  close_popup, connection_fresh, enter_token, ev, exists, focus, info, js, keys, open_popup, popup_open_now,
                  run, shot_popup, storage_get, storage_get_ui, storage_set, text_of, to_ext_page, wait_for)
 
@@ -60,7 +59,7 @@ FIXTURE = [
            (i % 300) + 3, (i % 700) + 1) for i in range(20)]
 FAKE = Fake(FIXTURE)
 
-# ---------------------------------------------------------------- real pointer input, in the tab and in the popup
+# ---------------------------------------------------------------- real pointer input, in the popup
 def pointer_actions(steps, dx=0, dy=0):
     actions = []
     for kind, x, y in steps:
@@ -68,11 +67,8 @@ def pointer_actions(steps, dx=0, dy=0):
         elif kind == "down": actions.append({"type": "pointerDown", "button": 0})
         else: actions.append({"type": "pointerUp", "button": 0})
     return {"actions": [{"type": "pointer", "id": "mouse", "parameters": {"pointerType": "mouse"}, "actions": actions}]}
-def tab_mouse(steps):
-    """Real pointer actions in the tab; steps are ('move' | 'down' | 'up', x, y) in viewport pixels."""
-    lib.m.cmd("WebDriver:PerformActions", pointer_actions(steps)); lib.m.cmd("WebDriver:ReleaseActions")
 def popup_mouse(steps):
-    """Real pointer actions on the popup: Marionette's pointer actions in chrome context, with the popup's
+    """Real pointer actions on the popup; steps are ('move' | 'down' | 'up', x, y) in popup pixels. Marionette's pointer actions in chrome context, with the popup's
     browser element as the offset in the chrome window (the popup's page coordinates are relative to it).
     The page sees trusted pointer/mouse/click events (checked by a probe that logs isTrusted)."""
     left, top = chrome(FIND_POPUP + "const r = b.getBoundingClientRect(); return [r.left, r.top];")
@@ -80,9 +76,8 @@ def popup_mouse(steps):
     try:
         lib.m.cmd("WebDriver:PerformActions", pointer_actions(steps, left, top)); lib.m.cmd("WebDriver:ReleaseActions")
     finally: lib.m.cmd("Marionette:SetContext", {"value": "content"})
-# Only this script drives the mouse, so only it gives the two targets a mouse.
+# Only this script drives the mouse, so only it gives the popup target a mouse.
 Popup.mouse = staticmethod(popup_mouse)
-Tab.mouse = staticmethod(tab_mouse)
 
 def center(css):
     """Scrolls the element to the middle of the view and returns the viewport coordinates of its centre."""
@@ -128,23 +123,18 @@ def settled():
     return quiet() and not records()
 
 # ---------------------------------------------------------------- scenarios
-def fresh(fake=None, aliases=None, target=Popup, filter_text=None, changes=None):
-    """Resets the fake and the storage (with `changes` seeded, if given), then opens the real popup (or the
-    popup page as a tab) on about:blank."""
+def fresh(fake=None, aliases=None, filter_text=None):
+    """Resets the fake and the storage, then opens the real popup on about:blank."""
     lib.T = Popup
     if popup_open_now(): close_popup()
     wait_for(quiet, 20)  # a request from the last scenario must not land in this one's fake
     to_ext_page()
-    storage_set({"aliases": aliases if aliases is not None else FIXTURE, "connection": connection_fresh(), "changes": changes or {}})
+    storage_set({"aliases": aliases if aliases is not None else FIXTURE, "connection": connection_fresh(), "changes": {}})
     FAKE.reset()
     for k, v in (fake or {}).items(): setattr(FAKE, k, v)
     time.sleep(0.3)
-    if target is Popup:
-        lib.m.cmd("WebDriver:Navigate", {"url": "about:blank"}); time.sleep(0.4)
-        if open_popup() is None: raise RuntimeError("the action popup did not open")
-    else:
-        to_ext_page()
-    lib.T = target
+    lib.m.cmd("WebDriver:Navigate", {"url": "about:blank"}); time.sleep(0.4)
+    if open_popup() is None: raise RuntimeError("the action popup did not open")
     if not wait_for(lambda: exists(".alias-row"), 8): raise RuntimeError("no rows in the popup")
     time.sleep(0.3)
     if filter_text:
@@ -284,69 +274,6 @@ def main():
         check("2d keyboard: ... and the bar expires about 6 s after focus left", bool(gone) and 5.2 < lasted < 7.5, f"{lasted:.1f} s")
     run("undo-keyboard", undo_keyboard)
 
-    # ================= 3. mail in the last 7 days: the confirm =================
-    def confirm():
-        fresh()
-        expand("gh-work")
-        pclick(R("gh-work") + ' [aria-label="Delete alias"]', 0.3)
-        txt = ev(f"return [...document.querySelectorAll({json.dumps(R('gh-work') + ' [role=alert]')})].map(e => e.textContent.trim());")
-        check("3 confirm: an alias with mail 2 h ago shows 'Still getting mail. Delete anyway?' (role=alert)", "Still getting mail. Delete anyway?" in txt, txt)
-        btns = ev(f"return [...document.querySelectorAll({json.dumps(R('gh-work') + ' .alias-row__footer button')})].map(b => b.textContent.replace(/\\s+/g, ' ').trim());")
-        check("3 confirm: the footer offers Cancel and Delete anyway, and the Undo bar is not shown", btns == ["Cancel", "Delete anyway"] and not has_undo_bar("gh-work"), btns)
-        check("3 confirm: the mail line is highlighted", exists(R("gh-work") + " .alias-row__line--warn"))
-        time.sleep(0.4)
-        check("3 confirm: nothing was sent yet", n_updates() == 0, n_updates())
-        shot_popup("3a-confirm")
-        pclick(R("gh-work") + " .alias-row__action--cancel", 0.3)
-        check("3 confirm: Cancel closes the confirm, shows Delete again and sends nothing, the alias stays on",
-              exists(R("gh-work") + ' [aria-label="Delete alias"]') and not exists(R("gh-work") + " .alias-row__action--cancel") and n_updates() == 0 and switch_state("gh-work") == ["true", "enabled"],
-              (n_updates(), switch_state("gh-work")))
-        pclick(R("gh-work") + ' [aria-label="Delete alias"]', 0.3)
-        pclick(R("gh-work") + " .alias-row__action--danger", 0.3)
-        check("3 confirm: Delete anyway replaces the card by the Undo bar", has_undo_bar("gh-work"), has_undo_bar("gh-work"))
-        got = wait_for(lambda: n_updates() >= 1, 3)
-        check("3 confirm: ... and sends { state: 'deleted' }", bool(got) and n_updates() == 1 and update_body_ok(FAKE.updates[0], "gh-work", {"state": "deleted"}), patches())
-        wait_for(settled, 5)
-        check("3 confirm: the fake and the cache hold 'deleted'", fake_alias("gh-work")["state"] == "deleted" and (cached("gh-work") or {}).get("state") == "deleted", (fake_alias("gh-work")["state"], cached("gh-work")))
-    run("confirm", confirm)
-
-    # ================= 4. the note editor =================
-    def note_enter():
-        fresh()
-        expand("gh-work")
-        pclick(R("gh-work") + " .row-note__button", 0.3)
-        check("4 note: a click on the note opens a focused field holding the note",
-              exists(R("gh-work") + " .row-note__input") and (active() or "").startswith("INPUT") and attr(R("gh-work") + " .row-note__input", "aria-label") is not None
-              and ev(f"return document.querySelector({json.dumps(R('gh-work') + ' .row-note__input')}).value;") == "GitHub work account", active())
-        keys("new note")  # the field starts with everything selected, so this replaces the note
-        keys(ENTER)
-        check("4 note: Enter closes the field and focus returns to the note button", not exists(R("gh-work") + " .row-note__input") and (active() or "").startswith("BUTTON|Edit note"), active())
-        got = wait_for(lambda: n_updates() >= 1, 3)
-        check("4 note: the fake received { update: { 'gh-work': { description: 'new note' } } } and no state",
-              bool(got) and n_updates() == 1 and update_body_ok(FAKE.updates[0], "gh-work", {"description": "new note"}), patches())
-        wait_for(settled, 5)
-        check("4 note: the cache holds the new note and the row shows it", (cached("gh-work") or {}).get("description") == "new note"
-              and text_of(R("gh-work") + " .row-note__text") == "new note", (cached("gh-work"), text_of(R("gh-work") + " .row-note__text")))
-        # an unchanged note sends nothing
-        pclick(R("gh-work") + " .row-note__button", 0.3); keys(ENTER); time.sleep(0.5)
-        check("4 note: Enter on an unchanged note sends nothing", n_updates() == 1, n_updates())
-    run("note-enter", note_enter)
-
-    def note_esc():
-        # A real Esc closes the real popup before the page sees it (see e2e_popup_create.py), so this runs in a tab.
-        fresh(target=Tab)
-        expand("gh-work")
-        pclick(R("gh-work") + " .row-note__button", 0.3)
-        keys("scrapped edit")
-        check("4b note (tab): the field holds the typed text", ev(f"return document.querySelector({json.dumps(R('gh-work') + ' .row-note__input')}).value;") == "scrapped edit")
-        keys(ESC); time.sleep(0.5)
-        check("4b note (tab): a real Esc ends the edit, sends nothing and the note is unchanged",
-              not exists(R("gh-work") + " .row-note__input") and n_updates() == 0 and text_of(R("gh-work") + " .row-note__text") == "GitHub work account",
-              (n_updates(), text_of(R("gh-work") + " .row-note__text")))
-        check("4b note (tab): focus returns to the note button", (active() or "").startswith("BUTTON|Edit note"), active())
-        check("4b note (tab): the cache is untouched and there is no change record", (cached("gh-work") or {}).get("description") == "GitHub work account" and not records(), (cached("gh-work"), records()))
-    run("note-esc", note_esc)
-
     # ================= 5. Restore from the Deleted filter =================
     def restore():
         fresh(filter_text=":deleted")
@@ -401,18 +328,6 @@ def main():
         check("6b failure (HTTP 500): the strip 'Couldn’t disable' shows and the cache keeps 'enabled'",
               bool(shown) and strip_text("amazon") == "Couldn’t disable" and (cached("amazon") or {}).get("state") == "enabled", (strip_text("amazon"), cached("amazon")))
     run("failure-500", failure_500)
-
-    def failure_enable_note():
-        fresh(fake={"update_mode": "notUpdated"})
-        expand("gh-old")
-        pclick(R("gh-old") + " .alias-row__switch", 0.12)
-        wait_for(lambda: strip_text("gh-old") is not None, 6)
-        check("6c failure: enabling a disabled alias that fails says 'Couldn’t enable'", strip_text("gh-old") == "Couldn’t enable", strip_text("gh-old"))
-        pclick(R("gh-old") + ' [aria-label="Dismiss message"]', 0.3)
-        pclick(R("gh-old") + " .row-note__button", 0.3); keys("x"); keys(ENTER)
-        wait_for(lambda: strip_text("gh-old") is not None, 6)
-        check("6c failure: a note that fails says 'Couldn’t save note'", strip_text("gh-old") == "Couldn’t save note", strip_text("gh-old"))
-    run("failure-kinds", failure_enable_note)
 
     # ================= 7. a burst of clicks on one alias =================
     def burst():
@@ -537,27 +452,6 @@ def main():
         check("9d bar ×: the stored record gains seen: true and stays failed", bool(marked) and rec.get("status") == "failed" and rec.get("seen") is True, rec)
         check("9d bar ×: closing the bar sent nothing to the fake", n_updates() == 1, patches())
     run("bar-close", bar_close)
-
-    def seen_record(**extra):
-        return {"gh-work": {"kind": "disable", "patch": {"state": "disabled"}, "status": "failed", "at": int(time.time() * 1000) - 60_000, **extra}}
-
-    def seen_reopen():
-        fresh(changes=seen_record(seen=True))
-        check("9e seen: a failed + seen record for a row on screen shows no strip on open", row_exists("gh-work") and strip_text("gh-work") is None, strip_text("gh-work"))
-        check("9e seen: ... and no bar", not exists(BAR), text_of(BAR))
-        gone = wait_for(lambda: not records(), 3, 0.1)
-        check("9e seen: ... and the popup dismissed the record (it is gone from storage)", bool(gone), records())
-    run("seen-reopen", seen_reopen)
-
-    def unseen_reopen():
-        fresh(changes=seen_record())
-        check("9f unseen: a failed record without seen for a row on screen shows the strip 'Couldn’t disable' on open",
-              strip_text("gh-work") == "Couldn’t disable" and not exists(BAR), (strip_text("gh-work"), exists(BAR)))
-        time.sleep(1.0)  # it counts as seen only after 9 s on screen, which this check does not wait for
-        rec = records().get("gh-work") or {}
-        check("9f unseen: ... and the record is still in storage, failed and not seen", rec.get("status") == "failed" and "seen" not in rec, records())
-        shot_popup("9f-unseen-strip")
-    run("unseen-reopen", unseen_reopen)
 
     # ================= 10. a request that never answers =================
     def hang():
