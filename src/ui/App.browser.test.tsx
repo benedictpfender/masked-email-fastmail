@@ -802,6 +802,7 @@ describe('saved site icons in the popup (O46, O47, O52, R140 to R142)', () => {
     expect(rowOf(OTHER).querySelector('.site-tile')?.textContent).toBe('E');
   });
 
+  // Guarantee: first-paint gate
   it('the first paint already has the icon', async () => {
     const icon = makePng(16, 'rgb(30, 30, 200)');
     const release = Promise.withResolvers<void>();
@@ -846,6 +847,7 @@ describe('saved site icons in the popup (O46, O47, O52, R140 to R142)', () => {
     expect(violations).toEqual([]);
   });
 
+  // Guarantee: first-paint gate
   it('the stored icons are the first read the popup asks for', async () => {
     const { requestedReads } = await renderApp({ aliases, records: {}, origin: TAB });
 

@@ -141,6 +141,7 @@ describe('useRowActions on open (R121)', () => {
     a2: { kind: 'delete', patch: { state: 'deleted' }, status: 'failed', at: 1 },
   };
 
+  // Guarantee: decode races
   it('does nothing while the records are not loaded, then once when they are', async () => {
     const hook = await setup([makeAlias()], SEEN, false);
     expect(hook.dismiss).not.toHaveBeenCalled();
@@ -162,6 +163,7 @@ describe('useRowActions on open (R121)', () => {
     expect(hook.result.current.rowState('a2').failure).toBe('Couldn’t delete');
   });
 
+  // Guarantee: decode races
   it('dismisses once under StrictMode', async () => {
     const fake = makePlatform();
     await renderHook(
@@ -316,6 +318,7 @@ describe('useRowActions identity', () => {
     expect(hook.result.current.aliases).toBe(aliases);
   });
 
+  // Guarantee: decode races
   it('runs under StrictMode and sends each request once', async () => {
     const fake = makePlatform();
     const hook = await renderHook(

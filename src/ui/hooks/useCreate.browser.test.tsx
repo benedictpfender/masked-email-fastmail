@@ -100,6 +100,7 @@ afterEach(() => {
 });
 
 describe('useCreate origin', () => {
+  // Guarantee: decode races
   it('follows an origin that arrives late under StrictMode, and a press sends it', async () => {
     const hook = await setup({ origin: null }, StrictMode);
     await hook.rerender({ origin: ORIGIN, status: 'connected' });
@@ -110,6 +111,7 @@ describe('useCreate origin', () => {
     );
   });
 
+  // Guarantee: decode races
   it('keeps an edit through an origin change under StrictMode, and a press sends it', async () => {
     const hook = await setup({}, StrictMode);
     await hook.act(() => {
