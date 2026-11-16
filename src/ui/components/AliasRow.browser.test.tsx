@@ -11,11 +11,11 @@ import { AliasRow, type RowActions, type RowState } from './AliasRow';
 
 const NOW = new Date('2026-11-12T12:00:00Z');
 /** The alias of these tests: github.x7p2q, noted Receipts, last used a week before NOW. */
-const ROW_ALIAS: Partial<MaskedEmail> = {
+const ALIAS = makeAlias({
   email: 'github.x7p2q@fastmail.com',
   description: 'Receipts',
   lastMessageAt: '2026-11-05T12:00:00Z',
-};
+});
 const IDLE: RowState = {
   undo: false,
   confirming: false,
@@ -54,7 +54,7 @@ interface RowProps {
 }
 
 function Row({
-  alias = makeAlias(ROW_ALIAS),
+  alias = ALIAS,
   row = IDLE,
   leaving = false,
   actions,
@@ -86,7 +86,7 @@ function Row({
 
 /** A row whose switch applies the change at once, like the optimistic overlay does. */
 function SwitchingRow({ actions }: { actions: Actions }) {
-  const [alias, setAlias] = useState(makeAlias(ROW_ALIAS));
+  const [alias, setAlias] = useState(ALIAS);
   return (
     <Row
       alias={alias}
@@ -145,10 +145,7 @@ describe('AliasRow site icon', () => {
 
   it('shows the letter when it has no icon', async () => {
     const { container } = await render(
-      <Row
-        alias={makeAlias({ ...ROW_ALIAS, forDomain: 'https://example.org' })}
-        actions={makeActions()}
-      />,
+      <Row alias={{ ...ALIAS, forDomain: 'https://example.org' }} actions={makeActions()} />,
     );
     const tile = tileIn(container);
     expect(tile.querySelector('img')).toBeNull();
@@ -157,7 +154,7 @@ describe('AliasRow site icon', () => {
 
   it('shows the at sign for a row with no site', async () => {
     const { container } = await render(
-      <Row alias={makeAlias({ ...ROW_ALIAS, forDomain: '' })} actions={makeActions()} />,
+      <Row alias={{ ...ALIAS, forDomain: '' }} actions={makeActions()} />,
     );
     const tile = tileIn(container);
     expect(tile.querySelector('img')).toBeNull();
@@ -174,9 +171,7 @@ describe('AliasRow switch', () => {
     await expect.element(switchButton()).toHaveAttribute('title', 'Active · click to disable');
     await expect.element(switchButton()).toHaveAccessibleName('Disable alias');
 
-    await rerender(
-      <Row alias={makeAlias({ ...ROW_ALIAS, state: 'disabled' })} actions={actions} />,
-    );
+    await rerender(<Row alias={{ ...ALIAS, state: 'disabled' }} actions={actions} />);
 
     await expect.element(switchButton()).toHaveAttribute('aria-checked', 'false');
     await expect.element(switchButton()).toHaveAttribute('title', 'Disabled · click to enable');
@@ -185,7 +180,7 @@ describe('AliasRow switch', () => {
 
   it('calls onSwitch once with the alias on a click', async () => {
     const actions = makeActions();
-    const alias = makeAlias(ROW_ALIAS);
+    const alias = ALIAS;
     await render(<Row alias={alias} actions={actions} />);
 
     await userEvent.click(switchButton());
@@ -210,7 +205,7 @@ describe('AliasRow switch', () => {
 
   it('has no switch on a deleted row, which shows the Deleted badge instead', async () => {
     const actions = makeActions();
-    await render(<Row alias={makeAlias({ ...ROW_ALIAS, state: 'deleted' })} actions={actions} />);
+    await render(<Row alias={{ ...ALIAS, state: 'deleted' }} actions={actions} />);
 
     expect(page.getByRole('switch').elements()).toEqual([]);
     await expect.element(page.getByText('Deleted', { exact: true })).toBeVisible();
@@ -394,7 +389,7 @@ function lastMailLine(): HTMLElement {
 describe('AliasRow footer', () => {
   it('shows Created on the left and Delete on the right of the expanded row', async () => {
     const actions = makeActions();
-    const alias = makeAlias(ROW_ALIAS);
+    const alias = ALIAS;
     await render(<Row alias={alias} actions={actions} expanded />);
 
     const created = page.getByText(/^Created /);
@@ -419,7 +414,7 @@ describe('AliasRow footer', () => {
 
   it('offers Restore instead of Delete on a deleted row', async () => {
     const actions = makeActions();
-    const alias = makeAlias({ ...ROW_ALIAS, state: 'deleted' });
+    const alias: MaskedEmail = { ...ALIAS, state: 'deleted' };
     await render(<Row alias={alias} actions={actions} expanded />);
 
     expect(page.getByRole('button', { name: 'Delete alias' }).elements()).toEqual([]);
@@ -434,7 +429,7 @@ describe('AliasRow footer', () => {
 
     it('announces the question and offers Cancel and Delete anyway instead of Delete', async () => {
       const actions = makeActions();
-      const alias = makeAlias(ROW_ALIAS);
+      const alias = ALIAS;
       await render(<Row alias={alias} row={CONFIRMING} actions={actions} expanded />);
 
       expect(page.getByRole('alert').element().textContent).toBe(CONFIRM_TEXT);
@@ -487,7 +482,7 @@ describe('AliasRow footer', () => {
 describe('AliasRow note', () => {
   it('edits the note in the expanded row, reports the use and saves with the alias', async () => {
     const actions = makeActions();
-    const alias = makeAlias(ROW_ALIAS);
+    const alias = ALIAS;
     await render(<Row alias={alias} actions={actions} expanded />);
 
     await userEvent.click(page.getByRole('button', { name: 'Edit note: Receipts' }));
@@ -501,9 +496,7 @@ describe('AliasRow note', () => {
 
   it('shows a deleted row note as plain text, without an editor', async () => {
     const actions = makeActions();
-    await render(
-      <Row alias={makeAlias({ ...ROW_ALIAS, state: 'deleted' })} actions={actions} expanded />,
-    );
+    await render(<Row alias={{ ...ALIAS, state: 'deleted' }} actions={actions} expanded />);
 
     expect(page.getByRole('button', { name: /^Edit note/ }).elements()).toEqual([]);
     await expect.element(page.getByText('Receipts', { exact: true }).first()).toBeVisible();

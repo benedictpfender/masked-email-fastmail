@@ -7,7 +7,7 @@ import type { Platform } from '../../core/platform';
 import type { MaskedEmail } from '../../core/types';
 import { AliasList } from '../components/AliasList';
 import { PlatformProvider } from '../platform';
-import { inRow, makeAlias, makePlatform, rowFor, type Call } from '../testing/fixtures';
+import { inRow, makeAlias, makePlatform, rowOf, type Call } from '../testing/fixtures';
 import { useListView } from './useListView';
 import { useRowActions } from './useRowActions';
 
@@ -818,8 +818,8 @@ async function renderPopup(
   return { ...screen, ...fake };
 }
 
-function expandRow(address: string): Promise<void> {
-  return userEvent.click(inRow(rowFor(document.body, address), '.alias-row__chevron'));
+function expandRow(id: string): Promise<void> {
+  return userEvent.click(inRow(id, '.alias-row__chevron'));
 }
 
 const FIRST = 'a1.github@fastmail.com';
@@ -838,26 +838,24 @@ const two = () => [
 ];
 
 /** Lets the bar's undo window end, as the browser does when the line's animation finishes. */
-function expire(address: string): void {
-  inRow(rowFor(document.body, address), '.undo-bar__line').dispatchEvent(
-    new AnimationEvent('animationend', { bubbles: true }),
-  );
+function expire(id: string): void {
+  inRow(id, '.undo-bar__line').dispatchEvent(new AnimationEvent('animationend', { bubbles: true }));
 }
 
 describe('focus after a row action (R109)', () => {
   it('goes to the Undo button after a quiet Delete', async () => {
     await renderPopup(two());
-    await expandRow(FIRST);
+    await expandRow('a1');
 
-    await userEvent.click(inRow(rowFor(document.body, FIRST), '.alias-row__action--danger'));
+    await userEvent.click(inRow('a1', '.alias-row__action--danger'));
 
-    expect(document.activeElement).toBe(inRow(rowFor(document.body, FIRST), '.undo-bar__button'));
+    expect(document.activeElement).toBe(inRow('a1', '.undo-bar__button'));
   });
 
   it('goes to the Undo button after Delete anyway, and Cancel returns to Delete', async () => {
     const recent = makeAlias({ lastMessageAt: new Date(Date.now() - HOUR).toISOString() });
     await renderPopup([recent]);
-    await expandRow(recent.email);
+    await expandRow(recent.id);
 
     await userEvent.click(page.getByRole('button', { name: 'Delete alias' }));
     await expect.element(page.getByRole('button', { name: 'Delete anyway' })).toBeVisible();
@@ -870,84 +868,74 @@ describe('focus after a row action (R109)', () => {
     await userEvent.click(page.getByRole('button', { name: 'Delete alias' }));
     await userEvent.click(page.getByRole('button', { name: 'Delete anyway' }));
 
-    expect(document.activeElement).toBe(
-      inRow(rowFor(document.body, recent.email), '.undo-bar__button'),
-    );
+    expect(document.activeElement).toBe(inRow(recent.id, '.undo-bar__button'));
   });
 
   it('goes to the row’s copy target after Undo', async () => {
     await renderPopup(two());
-    await expandRow(FIRST);
-    await userEvent.click(inRow(rowFor(document.body, FIRST), '.alias-row__action--danger'));
+    await expandRow('a1');
+    await userEvent.click(inRow('a1', '.alias-row__action--danger'));
 
     await userEvent.click(page.getByRole('button', { name: 'Undo' }));
 
-    expect(document.activeElement).toBe(inRow(rowFor(document.body, FIRST), '.alias-row__copy'));
-    expect(inRow(rowFor(document.body, FIRST), '.alias-row__copy').getAttribute('aria-label')).toBe(
-      `Copy ${FIRST}`,
-    );
+    expect(document.activeElement).toBe(inRow('a1', '.alias-row__copy'));
+    expect(inRow('a1', '.alias-row__copy').getAttribute('aria-label')).toBe(`Copy ${FIRST}`);
   });
 
   it('goes to the row’s copy target after Restore', async () => {
     const deleted = makeAlias({ state: 'deleted' });
     await renderPopup([deleted]);
     await userEvent.click(page.getByRole('button', { name: 'Deleted filter' }));
-    await expandRow(deleted.email);
+    await expandRow(deleted.id);
 
     await userEvent.click(page.getByRole('button', { name: 'Restore' }));
 
-    expect(document.activeElement).toBe(
-      inRow(rowFor(document.body, deleted.email), '.alias-row__copy'),
-    );
+    expect(document.activeElement).toBe(inRow(deleted.id, '.alias-row__copy'));
   });
 
   it('goes to the next row’s copy target when the bar expires with focus inside it', async () => {
     await renderPopup(two());
-    await expandRow(FIRST);
-    await userEvent.click(inRow(rowFor(document.body, FIRST), '.alias-row__action--danger'));
-    expect(document.activeElement).toBe(inRow(rowFor(document.body, FIRST), '.undo-bar__button'));
+    await expandRow('a1');
+    await userEvent.click(inRow('a1', '.alias-row__action--danger'));
+    expect(document.activeElement).toBe(inRow('a1', '.undo-bar__button'));
 
-    expire(FIRST);
+    expire('a1');
 
-    await expect
-      .poll(() => document.activeElement)
-      .toBe(inRow(rowFor(document.body, SECOND), '.alias-row__copy'));
-    expect(rowFor(document.body, SECOND)).toBeDefined();
+    await expect.poll(() => document.activeElement).toBe(inRow('b2', '.alias-row__copy'));
+    expect(rowOf('b2')).toBeDefined();
   });
 
   it('goes to the previous row’s copy target when there is no next row', async () => {
     await renderPopup(two());
-    await expandRow(SECOND);
-    await userEvent.click(inRow(rowFor(document.body, SECOND), '.alias-row__action--danger'));
+    await expandRow('b2');
+    await userEvent.click(inRow('b2', '.alias-row__action--danger'));
 
-    expire(SECOND);
+    expire('b2');
 
-    await expect
-      .poll(() => document.activeElement)
-      .toBe(inRow(rowFor(document.body, FIRST), '.alias-row__copy'));
+    await expect.poll(() => document.activeElement).toBe(inRow('a1', '.alias-row__copy'));
   });
 
   it('goes to the search field when the expired row was the only one', async () => {
     const only = makeAlias();
     await renderPopup([only]);
-    await expandRow(only.email);
-    await userEvent.click(inRow(rowFor(document.body, only.email), '.alias-row__action--danger'));
+    await expandRow(only.id);
+    await userEvent.click(inRow(only.id, '.alias-row__action--danger'));
 
-    expire(only.email);
+    expire(only.id);
 
     await expect.poll(() => document.activeElement).toBe(page.getByLabelText('Search').element());
   });
 
   it('leaves focus alone when the bar expires with focus elsewhere', async () => {
     await renderPopup(two());
-    await expandRow(FIRST);
-    await userEvent.click(inRow(rowFor(document.body, FIRST), '.alias-row__action--danger'));
+    await expandRow('a1');
+    await userEvent.click(inRow('a1', '.alias-row__action--danger'));
     const search = page.getByLabelText('Search').element();
     search.focus();
 
-    expire(FIRST);
+    expire('a1');
 
-    await expect.poll(() => rowFor(document.body, SECOND).isConnected).toBe(true);
+    await expect.poll(() => rowOf('b2').isConnected).toBe(true);
     expect(document.activeElement).toBe(search);
   });
 });
@@ -963,22 +951,20 @@ describe('focus after a failed delete (R127)', () => {
       lastMessageAt: new Date(Date.now() - 40 * DAY).toISOString(),
     });
     const screen = await renderPopup([alias]);
-    await expandRow(FIRST);
-    await userEvent.click(inRow(rowFor(document.body, FIRST), '.alias-row__action--danger'));
-    expect(document.activeElement).toBe(inRow(rowFor(document.body, FIRST), '.undo-bar__button'));
+    await expandRow('a1');
+    await userEvent.click(inRow('a1', '.alias-row__action--danger'));
+    expect(document.activeElement).toBe(inRow('a1', '.undo-bar__button'));
     if (focusSearch) page.getByLabelText('Search').element().focus();
     await screen.rerender(<Popup aliases={[alias]} records={failedDelete} />);
     screen.calls[0]?.reject();
-    await expect.poll(() => rowFor(document.body, FIRST).dataset.undo).toBeUndefined();
+    await expect.poll(() => rowOf('a1').dataset.undo).toBeUndefined();
     await expect.element(page.getByText('Couldn’t delete')).toBeVisible();
   }
 
   it('a delete that fails while focus is on Undo moves focus to the row’s copy target', async () => {
     await failDelete(false);
 
-    await expect
-      .poll(() => document.activeElement)
-      .toBe(inRow(rowFor(document.body, FIRST), '.alias-row__copy'));
+    await expect.poll(() => document.activeElement).toBe(inRow('a1', '.alias-row__copy'));
   });
 
   it('the same failure while focus is in the search field leaves it there', async () => {
@@ -992,30 +978,26 @@ describe('rows in the list', () => {
   it('opens the row for the question, and an Undo bar is the whole row', async () => {
     const recent = makeAlias({ lastMessageAt: new Date(Date.now() - HOUR).toISOString() });
     await renderPopup([recent, makeAlias({ id: 'b2', email: SECOND })]);
-    await expandRow(recent.email);
+    await expandRow(recent.id);
     await userEvent.click(page.getByRole('button', { name: 'Delete alias' }));
 
-    expect(
-      inRow(rowFor(document.body, recent.email), '.alias-row__chevron').getAttribute(
-        'aria-expanded',
-      ),
-    ).toBe('true');
+    expect(inRow(recent.id, '.alias-row__chevron').getAttribute('aria-expanded')).toBe('true');
     await expect.element(page.getByRole('button', { name: 'Delete anyway' })).toBeVisible();
 
     await userEvent.click(page.getByRole('button', { name: 'Delete anyway' }));
 
-    expect(rowFor(document.body, recent.email).dataset.undo).toBe('true');
-    expect(rowFor(document.body, recent.email).querySelector('.alias-row__head')).toBeNull();
+    expect(rowOf(recent.id).dataset.undo).toBe('true');
+    expect(rowOf(recent.id).querySelector('.alias-row__head')).toBeNull();
   });
 
   it('closes the question and collapses nothing else when its row is used', async () => {
     const recent = makeAlias({ lastMessageAt: new Date(Date.now() - HOUR).toISOString() });
     await renderPopup([recent]);
-    await expandRow(recent.email);
+    await expandRow(recent.id);
     await userEvent.click(page.getByRole('button', { name: 'Delete alias' }));
     await expect.element(page.getByRole('button', { name: 'Delete anyway' })).toBeVisible();
 
-    await userEvent.click(inRow(rowFor(document.body, recent.email), '.alias-row__switch'));
+    await userEvent.click(inRow(recent.id, '.alias-row__switch'));
 
     await expect.element(page.getByRole('button', { name: 'Delete alias' })).toBeVisible();
     expect(page.getByRole('button', { name: 'Delete anyway' }).elements()).toHaveLength(0);
@@ -1024,13 +1006,11 @@ describe('rows in the list', () => {
   it('keeps a held row under a filter it no longer matches until the filter changes', async () => {
     await renderPopup(two());
     await userEvent.click(page.getByRole('button', { name: 'Active filter' }));
-    await expandRow(FIRST);
+    await expandRow('a1');
 
-    await userEvent.click(inRow(rowFor(document.body, FIRST), '.alias-row__switch'));
+    await userEvent.click(inRow('a1', '.alias-row__switch'));
 
-    expect(
-      inRow(rowFor(document.body, FIRST), '.alias-row__switch').getAttribute('aria-checked'),
-    ).toBe('false');
+    expect(inRow('a1', '.alias-row__switch').getAttribute('aria-checked')).toBe('false');
     await userEvent.click(page.getByRole('button', { name: 'Disabled filter' }));
     await userEvent.click(page.getByRole('button', { name: 'Active filter' }));
     expect(
@@ -1038,7 +1018,7 @@ describe('rows in the list', () => {
         li.textContent.includes(FIRST),
       ),
     ).toBe(false);
-    expect(rowFor(document.body, SECOND)).toBeDefined();
+    expect(rowOf('b2')).toBeDefined();
   });
 
   it('shows a failed record as the strip on its row', async () => {
@@ -1057,8 +1037,8 @@ function isListed(address: string): boolean {
   );
 }
 
-function fadeOf(address: string): CSSAnimation | undefined {
-  return rowFor(document.body, address)
+function fadeOf(id: string): CSSAnimation | undefined {
+  return rowOf(id)
     .getAnimations()
     .find(
       (animation): animation is CSSAnimation =>
@@ -1070,7 +1050,7 @@ function fadeOf(address: string): CSSAnimation | undefined {
 async function disableFirstUnderActive(fade: string, aliases = two()) {
   const popup = await renderPopup(aliases, NO_RECORDS, fade);
   await userEvent.click(page.getByRole('button', { name: 'Active filter' }));
-  await userEvent.click(inRow(rowFor(document.body, FIRST), '.alias-row__switch'));
+  await userEvent.click(inRow('a1', '.alias-row__switch'));
   return popup;
 }
 
@@ -1078,7 +1058,7 @@ describe('the row fade (R125)', () => {
   it('disabling a row under the Active filter keeps it, then removes it after the fade, and the counts update at once', async () => {
     await disableFirstUnderActive('80ms');
 
-    expect(rowFor(document.body, FIRST).dataset.leaving).toBe('true');
+    expect(rowOf('a1').dataset.leaving).toBe('true');
     expect(page.getByLabelText('Active count').element().textContent).toBe('1');
 
     await expect.poll(() => isListed(FIRST)).toBe(false);
@@ -1088,13 +1068,11 @@ describe('the row fade (R125)', () => {
 
   it('a mousemove over the leaving row restarts its animation (currentTime goes back below 40 ms)', async () => {
     await disableFirstUnderActive('3s');
-    const fade = fadeOf(FIRST);
+    const fade = fadeOf('a1');
     if (fade === undefined) throw new Error('The row does not fade');
     await expect.poll(() => Number(fade.currentTime)).toBeGreaterThan(150);
 
-    inRow(rowFor(document.body, FIRST), '.site-tile').dispatchEvent(
-      new MouseEvent('mousemove', { bubbles: true }),
-    );
+    inRow('a1', '.site-tile').dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
 
     expect(Number(fade.currentTime)).toBeLessThan(40);
     expect(isListed(FIRST)).toBe(true);
@@ -1103,17 +1081,15 @@ describe('the row fade (R125)', () => {
   it('a mousemove over a row that is not leaving starts nothing', async () => {
     await disableFirstUnderActive('3s');
 
-    inRow(rowFor(document.body, SECOND), '.site-tile').dispatchEvent(
-      new MouseEvent('mousemove', { bubbles: true }),
-    );
+    inRow('b2', '.site-tile').dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
 
-    expect(rowFor(document.body, SECOND).dataset.leaving).toBe('false');
-    expect(rowFor(document.body, SECOND).getAnimations()).toEqual([]);
+    expect(rowOf('b2').dataset.leaving).toBe('false');
+    expect(rowOf('b2').getAnimations()).toEqual([]);
   });
 
   it('a failed change cancels the fade and shows the strip', async () => {
     const { rerender, calls } = await disableFirstUnderActive('3s');
-    expect(rowFor(document.body, FIRST).dataset.leaving).toBe('true');
+    expect(rowOf('a1').dataset.leaving).toBe('true');
 
     calls[0]?.resolve();
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -1126,20 +1102,20 @@ describe('the row fade (R125)', () => {
     );
 
     await expect.element(page.getByRole('alert')).toBeVisible();
-    expect(rowFor(document.body, FIRST).dataset.leaving).toBe('false');
-    expect(fadeOf(FIRST)).toBeUndefined();
+    expect(rowOf('a1').dataset.leaving).toBe('false');
+    expect(fadeOf('a1')).toBeUndefined();
     expect(isListed(FIRST)).toBe(true);
   });
 
   it('a row with an Undo bar does not fade', async () => {
     await renderPopup(two(), NO_RECORDS, '80ms');
     await userEvent.click(page.getByRole('button', { name: 'Active filter' }));
-    await expandRow(FIRST);
-    await userEvent.click(inRow(rowFor(document.body, FIRST), '.alias-row__action--danger'));
+    await expandRow('a1');
+    await userEvent.click(inRow('a1', '.alias-row__action--danger'));
 
-    expect(rowFor(document.body, FIRST).dataset.undo).toBe('true');
-    expect(rowFor(document.body, FIRST).dataset.leaving).toBeUndefined();
-    expect(fadeOf(FIRST)).toBeUndefined();
+    expect(rowOf('a1').dataset.undo).toBe('true');
+    expect(rowOf('a1').dataset.leaving).toBeUndefined();
+    expect(fadeOf('a1')).toBeUndefined();
     await new Promise((resolve) => setTimeout(resolve, 250));
     expect(isListed(FIRST)).toBe(true);
   });
@@ -1152,23 +1128,23 @@ describe('the row fade (R125)', () => {
     });
     await renderPopup([recent, makeAlias({ id: 'b2', email: SECOND })], NO_RECORDS, '3s');
     await userEvent.click(page.getByRole('button', { name: 'Active filter' }));
-    await userEvent.click(inRow(rowFor(document.body, recent.email), '.alias-row__switch'));
-    expect(rowFor(document.body, recent.email).dataset.leaving).toBe('true');
-    await expandRow(recent.email);
+    await userEvent.click(inRow(recent.id, '.alias-row__switch'));
+    expect(rowOf(recent.id).dataset.leaving).toBe('true');
+    await expandRow(recent.id);
 
     await userEvent.click(page.getByRole('button', { name: 'Delete alias' }));
 
     await expect.element(page.getByRole('button', { name: 'Delete anyway' })).toBeVisible();
-    expect(rowFor(document.body, recent.email).dataset.leaving).toBe('false');
-    expect(fadeOf(recent.email)).toBeUndefined();
+    expect(rowOf(recent.id).dataset.leaving).toBe('false');
+    expect(fadeOf(recent.id)).toBeUndefined();
   });
 
   it('focus inside a fading row moves to the next row’s copy target when it is removed', async () => {
     await disableFirstUnderActive('80ms');
-    inRow(rowFor(document.body, FIRST), '.alias-row__switch').focus();
+    inRow('a1', '.alias-row__switch').focus();
 
     await expect.poll(() => isListed(FIRST)).toBe(false);
 
-    expect(document.activeElement).toBe(inRow(rowFor(document.body, SECOND), '.alias-row__copy'));
+    expect(document.activeElement).toBe(inRow('b2', '.alias-row__copy'));
   });
 });

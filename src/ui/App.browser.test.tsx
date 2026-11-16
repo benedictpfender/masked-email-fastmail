@@ -7,7 +7,7 @@ import { KEYS } from '../core/connection/state';
 import type { MaskedEmail } from '../core/types';
 import { App } from './App';
 import { PlatformProvider } from './platform';
-import { inRow, makeAlias, makePlatform, rowFor } from './testing/fixtures';
+import { inRow, makeAlias, makePlatform, rowOf } from './testing/fixtures';
 import { makePng } from './testing/makePng';
 
 const FIRST = 'github.x7p2q';
@@ -530,10 +530,8 @@ describe('a held row that still fails (Task 5 review)', () => {
     });
     await userEvent.click(page.getByRole('button', { name: 'Filter and sort' }));
     await userEvent.click(page.getByRole('menuitemradio', { name: /^Active/ }));
-    await userEvent.click(
-      inRow(rowFor(document.body, 'github.x7p2q@fastmail.com'), '.alias-row__switch'),
-    );
-    expect(rowFor(document.body, 'github.x7p2q@fastmail.com').dataset.leaving).toBe('true');
+    await userEvent.click(inRow('github.x7p2q', '.alias-row__switch'));
+    expect(rowOf('github.x7p2q').dataset.leaving).toBe('true');
 
     // The request is answered and the background recorded the failure.
     calls[0]?.resolve();
@@ -542,11 +540,9 @@ describe('a held row that still fails (Task 5 review)', () => {
     await vi.waitFor(() => {
       expect(stripOf('github.x7p2q')).not.toBeNull();
     });
-    expect(rowFor(document.body, 'github.x7p2q@fastmail.com').dataset.leaving).toBe('false');
+    expect(rowOf('github.x7p2q').dataset.leaving).toBe('false');
     await sleep(300);
-    expect(
-      rowFor(document.body, 'github.x7p2q@fastmail.com').querySelector('.failure-strip'),
-    ).not.toBeNull();
+    expect(rowOf('github.x7p2q').querySelector('.failure-strip')).not.toBeNull();
   });
 });
 
@@ -607,9 +603,7 @@ describe('Show on the failure bar (R124)', () => {
 
     await userEvent.click(showButton());
 
-    await expect
-      .poll(() => rowFor(document.body, 'github.x7p2q@fastmail.com').dataset.outlined)
-      .toBe('true');
+    await expect.poll(() => rowOf('github.x7p2q').dataset.outlined).toBe('true');
     expect(stripOf('github.x7p2q')).not.toBeNull();
     expect(queryText()).toBe('');
     expect(page.getByRole('combobox').element().getAttribute('aria-label')).toBe('Search aliases');
@@ -626,9 +620,7 @@ describe('Show on the failure bar (R124)', () => {
     await expect.poll(barText).toContain(FIRST);
 
     await userEvent.click(showButton());
-    await expect
-      .poll(() => rowFor(document.body, 'github.x7p2q@fastmail.com').dataset.outlined)
-      .toBe('true');
+    await expect.poll(() => rowOf('github.x7p2q').dataset.outlined).toBe('true');
     await sleep(100);
 
     expect(dismiss).not.toHaveBeenCalled();
@@ -693,7 +685,7 @@ describe('Show on the failure bar (R124)', () => {
 
     await expect.poll(() => document.activeElement?.className).toContain('failure-strip__retry');
     await expect.poll(() => list.scrollTop).toBeGreaterThan(0);
-    expect(rowFor(document.body, 'github.zz@fastmail.com').dataset.outlined).toBe('true');
+    expect(rowOf('github.zz').dataset.outlined).toBe('true');
   });
 
   it('the row Show reveals does not fade although it does not match All', async () => {
@@ -707,13 +699,11 @@ describe('Show on the failure bar (R124)', () => {
 
     await userEvent.click(showButton());
 
-    await expect
-      .poll(() => rowFor(document.body, 'github.x7p2q@fastmail.com').dataset.outlined)
-      .toBe('true');
-    expect(rowFor(document.body, 'github.x7p2q@fastmail.com').dataset.leaving).toBe('false');
+    await expect.poll(() => rowOf('github.x7p2q').dataset.outlined).toBe('true');
+    expect(rowOf('github.x7p2q').dataset.leaving).toBe('false');
     // Many times the fade has passed: a fading row would have been released by now.
     await sleep(600);
-    expect(rowFor(document.body, 'github.x7p2q@fastmail.com').dataset.leaving).toBe('false');
+    expect(rowOf('github.x7p2q').dataset.leaving).toBe('false');
     expect(stripOf('github.x7p2q')).not.toBeNull();
   });
 
@@ -733,9 +723,7 @@ describe('Show on the failure bar (R124)', () => {
 
     await userEvent.click(showButton());
 
-    await expect
-      .poll(() => rowFor(document.body, 'github.k3m9z@fastmail.com').dataset.outlined)
-      .toBe('true');
+    await expect.poll(() => rowOf('github.k3m9z').dataset.outlined).toBe('true');
     await expect.poll(barText).toContain(`Couldn’t restore ${FIRST}`);
     const after = barElement();
     expect(after).not.toBe(before);
@@ -749,29 +737,19 @@ describe('Show on the failure bar (R124)', () => {
   it('using the row removes the outline', async () => {
     await showSetup();
     await userEvent.click(showButton());
-    await expect
-      .poll(() => rowFor(document.body, 'github.x7p2q@fastmail.com').dataset.outlined)
-      .toBe('true');
+    await expect.poll(() => rowOf('github.x7p2q').dataset.outlined).toBe('true');
 
-    await userEvent.click(
-      inRow(rowFor(document.body, 'github.x7p2q@fastmail.com'), '.alias-row__chevron'),
-    );
+    await userEvent.click(inRow('github.x7p2q', '.alias-row__chevron'));
 
-    await expect
-      .poll(() => rowFor(document.body, 'github.x7p2q@fastmail.com').dataset.outlined)
-      .toBe('false');
+    await expect.poll(() => rowOf('github.x7p2q').dataset.outlined).toBe('false');
   });
 
   it('dismissing its strip removes the outline', async () => {
     await showSetup();
     await userEvent.click(showButton());
-    await expect
-      .poll(() => rowFor(document.body, 'github.x7p2q@fastmail.com').dataset.outlined)
-      .toBe('true');
+    await expect.poll(() => rowOf('github.x7p2q').dataset.outlined).toBe('true');
 
-    await userEvent.click(
-      inRow(rowFor(document.body, 'github.x7p2q@fastmail.com'), '.failure-strip__dismiss'),
-    );
+    await userEvent.click(inRow('github.x7p2q', '.failure-strip__dismiss'));
 
     await expect.poll(() => document.querySelector('li[data-outlined="true"]')).toBeNull();
   });
@@ -779,9 +757,7 @@ describe('Show on the failure bar (R124)', () => {
   it('a view change removes the outline', async () => {
     await showSetup();
     await userEvent.click(showButton());
-    await expect
-      .poll(() => rowFor(document.body, 'github.x7p2q@fastmail.com').dataset.outlined)
-      .toBe('true');
+    await expect.poll(() => rowOf('github.x7p2q').dataset.outlined).toBe('true');
 
     await userEvent.click(page.getByRole('button', { name: 'Filter and sort' }));
     await userEvent.click(page.getByRole('menuitemradio', { name: /^Active/ }));
@@ -806,7 +782,7 @@ describe('saved site icons in the popup (O46, O47, O52, R140 to R142)', () => {
   }
 
   function tileImage(row: string) {
-    return rowFor(document.body, `${row}@fastmail.com`).querySelector('.site-tile img');
+    return rowOf(row).querySelector('.site-tile img');
   }
 
   function headerImage() {
@@ -835,9 +811,7 @@ describe('saved site icons in the popup (O46, O47, O52, R140 to R142)', () => {
     await expect.poll(() => tileImage(GITHUB)?.getAttribute('src')).toBe(icon);
     expect(headerImage()?.getAttribute('src')).toBe(icon);
     expect(tileImage(OTHER)).toBeNull();
-    expect(
-      rowFor(document.body, `${OTHER}@fastmail.com`).querySelector('.site-tile')?.textContent,
-    ).toBe('E');
+    expect(rowOf(OTHER).querySelector('.site-tile')?.textContent).toBe('E');
   });
 
   it('the first paint already has the icon', async () => {
@@ -900,16 +874,8 @@ describe('saved site icons in the popup (O46, O47, O52, R140 to R142)', () => {
     });
 
     await expect.poll(() => tileImage(GITHUB_OFF)?.getAttribute('src')).toBe(icon);
-    expect(
-      rowFor(document.body, `${GITHUB_OFF}@fastmail.com`)
-        .querySelector('.site-tile')
-        ?.getAttribute('data-muted'),
-    ).toBe('true');
-    expect(
-      rowFor(document.body, `${GITHUB}@fastmail.com`)
-        .querySelector('.site-tile')
-        ?.getAttribute('data-muted'),
-    ).toBe('false');
+    expect(rowOf(GITHUB_OFF).querySelector('.site-tile')?.getAttribute('data-muted')).toBe('true');
+    expect(rowOf(GITHUB).querySelector('.site-tile')?.getAttribute('data-muted')).toBe('false');
   });
 
   it('opening on a site with an alias sends icons.save once with github.com and the favIconUrl', async () => {

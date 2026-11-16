@@ -148,19 +148,17 @@ export function makePlatform(options: PlatformOptions = {}) {
   };
 }
 
-/** The alias row in `container` that shows `address`. */
-export function rowFor(container: HTMLElement, address: string): HTMLElement {
-  const row = Array.from(container.querySelectorAll<HTMLElement>('li.alias-row')).find((li) =>
-    li.textContent.includes(address),
-  );
-  if (row === undefined) throw new Error(`No row for ${address}`);
+/** The alias row with this id. */
+export function rowOf(id: string): HTMLElement {
+  const row = document.body.querySelector<HTMLElement>(`li.alias-row[data-alias-id="${id}"]`);
+  if (row === null) throw new Error(`No row ${id}`);
   return row;
 }
 
-/** The first element matching `selector` in `row`. */
-export function inRow(row: HTMLElement, selector: string): HTMLElement {
-  const element = row.querySelector<HTMLElement>(selector);
-  if (element === null) throw new Error(`No ${selector} in the row`);
+/** The first element matching `selector` in the row with this id. */
+export function inRow(id: string, selector: string): HTMLElement {
+  const element = rowOf(id).querySelector<HTMLElement>(selector);
+  if (element === null) throw new Error(`No ${selector} in row ${id}`);
   return element;
 }
 
