@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-> **Status: built and reviewed on `step-7-site-icons`; not merged.** Owner decisions are O46–O52, rulings R135–R155, in `docs/decisions.md` (they win over this plan where they differ).
+> **Status: built and reviewed on `step-7-site-icons`; merged into `main` on 2026-11-16 (b15597c).** Owner decisions are O46–O53, rulings R135–R161, in `docs/decisions.md` (they win over this plan where they differ).
 
 **Goal:** When the popup opens on a site the user has an alias for, or an alias is created there, the tab's own icon is saved for that registrable domain, and that domain's tiles (rows and the site group header) show it in place of the letter. Nothing is fetched from any site.
 
