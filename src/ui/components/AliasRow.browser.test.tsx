@@ -4,6 +4,7 @@ import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { CONFIRM_TEXT } from '../../core/changes/wording';
 import type { MaskedEmail } from '../../core/types';
+import { makePng } from '../testing/makePng';
 import { AliasRow, type RowActions, type RowState } from './AliasRow';
 
 const NOW = new Date('2026-11-12T12:00:00Z');
@@ -135,7 +136,7 @@ function headElement(container: HTMLElement): HTMLElement {
 }
 
 describe('AliasRow site icon', () => {
-  const ICON = 'data:image/png;base64,iVBORw0KGgo=';
+  const ICON = makePng(1, '#d32450');
   const icons = new Map([['github.com', ICON]]);
 
   function tileIn(container: HTMLElement): HTMLElement {
@@ -146,7 +147,10 @@ describe('AliasRow site icon', () => {
 
   it('shows the saved icon of its site', async () => {
     const { container } = await render(<Row actions={makeActions()} icons={icons} />);
-    expect(tileIn(container).querySelector('img')?.getAttribute('src')).toBe(ICON);
+    const img = (): HTMLImageElement | null => tileIn(container).querySelector('img');
+    await expect.poll(() => img()?.complete).toBe(true);
+    expect(img()?.getAttribute('src')).toBe(ICON);
+    expect(img()?.naturalWidth).toBeGreaterThan(0);
   });
 
   it('shows the letter when its site has no saved icon', async () => {
