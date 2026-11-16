@@ -10,14 +10,23 @@ interface SaveSiteIconInput {
   origin: string | null;
   favIconUrl: string | null;
   aliases: readonly MaskedEmail[];
+  /** The saved icons by site key: a site that has one is never sent again (O53). */
+  stored: ReadonlyMap<string, string>;
 }
 
 /**
  * Asks the background to save the tab's icon (R140), at most once per open and fire and forget.
  * After the first paint, when the user has a non-pending alias for the tab's site (O47); or after
- * a create on that site, when none was sent yet. Only a `data:` icon is sent (O52).
+ * a create on that site, when none was sent yet. Only a `data:` icon is sent (O52), and only for a
+ * site with no saved icon: the first one seen stays (O53).
  */
-export function useSaveSiteIcon({ ready, origin, favIconUrl, aliases }: SaveSiteIconInput): {
+export function useSaveSiteIcon({
+  ready,
+  origin,
+  favIconUrl,
+  aliases,
+  stored,
+}: SaveSiteIconInput): {
   afterCreate: (alias: MaskedEmail) => void;
 } {
   const { icons } = usePlatform();
@@ -38,9 +47,9 @@ export function useSaveSiteIcon({ ready, origin, favIconUrl, aliases }: SaveSite
   // first matching alias, and nothing is sent twice in one mount.
   useEffect(() => {
     if (!ready || sent.current) return;
-    const key = shouldSaveIcon({ origin, favIconUrl, aliases });
+    const key = shouldSaveIcon({ origin, favIconUrl, stored, aliases });
     if (key !== null && favIconUrl !== null) send(key, favIconUrl);
-  }, [ready, origin, favIconUrl, aliases, send]);
+  }, [ready, origin, favIconUrl, aliases, stored, send]);
 
   const afterCreate = useCallback(
     (alias: MaskedEmail) => {
@@ -48,9 +57,9 @@ export function useSaveSiteIcon({ ready, origin, favIconUrl, aliases }: SaveSite
       if (!favIconUrl.startsWith('data:') || !createdOnSite(origin, alias)) return;
       // The key is the tab's, never the create's edited domain (R140); createdOnSite made them equal.
       const key = siteKey(origin);
-      if (key !== null) send(key, favIconUrl);
+      if (key !== null && !stored.has(key)) send(key, favIconUrl);
     },
-    [origin, favIconUrl, send],
+    [origin, favIconUrl, stored, send],
   );
 
   return { afterCreate };

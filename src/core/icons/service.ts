@@ -20,7 +20,7 @@ export function createIconService(deps: {
 }): IconService {
   const { store, lock, rasterise } = deps;
 
-  /** Locked: no request and no rasterise in it. */
+  /** Locked: no request and no rasterise in it. Writes only a site with no usable icon yet (O53). */
   function write(key: string, png: string): Promise<void> {
     return lock.run(async () => {
       const connection = await store.get<ConnectionState>(KEYS.connection);
@@ -28,7 +28,8 @@ export function createIconService(deps: {
       if (typeof account !== 'string' || account === '') return;
       const stored = parseSiteIcons(await store.get<unknown>(KEYS.icons));
       const sites = stored?.account === account ? stored.sites : {};
-      if (sites[key] === png) return;
+      // First seen wins (O53): a site that already has a usable icon keeps it.
+      if (isStoredIcon(sites[key])) return;
       await store.set({
         [KEYS.icons]: { account, sites: { ...sites, [key]: png } } satisfies SiteIcons,
       });

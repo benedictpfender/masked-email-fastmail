@@ -98,6 +98,7 @@ export function App({ initialView, initialJustCreatedId, seenAfterMs }: AppProps
     origin: list.origin,
     favIconUrl: list.favIconUrl,
     aliases,
+    stored: icons,
   });
   // The new alias is pinned first, then copied; the copy result decides "Copied" or "Created" (R83).
   // The marker is dropped after the copy has started, so the storage read never delays the clipboard write.

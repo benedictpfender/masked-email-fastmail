@@ -90,10 +90,23 @@ describe('createIconService.save', () => {
     expect(set).not.toHaveBeenCalled();
   });
 
-  it('replaces a changed icon for the same site', async () => {
-    const { memory, service } = setup({
+  it('keeps the first icon seen: a different PNG for a stored site writes nothing (O53)', async () => {
+    const { memory, set, service } = setup({
       [KEYS.connection]: connected(),
       [KEYS.icons]: { account: ACCOUNT, sites: { 'example.com': OTHER_PNG, 'a.com': OTHER_PNG } },
+    });
+    await service.save('example.com', SOURCE);
+    expect(set).not.toHaveBeenCalled();
+    expect(await memory.get(KEYS.icons)).toEqual({
+      account: ACCOUNT,
+      sites: { 'example.com': OTHER_PNG, 'a.com': OTHER_PNG },
+    });
+  });
+
+  it('replaces a stored entry that is not a usable PNG', async () => {
+    const { memory, service } = setup({
+      [KEYS.connection]: connected(),
+      [KEYS.icons]: { account: ACCOUNT, sites: { 'example.com': 'junk', 'a.com': OTHER_PNG } },
     });
     await service.save('example.com', SOURCE);
     expect(await memory.get(KEYS.icons)).toEqual({

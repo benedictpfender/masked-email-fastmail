@@ -18,11 +18,14 @@ function alias(forDomain: string, state: MaskedEmailState = 'enabled'): MaskedEm
   };
 }
 
+const NONE: ReadonlySet<string> = new Set();
+
 describe('shouldSaveIcon', () => {
   it('a site with an enabled alias gives its key', () => {
     const key = shouldSaveIcon({
       origin: 'https://github.com',
       favIconUrl: ICON,
+      stored: NONE,
       aliases: [alias('https://github.com')],
     });
     expect(key).toBe('github.com');
@@ -32,6 +35,7 @@ describe('shouldSaveIcon', () => {
     const key = shouldSaveIcon({
       origin: 'https://login.github.com',
       favIconUrl: ICON,
+      stored: NONE,
       aliases: [alias('https://github.com')],
     });
     expect(key).toBe('github.com');
@@ -43,6 +47,7 @@ describe('shouldSaveIcon', () => {
       const key = shouldSaveIcon({
         origin: 'https://github.com',
         favIconUrl: ICON,
+        stored: NONE,
         aliases: [alias('https://github.com', state)],
       });
       expect(key).toBe('github.com');
@@ -53,6 +58,7 @@ describe('shouldSaveIcon', () => {
     const key = shouldSaveIcon({
       origin: 'https://github.com',
       favIconUrl: ICON,
+      stored: NONE,
       aliases: [alias('https://github.com', 'pending')],
     });
     expect(key).toBeNull();
@@ -62,6 +68,7 @@ describe('shouldSaveIcon', () => {
     const key = shouldSaveIcon({
       origin: 'https://github.com',
       favIconUrl: ICON,
+      stored: NONE,
       aliases: [alias('https://example.org')],
     });
     expect(key).toBeNull();
@@ -71,6 +78,7 @@ describe('shouldSaveIcon', () => {
     const key = shouldSaveIcon({
       origin: 'https://github.com',
       favIconUrl: 'https://github.com/favicon.ico',
+      stored: NONE,
       aliases: [alias('https://github.com')],
     });
     expect(key).toBeNull();
@@ -78,13 +86,63 @@ describe('shouldSaveIcon', () => {
 
   it('a null favIconUrl or origin gives null', () => {
     const aliases = [alias('https://github.com')];
-    expect(shouldSaveIcon({ origin: 'https://github.com', favIconUrl: null, aliases })).toBeNull();
-    expect(shouldSaveIcon({ origin: null, favIconUrl: ICON, aliases })).toBeNull();
+    expect(
+      shouldSaveIcon({ origin: 'https://github.com', favIconUrl: null, stored: NONE, aliases }),
+    ).toBeNull();
+    expect(shouldSaveIcon({ origin: null, favIconUrl: ICON, stored: NONE, aliases })).toBeNull();
   });
 
   it('an origin without a site key gives null', () => {
     const aliases = [alias('https://github.com')];
-    expect(shouldSaveIcon({ origin: '', favIconUrl: ICON, aliases })).toBeNull();
+    expect(shouldSaveIcon({ origin: '', favIconUrl: ICON, stored: NONE, aliases })).toBeNull();
+  });
+});
+
+describe('shouldSaveIcon with a stored icon (O53)', () => {
+  it('a site that already has a stored icon gives null', () => {
+    const key = shouldSaveIcon({
+      origin: 'https://github.com',
+      favIconUrl: ICON,
+      stored: new Set(['github.com']),
+      aliases: [alias('https://github.com')],
+    });
+    expect(key).toBeNull();
+  });
+
+  it('a stored icon under the registrable domain covers a subdomain tab', () => {
+    const key = shouldSaveIcon({
+      origin: 'https://login.github.com',
+      favIconUrl: ICON,
+      stored: new Map([['github.com', 'x']]),
+      aliases: [alias('https://github.com')],
+    });
+    expect(key).toBeNull();
+  });
+
+  it('a stored icon of another site does not stop the save', () => {
+    const key = shouldSaveIcon({
+      origin: 'https://github.com',
+      favIconUrl: ICON,
+      stored: new Set(['example.org']),
+      aliases: [alias('https://github.com')],
+    });
+    expect(key).toBe('github.com');
+  });
+
+  it('is decided before any alias is scanned', () => {
+    // A getter that throws proves the alias list is never read.
+    const aliases = new Proxy([] as MaskedEmail[], {
+      get() {
+        throw new Error('aliases were scanned');
+      },
+    });
+    const key = shouldSaveIcon({
+      origin: 'https://github.com',
+      favIconUrl: ICON,
+      stored: new Set(['github.com']),
+      aliases,
+    });
+    expect(key).toBeNull();
   });
 });
 

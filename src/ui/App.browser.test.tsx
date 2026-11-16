@@ -945,7 +945,14 @@ describe('saved site icons in the popup (O46, O47, O52, R140 to R142)', () => {
       });
       await expect
         .poll(() =>
-          [KEYS.connection, KEYS.aliases, KEYS.changes].every((k) => settledReads.includes(k)),
+          [
+            KEYS.connection,
+            KEYS.aliases,
+            KEYS.changes,
+            KEYS.addressDomain,
+            KEYS.listSort,
+            KEYS.unseenCreateId,
+          ].every((k) => settledReads.includes(k)),
         )
         .toBe(true);
       release.resolve();
@@ -979,6 +986,38 @@ describe('saved site icons in the popup (O46, O47, O52, R140 to R142)', () => {
     await expect.poll(() => saveIcon.mock.calls).toEqual([['github.com', favIconUrl]]);
     await settle();
     expect(saveIcon).toHaveBeenCalledTimes(1);
+  });
+
+  it('opening on a site whose icon is already stored sends nothing (O53)', async () => {
+    const favIconUrl = makePng(16, 'rgb(1, 2, 3)');
+    const { saveIcon } = await renderApp({
+      aliases,
+      records: {},
+      origin: TAB,
+      favIconUrl,
+      icons: stored({ 'github.com': makePng(16, 'rgb(200, 30, 30)') }),
+    });
+    await expect.poll(() => tileImage(GITHUB)).not.toBeNull();
+    await settle();
+
+    expect(saveIcon).not.toHaveBeenCalled();
+  });
+
+  it('a create on a site whose icon is already stored sends nothing (O53)', async () => {
+    const favIconUrl = makePng(16, 'rgb(9, 9, 9)');
+    const { saveIcon } = await renderApp({
+      aliases: [],
+      records: {},
+      origin: 'https://newsite.org',
+      favIconUrl,
+      icons: stored({ 'newsite.org': makePng(16, 'rgb(200, 30, 30)') }),
+    });
+
+    await userEvent.click(page.getByRole('button', { name: /^Create / }));
+
+    await expect.element(page.getByRole('button', { name: /^(Copied|Created)/ })).toBeVisible();
+    await settle();
+    expect(saveIcon).not.toHaveBeenCalled();
   });
 
   it('a create on the same site after an open-time send sends nothing more', async () => {
