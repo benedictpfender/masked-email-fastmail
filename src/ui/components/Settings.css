@@ -175,6 +175,9 @@
 }
 
 .settings__retry {
+  height: var(--quiet-height);
+  padding: 0 var(--quiet-padding);
+  border-radius: var(--radius-quiet);
   color: var(--warning-text);
   font-size: var(--text-small);
   font-weight: 500;

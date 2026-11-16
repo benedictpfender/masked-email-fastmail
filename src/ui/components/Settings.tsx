@@ -122,11 +122,7 @@ export function Settings({ connection, now, onBack }: SettingsProps) {
 function RetryButton() {
   const { commands } = usePlatform();
   return (
-    <button
-      type="button"
-      className="settings__retry quiet-button"
-      onClick={() => void commands.sync()}
-    >
+    <button type="button" className="settings__retry" onClick={() => void commands.sync()}>
       Retry
     </button>
   );
