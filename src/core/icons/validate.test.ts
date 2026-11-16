@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_ICON_CHARS, MAX_SOURCE_CHARS, PNG_PREFIX } from './types';
-import { iconMime, isIconSource, isSiteKeyShape, isStoredIcon, usableIcons } from './validate';
+import {
+  iconMime,
+  isIconSource,
+  isSiteKeyShape,
+  isStoredIcon,
+  parseSiteIcons,
+  usableIcons,
+} from './validate';
 
 const png = `${PNG_PREFIX}AAAA`;
 
@@ -141,5 +148,27 @@ describe('usableIcons', () => {
 
   it('does not require the account to be non-empty', () => {
     expect(usableIcons({ account: '', sites: { 'a.com': png } }).get('a.com')).toBe(png);
+  });
+});
+
+describe('parseSiteIcons', () => {
+  it('returns the value when it has an account and a sites object', () => {
+    const value = { account: 'me@example.com', sites: { 'a.com': png } };
+    expect(parseSiteIcons(value)).toEqual(value);
+  });
+
+  it.each([
+    undefined,
+    null,
+    'x',
+    [],
+    {},
+    { account: '', sites: {} },
+    { account: 1, sites: {} },
+    { account: 'me', sites: null },
+    { account: 'me', sites: [] },
+    { account: 'me' },
+  ])('returns null for %j', (value) => {
+    expect(parseSiteIcons(value)).toBeNull();
   });
 });

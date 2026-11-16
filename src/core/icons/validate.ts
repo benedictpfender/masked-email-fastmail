@@ -1,4 +1,4 @@
-import { MAX_ICON_CHARS, MAX_SOURCE_CHARS, PNG_PREFIX } from './types';
+import { MAX_ICON_CHARS, MAX_SOURCE_CHARS, PNG_PREFIX, type SiteIcons } from './types';
 
 /** MIME types a saved icon's source may have (R136). */
 const SOURCE_MIMES: ReadonlySet<string> = new Set([
@@ -54,4 +54,14 @@ export function usableIcons(value: unknown): ReadonlyMap<string, string> {
     if (isSiteKeyShape(key) && isStoredIcon(icon)) usable.set(key, icon);
   }
   return usable;
+}
+
+/** A stored `icons` value that has the SiteIcons shape (a non-empty string account, an object of sites), else null. Entries of `sites` are not checked; see usableIcons. */
+export function parseSiteIcons(value: unknown): SiteIcons | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  const { account, sites } = value as { account?: unknown; sites?: unknown };
+  if (typeof account !== 'string' || account === '') return null;
+  if (typeof sites !== 'object' || sites === null || Array.isArray(sites)) return null;
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- storage boundary: the entries are checked where they are used (usableIcons, isStoredIcon)
+  return { account, sites: sites as Record<string, string> };
 }
