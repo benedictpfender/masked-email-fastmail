@@ -708,6 +708,23 @@ try:
         check("icons-no-alias: a host with no alias gets no icon key (the awaited witness save for another key is the only new entry)",
               NOALIAS_HOST not in sites and "witness.example" in sites, sorted(sites))
         close_popup()
+
+        # --- icons-first-seen (O53): a site that already has a saved icon keeps it. The stored icon is replaced by a
+        # 25 x 25 one the tab's own 32 x 32 favicon cannot be mistaken for; the popup opened on the site must send
+        # nothing, which is shown the same way as above: an awaited witness save for another key orders the check after
+        # any save the popup might wrongly have sent.
+        open_popup_page(wait_rows=False)
+        marker = noise_png(7)
+        out = jsa("""const done = arguments[arguments.length - 1];
+            window.browser.storage.local.set({icons: {account: 'e2e@example.com', sites: {'github.com': arguments[0]}}}).then(() => done('ok'), (e) => done('ERR ' + e));""", marker)
+        assert out == "ok", out
+        open_site_popup("login.github.com")
+        popup_eval("""return window.browser.tabs.query({active: true, currentWindow: true}).then((t) =>
+            window.browser.runtime.sendMessage({type: 'icons/save', key: 'witness2.example', favIconUrl: t[0].favIconUrl}));""")
+        sites = (stored_icons() or {}).get("sites", {})
+        check("icons-first-seen: opening on a site that has a saved icon leaves it as it was (the awaited witness save is the only new entry)",
+              sites.get("github.com") == marker and "witness2.example" in sites and sorted(sites) == ["github.com", "witness2.example"], sorted(sites))
+        close_popup()
         open_popup_page(wait_rows=False)
         storage_remove("icons"); seed(FIXTURE)
     run("icons", icons_in_popup)
