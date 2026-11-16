@@ -181,6 +181,24 @@ export function createJmapClient(deps: { fetch: FetchLike; timeoutMs?: number })
     }
   }
 
+  /** One JMAP method call. Checks the host first; a response to another method is a bad-response. */
+  async function post(
+    session: JmapSession,
+    token: string,
+    [method, args]: [string, object],
+  ): Promise<Record<string, unknown>> {
+    if (!isFastmailApiHost(session.apiUrl)) throw new JmapError('untrusted-host');
+    const payload = JSON.stringify({
+      using: [CORE_CAPABILITY, MASKED_EMAIL_CAPABILITY],
+      methodCalls: [[method, args, '0']],
+    });
+    const [name, result] = firstMethodResponse(
+      await request(session.apiUrl, token, 'POST', payload),
+    );
+    if (name !== method) throw new JmapError('bad-response');
+    return result;
+  }
+
   return {
     async getSession(token) {
       const body = await request(SESSION_URL, token, 'GET');
@@ -202,34 +220,19 @@ export function createJmapClient(deps: { fetch: FetchLike; timeoutMs?: number })
     },
 
     async getMaskedEmails(session, token) {
-      if (!isFastmailApiHost(session.apiUrl)) throw new JmapError('untrusted-host');
-      const payload = JSON.stringify({
-        using: [CORE_CAPABILITY, MASKED_EMAIL_CAPABILITY],
-        methodCalls: [['MaskedEmail/get', { accountId: session.accountId, ids: null }, '0']],
-      });
-      const body = await request(session.apiUrl, token, 'POST', payload);
-      const [name, args] = firstMethodResponse(body);
-      if (name === 'MaskedEmail/get' && Array.isArray(args.list)) {
-        return args.list.flatMap((raw: unknown) => normaliseMaskedEmail(raw) ?? []);
-      }
-      throw new JmapError('bad-response');
+      const args = await post(session, token, [
+        'MaskedEmail/get',
+        { accountId: session.accountId, ids: null },
+      ]);
+      if (!Array.isArray(args.list)) throw new JmapError('bad-response');
+      return args.list.flatMap((raw: unknown) => normaliseMaskedEmail(raw) ?? []);
     },
 
     async createMaskedEmail(session, token, args) {
-      if (!isFastmailApiHost(session.apiUrl)) throw new JmapError('untrusted-host');
-      const payload = JSON.stringify({
-        using: [CORE_CAPABILITY, MASKED_EMAIL_CAPABILITY],
-        methodCalls: [
-          [
-            'MaskedEmail/set',
-            { accountId: session.accountId, create: { c1: { ...args, state: 'enabled' } } },
-            '0',
-          ],
-        ],
-      });
-      const body = await request(session.apiUrl, token, 'POST', payload);
-      const [name, result] = firstMethodResponse(body);
-      if (name !== 'MaskedEmail/set') throw new JmapError('bad-response');
+      const result = await post(session, token, [
+        'MaskedEmail/set',
+        { accountId: session.accountId, create: { c1: { ...args, state: 'enabled' } } },
+      ]);
       if (isRecord(result.notCreated) && result.notCreated.c1 !== undefined) {
         return { kind: 'rejected' };
       }
@@ -251,16 +254,10 @@ export function createJmapClient(deps: { fetch: FetchLike; timeoutMs?: number })
     },
 
     async updateMaskedEmail(session, token, id, patch) {
-      if (!isFastmailApiHost(session.apiUrl)) throw new JmapError('untrusted-host');
-      const payload = JSON.stringify({
-        using: [CORE_CAPABILITY, MASKED_EMAIL_CAPABILITY],
-        methodCalls: [
-          ['MaskedEmail/set', { accountId: session.accountId, update: { [id]: patch } }, '0'],
-        ],
-      });
-      const body = await request(session.apiUrl, token, 'POST', payload);
-      const [name, result] = firstMethodResponse(body);
-      if (name !== 'MaskedEmail/set') throw new JmapError('bad-response');
+      const result = await post(session, token, [
+        'MaskedEmail/set',
+        { accountId: session.accountId, update: { [id]: patch } },
+      ]);
       if (isRecord(result.updated) && Object.hasOwn(result.updated, id)) return 'updated';
       if (isRecord(result.notUpdated) && Object.hasOwn(result.notUpdated, id)) return 'rejected';
       throw new JmapError('bad-response');
