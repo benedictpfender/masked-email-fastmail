@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { domClick, inputElement } from '../testing/fixtures';
 import { EditableLine } from './EditableLine';
 import './CreateBar.css';
 
@@ -97,17 +98,6 @@ function otherButton() {
   return page.getByRole('button', { name: 'Other', exact: true });
 }
 
-function inputElement(): HTMLInputElement {
-  const element = field().element();
-  if (!(element instanceof HTMLInputElement)) throw new Error('The field is not an input');
-  return element;
-}
-
-function domClick(element: Element): void {
-  if (!(element instanceof HTMLElement)) throw new Error('Not an HTML element');
-  element.click();
-}
-
 function computed(element: Element): CSSStyleDeclaration {
   return getComputedStyle(element);
 }
@@ -143,7 +133,7 @@ describe('EditableLine', () => {
 
     await expect.element(field()).toHaveFocus();
     expect(spies.onStartEditing).toHaveBeenCalledTimes(1);
-    const input = inputElement();
+    const input = inputElement(field());
     expect(input.value).toBe('hello');
     expect(input.selectionStart).toBe(0);
     expect(input.selectionEnd).toBe('hello'.length);
@@ -192,7 +182,7 @@ describe('EditableLine', () => {
       await expect.element(field()).toHaveFocus();
 
       const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
-      inputElement().dispatchEvent(event);
+      inputElement(field()).dispatchEvent(event);
 
       expect(event.defaultPrevented).toBe(true);
     },
@@ -206,7 +196,7 @@ describe('EditableLine', () => {
     await userEvent.keyboard('!');
 
     expect(spies.onChange).toHaveBeenLastCalledWith('!');
-    expect(inputElement().value).toBe('!');
+    expect(inputElement(field()).value).toBe('!');
   });
 
   it('can end a second edit after the first one ended', async () => {
@@ -233,7 +223,7 @@ describe('EditableLine', () => {
     await expect.element(field()).toHaveFocus();
 
     await userEvent.keyboard('{Enter}');
-    inputElement().blur();
+    inputElement(field()).blur();
 
     expect(spies.onStopEditing).toHaveBeenCalledTimes(1);
     expect(spies.onCommit).toHaveBeenCalledTimes(1);
@@ -266,7 +256,7 @@ describe('EditableLine', () => {
         bubbles: true,
         cancelable: true,
       });
-      inputElement().dispatchEvent(event);
+      inputElement(field()).dispatchEvent(event);
 
       expect(event.defaultPrevented).toBe(false);
       expect(spies.onCommit).not.toHaveBeenCalled();
@@ -382,7 +372,7 @@ describe('EditableLine', () => {
     await render(<Harness spies={spies} initialEditing maxLength={12} widthCh={7} />);
 
     await expect.element(field()).toBeVisible();
-    const input = inputElement();
+    const input = inputElement(field());
     expect(input.maxLength).toBe(12);
     expect(input.style.width).toBe('7ch');
   });

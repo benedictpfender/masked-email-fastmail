@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { inputElement } from '../testing/fixtures';
 import { RowNote } from './RowNote';
 import './AliasRow.css';
 
@@ -52,12 +53,6 @@ function otherButton() {
   return page.getByRole('button', { name: 'Other', exact: true });
 }
 
-function inputElement(): HTMLInputElement {
-  const element = field().element();
-  if (!(element instanceof HTMLInputElement)) throw new Error('The field is not an input');
-  return element;
-}
-
 async function startEditing(): Promise<void> {
   await userEvent.click(textButton());
   await expect.element(field()).toHaveFocus();
@@ -86,7 +81,7 @@ describe('RowNote', () => {
     await startEditing();
 
     expect(spies.onStart).toHaveBeenCalledTimes(1);
-    const input = inputElement();
+    const input = inputElement(field());
     expect(input.value).toBe('Receipts');
     expect(input.selectionStart).toBe(0);
     expect(input.selectionEnd).toBe('Receipts'.length);
@@ -146,7 +141,7 @@ describe('RowNote', () => {
         await startEditing();
         const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
 
-        inputElement().dispatchEvent(event);
+        inputElement(field()).dispatchEvent(event);
 
         expect(event.defaultPrevented).toBe(true);
         await expect.element(textButton()).toBeVisible();
@@ -225,12 +220,12 @@ describe('RowNote', () => {
         cancelable: true,
       });
 
-      inputElement().dispatchEvent(event);
+      inputElement(field()).dispatchEvent(event);
 
       expect(event.defaultPrevented).toBe(false);
       expect(spies.onSave).not.toHaveBeenCalled();
       await expect.element(field()).toHaveFocus();
-      expect(inputElement().value).toBe('x');
+      expect(inputElement(field()).value).toBe('x');
     },
   );
 
@@ -252,12 +247,12 @@ describe('RowNote', () => {
       await render(<Harness spies={makeSpies()} initial="" />);
       await userEvent.click(textButton('Edit note: Add a note'));
       await expect.element(field()).toHaveFocus();
-      expect(inputElement().maxLength).toBe(200);
+      expect(inputElement(field()).maxLength).toBe(200);
 
       await userEvent.fill(field(), 'a'.repeat(199));
       await userEvent.keyboard('bc');
 
-      expect(inputElement().value).toBe(`${'a'.repeat(199)}b`);
+      expect(inputElement(field()).value).toBe(`${'a'.repeat(199)}b`);
       await expect.element(page.getByText('200 / 200')).toBeVisible();
       await expect.element(page.getByText('Notes can be up to 200 characters')).toBeVisible();
     });
@@ -266,11 +261,11 @@ describe('RowNote', () => {
       await render(<Harness spies={makeSpies()} initial="" />);
       await userEvent.click(textButton('Edit note: Add a note'));
       await expect.element(field()).toHaveFocus();
-      expect(inputElement().hasAttribute('aria-describedby')).toBe(false);
+      expect(inputElement(field()).hasAttribute('aria-describedby')).toBe(false);
 
       await userEvent.fill(field(), 'a'.repeat(180));
 
-      const describedBy = inputElement().getAttribute('aria-describedby');
+      const describedBy = inputElement(field()).getAttribute('aria-describedby');
       expect(describedBy).not.toBeNull();
       expect(document.getElementById(describedBy ?? '')?.textContent).toContain('180 / 200');
     });

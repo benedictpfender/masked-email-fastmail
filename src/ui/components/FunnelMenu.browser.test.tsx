@@ -5,6 +5,7 @@ import { render } from 'vitest-browser-react';
 import type { Filter, FilterCounts } from '../../core/list/filter';
 import { DEFAULT_SORT, type SortKey, type SortPrefs } from '../../core/list/sort';
 import { directionLabel, FILTER_LABEL, SORT_LABEL } from '../../core/list/wording';
+import { ignore } from '../testing/fixtures';
 import { FunnelMenu } from './FunnelMenu';
 
 const COUNTS: FilterCounts = { all: 12, active: 9, disabled: 3, deleted: 4 };
@@ -33,8 +34,6 @@ interface HarnessProps {
   onSort?: (key: SortKey) => void;
   onReverse?: () => void;
 }
-
-const ignore = (): void => undefined;
 
 /** Owns `open` the way the popup does; the chosen filter and sort come from the props. */
 function Harness({

@@ -4,26 +4,15 @@ import { render } from 'vitest-browser-react';
 import { DEFAULT_SORT } from '../../core/list/sort';
 import { buildListView } from '../../core/list/view';
 import type { MaskedEmail } from '../../core/types';
+import { makeAlias, rowFor } from '../testing/fixtures';
 import { makePng } from '../testing/makePng';
 import { AliasList } from './AliasList';
 import type { RowActions, RowState } from './AliasRow';
 
 const NOW = new Date('2026-11-12T12:00:00Z');
+/** What the rows of these tests share besides their id and site. */
+const LISTED: Partial<MaskedEmail> = { description: 'Receipts', lastMessageAt: null };
 const ICON = makePng(16, 'rgb(200, 30, 30)');
-
-function makeAlias(id: string, forDomain: string): MaskedEmail {
-  return {
-    id,
-    email: `${id}@fastmail.com`,
-    state: 'enabled',
-    forDomain,
-    description: 'Receipts',
-    lastMessageAt: null,
-    createdAt: '2026-01-02T09:00:00Z',
-    createdBy: 'Masked Email',
-    url: null,
-  };
-}
 
 /** Counts how often a row reads its alias's note, which only a render of that row does. */
 function counted(alias: MaskedEmail, renders: Map<string, number>): MaskedEmail {
@@ -111,39 +100,39 @@ function List({
   );
 }
 
-function rowOf(container: HTMLElement, id: string): HTMLElement {
-  const row = container.querySelector<HTMLElement>(`li.alias-row[data-alias-id="${id}"]`);
-  if (row === null) throw new Error(`No row ${id}`);
-  return row;
-}
-
 describe('AliasList site icons', () => {
   const searchRef = { current: null };
 
   it('gives each row the icon of its own site, and a row with no site none (R142)', async () => {
     const aliases = [
-      makeAlias('gh1', 'https://github.com'),
-      makeAlias('ex1', 'https://example.org'),
-      makeAlias('none1', ''),
+      makeAlias({ ...LISTED, id: 'gh1', forDomain: 'https://github.com' }),
+      makeAlias({ ...LISTED, id: 'ex1', forDomain: 'https://example.org' }),
+      makeAlias({ ...LISTED, id: 'none1', forDomain: '' }),
     ];
     const { container } = await render(
       <List aliases={aliases} icons={new Map([['github.com', ICON]])} searchRef={searchRef} />,
     );
 
-    expect(rowOf(container, 'gh1').querySelector('.site-tile img')?.getAttribute('src')).toBe(ICON);
-    expect(rowOf(container, 'ex1').querySelector('.site-tile img')).toBeNull();
-    expect(rowOf(container, 'ex1').querySelector('.site-tile')?.textContent).toBe('E');
-    expect(rowOf(container, 'none1').querySelector('.site-tile img')).toBeNull();
-    expect(rowOf(container, 'none1').querySelector('.site-tile')?.textContent).toBe('@');
+    expect(
+      rowFor(container, 'gh1@fastmail.com').querySelector('.site-tile img')?.getAttribute('src'),
+    ).toBe(ICON);
+    expect(rowFor(container, 'ex1@fastmail.com').querySelector('.site-tile img')).toBeNull();
+    expect(rowFor(container, 'ex1@fastmail.com').querySelector('.site-tile')?.textContent).toBe(
+      'E',
+    );
+    expect(rowFor(container, 'none1@fastmail.com').querySelector('.site-tile img')).toBeNull();
+    expect(rowFor(container, 'none1@fastmail.com').querySelector('.site-tile')?.textContent).toBe(
+      '@',
+    );
   });
 
   it('an icon written for one site re-renders only that site’s rows', async () => {
     const renders = new Map<string, number>();
     const aliases = [
-      counted(makeAlias('gh1', 'https://github.com'), renders),
-      counted(makeAlias('gh2', 'https://login.github.com'), renders),
-      counted(makeAlias('ex1', 'https://example.org'), renders),
-      counted(makeAlias('ex2', 'https://example.org'), renders),
+      counted(makeAlias({ ...LISTED, id: 'gh1', forDomain: 'https://github.com' }), renders),
+      counted(makeAlias({ ...LISTED, id: 'gh2', forDomain: 'https://login.github.com' }), renders),
+      counted(makeAlias({ ...LISTED, id: 'ex1', forDomain: 'https://example.org' }), renders),
+      counted(makeAlias({ ...LISTED, id: 'ex2', forDomain: 'https://example.org' }), renders),
     ];
     const { container, rerender } = await render(
       <List aliases={aliases} icons={new Map()} searchRef={searchRef} />,
@@ -156,8 +145,12 @@ describe('AliasList site icons', () => {
       <List aliases={aliases} icons={new Map([['github.com', ICON]])} searchRef={searchRef} />,
     );
 
-    expect(rowOf(container, 'gh1').querySelector('.site-tile img')?.getAttribute('src')).toBe(ICON);
-    expect(rowOf(container, 'gh2').querySelector('.site-tile img')?.getAttribute('src')).toBe(ICON);
+    expect(
+      rowFor(container, 'gh1@fastmail.com').querySelector('.site-tile img')?.getAttribute('src'),
+    ).toBe(ICON);
+    expect(
+      rowFor(container, 'gh2@fastmail.com').querySelector('.site-tile img')?.getAttribute('src'),
+    ).toBe(ICON);
     expect([...renders.keys()].toSorted()).toEqual(['gh1', 'gh2']);
   });
 });

@@ -30,6 +30,7 @@ import {
   REASON_PREFIX,
   TRIMMED,
 } from '../../core/create/wording';
+import { domClick, ignore } from '../testing/fixtures';
 import { CreateBar, type CreateField, type CreatePhase } from './CreateBar';
 
 const ADDRESS_DOMAIN = 'fastmail.com';
@@ -51,8 +52,6 @@ function makeSpies() {
   };
 }
 type Spies = ReturnType<typeof makeSpies>;
-
-const ignore = (): void => undefined;
 
 interface HarnessProps {
   spies: Spies;
@@ -129,11 +128,6 @@ function noteButton(options: CreateOptions) {
 }
 function domainButton(options: CreateOptions) {
   return lineButton(LABEL_EDIT_DOMAIN, options.domain === '' ? DOMAIN_PLACEHOLDER : options.domain);
-}
-
-function domClick(element: Element): void {
-  if (!(element instanceof HTMLElement)) throw new Error('Not an HTML element');
-  element.click();
 }
 
 function find(container: HTMLElement, selector: string): HTMLElement | null {
