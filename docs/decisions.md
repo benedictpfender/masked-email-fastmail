@@ -1575,3 +1575,7 @@ The preview platform (`src/shell/preview/`, the sample-data page used when the p
 #### R163 · Ruling
 
 Spike code deleted and the e2e scripts moved to `e2e/` (simplification A1, A2). `spikes/REPORT.md` stays as the evidence the rulings cite.
+
+#### R164 · Ruling
+
+The create failure is a boolean; `errorSeq` and `error.seq` are gone (simplification A4). The footer unmounts while creating, so a new failure always mounts a fresh alert and its fade restarts without a key. Amends R100's state shape.

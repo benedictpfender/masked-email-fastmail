@@ -61,7 +61,7 @@ interface HarnessProps {
   phase?: CreatePhase;
   initialOpen?: boolean;
   initialEditing?: CreateField | null;
-  error?: { seq: number } | null;
+  error?: boolean;
   trimmed?: boolean;
   domainFlagged?: boolean;
 }
@@ -74,7 +74,7 @@ function Harness({
   phase = 'idle',
   initialOpen = false,
   initialEditing = null,
-  error = null,
+  error = false,
   trimmed = false,
   domainFlagged = false,
 }: HarnessProps) {
@@ -520,7 +520,7 @@ describe('CreateBar messages', () => {
 
 describe('CreateBar failure footer', () => {
   it('shows an alert when an error is set and no create runs', async () => {
-    await render(<Harness spies={makeSpies()} error={{ seq: 1 }} />);
+    await render(<Harness spies={makeSpies()} error />);
 
     await expect.element(page.getByRole('alert')).toHaveTextContent(CREATE_FAILED);
   });
@@ -534,24 +534,22 @@ describe('CreateBar failure footer', () => {
 
   it('shows no alert while creating, and shows it again once the create ends', async () => {
     const spies = makeSpies();
-    const view = await render(<Harness spies={spies} phase="creating" error={{ seq: 1 }} />);
+    const view = await render(<Harness spies={spies} phase="creating" error />);
     await expect.element(mainButton(CREATING)).toBeVisible();
     await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
 
-    await view.rerender(<Harness spies={spies} phase="idle" error={{ seq: 1 }} />);
+    await view.rerender(<Harness spies={spies} phase="idle" error />);
 
     await expect.element(page.getByRole('alert')).toBeInTheDocument();
   });
 
-  it('replaces the alert element when error.seq changes and keeps it when it does not', async () => {
+  it('shows a fresh alert for a failure after a create', async () => {
     const spies = makeSpies();
-    const view = await render(<Harness spies={spies} error={{ seq: 1 }} />);
+    const view = await render(<Harness spies={spies} error />);
     const first = page.getByRole('alert').element();
 
-    await view.rerender(<Harness spies={spies} error={{ seq: 1 }} />);
-    expect(page.getByRole('alert').element()).toBe(first);
-
-    await view.rerender(<Harness spies={spies} error={{ seq: 2 }} />);
+    await view.rerender(<Harness spies={spies} phase="creating" error={false} />);
+    await view.rerender(<Harness spies={spies} error />);
 
     const second = page.getByRole('alert').element();
     expect(second).not.toBe(first);
@@ -560,7 +558,7 @@ describe('CreateBar failure footer', () => {
 
   it('calls onErrorEnd when the footer itself finishes its animation', async () => {
     const spies = makeSpies();
-    await render(<Harness spies={spies} error={{ seq: 1 }} />);
+    await render(<Harness spies={spies} error />);
 
     page
       .getByRole('alert')
@@ -572,7 +570,7 @@ describe('CreateBar failure footer', () => {
 
   it('ignores an animationend that bubbles up from a child of the footer', async () => {
     const spies = makeSpies();
-    const { container } = await render(<Harness spies={spies} error={{ seq: 1 }} />);
+    const { container } = await render(<Harness spies={spies} error />);
     await expect.element(page.getByRole('alert')).toBeInTheDocument();
 
     need(container, '.create__failure-text').dispatchEvent(
@@ -603,7 +601,7 @@ describe('CreateBar root classes', () => {
     },
   ])('has attached=$attached and failing=$failing when $name', async (c) => {
     const { container } = await render(
-      <Harness spies={makeSpies()} initialOpen={c.open} error={c.error ? { seq: 1 } : null} />,
+      <Harness spies={makeSpies()} initialOpen={c.open} error={c.error} />,
     );
 
     await expect.element(mainButton()).toBeVisible();

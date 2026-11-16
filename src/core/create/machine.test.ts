@@ -45,8 +45,7 @@ describe('initialMachine', () => {
       open: false,
       editing: null,
       phase: 'idle',
-      error: null,
-      errorSeq: 0,
+      error: false,
       trimmed: false,
       domainFlagged: false,
     });
@@ -218,10 +217,10 @@ describe('the panel', () => {
 describe('pressing Create', () => {
   it('starts creating and clears the error', () => {
     const failed = run(initialMachine(ORIGIN), [{ type: 'press' }, { type: 'createFailed' }]);
-    expect(failed.error).toEqual({ seq: 1 });
+    expect(failed.error).toBe(true);
     const state = run(failed, [{ type: 'press' }]);
     expect(state.phase).toBe('creating');
-    expect(state.error).toBeNull();
+    expect(state.error).toBe(false);
   });
 
   it('keeps the options when it starts', () => {
@@ -364,32 +363,18 @@ describe('a successful create', () => {
 });
 
 describe('a failed create', () => {
-  it('returns to idle with error 1', () => {
+  it('returns to idle with the error set', () => {
     const state = run(initialMachine(ORIGIN), [{ type: 'press' }, { type: 'createFailed' }]);
     expect(state.phase).toBe('idle');
-    expect(state.error).toEqual({ seq: 1 });
+    expect(state.error).toBe(true);
   });
 
-  it('counts a second failure as error 2', () => {
-    const state = run(initialMachine(ORIGIN), [
-      { type: 'press' },
-      { type: 'createFailed' },
-      { type: 'press' },
-      { type: 'createFailed' },
-    ]);
-    expect(state.error).toEqual({ seq: 2 });
-    expect(state.errorSeq).toBe(2);
-  });
-
-  it('keeps counting after the error ended', () => {
-    const state = run(initialMachine(ORIGIN), [
-      { type: 'press' },
-      { type: 'createFailed' },
-      { type: 'errorEnded' },
-      { type: 'press' },
-      { type: 'createFailed' },
-    ]);
-    expect(state.error).toEqual({ seq: 2 });
+  it('a second failure after a new press is failing again', () => {
+    const failed = run(initialMachine(ORIGIN), [{ type: 'press' }, { type: 'createFailed' }]);
+    expect(failed.error).toBe(true);
+    const retrying = run(failed, [{ type: 'press' }]);
+    expect(retrying.error).toBe(false);
+    expect(transition(retrying, { type: 'createFailed' }, ready).error).toBe(true);
   });
 
   it('keeps the options, panel, edit and notices', () => {
@@ -405,8 +390,7 @@ describe('a failed create', () => {
     expect(state).toEqual({
       ...before,
       phase: 'idle',
-      errorSeq: 1,
-      error: { seq: 1 },
+      error: true,
     });
     expect(state.pristine).toBe(false);
   });
@@ -438,8 +422,7 @@ describe('doneElapsed and errorEnded', () => {
       { type: 'createFailed' },
       { type: 'errorEnded' },
     ]);
-    expect(state.error).toBeNull();
-    expect(state.errorSeq).toBe(1);
+    expect(state.error).toBe(false);
   });
 
   it('errorEnded works while a create runs', () => {

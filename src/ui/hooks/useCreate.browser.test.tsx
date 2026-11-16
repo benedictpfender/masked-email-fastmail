@@ -245,14 +245,14 @@ describe('useCreate creating an alias', () => {
 });
 
 describe('useCreate failures', () => {
-  it('returns to idle with error 1 when the request fails', async () => {
+  it('returns to idle with the error set when the request fails', async () => {
     const hook = await setup();
     await startCreate(hook);
     await hook.act(() => {
       hook.request.resolve(CREATED_FAILED);
     });
     expect(hook.result.current.phase).toBe('idle');
-    expect(hook.result.current.error).toEqual({ seq: 1 });
+    expect(hook.result.current.error).toBe(true);
     expect(hook.onCreated).not.toHaveBeenCalled();
   });
 
@@ -263,7 +263,7 @@ describe('useCreate failures', () => {
     await hook.act(() => {
       hook.result.current.onErrorEnd();
     });
-    expect(hook.result.current.error).toBeNull();
+    expect(hook.result.current.error).toBe(false);
   });
 
   it('treats a rejected request as a failure', async () => {
@@ -273,7 +273,7 @@ describe('useCreate failures', () => {
       hook.request.reject(new Error('network'));
     });
     expect(hook.result.current.phase).toBe('idle');
-    expect(hook.result.current.error).toEqual({ seq: 1 });
+    expect(hook.result.current.error).toBe(true);
     expect(hook.onCreated).not.toHaveBeenCalled();
   });
 });
