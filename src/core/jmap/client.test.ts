@@ -210,6 +210,7 @@ describe.each(methods)('$name transport errors', ({ call, cases }) => {
 
 describe.each(methods.filter((method) => method.takesSession))('$name', ({ call }) => {
   // Guarantee: host check
+  // Guarantee: token never leaks
   it('refuses an untrusted apiUrl before making any request', async () => {
     const { client, calls } = setup(respondWith(200, {}));
     expect(await failure(call(client, EVIL_SESSION))).toMatchObject({
@@ -249,6 +250,7 @@ describe('getSession', () => {
     expect((await client.getSession(TOKEN)).username).toBe('');
   });
 
+  // Guarantee: token never leaks
   it.each<[string, unknown, JmapErrorKind]>([
     ['the masked email capability is missing', sessionBody({ capabilities: {} }), 'no-permission'],
     ['primaryAccounts lacks the capability', sessionBody({ primaryAccounts: {} }), 'no-permission'],
@@ -295,12 +297,18 @@ describe('getMaskedEmails', () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]?.url).toBe(SESSION.apiUrl);
     expect(calls[0]?.init.method).toBe('POST');
+    expect(calls[0]?.init.headers).toEqual({
+      Authorization: `Bearer ${TOKEN}`,
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+    });
     expect(sentBody(calls[0])).toEqual(
       envelope('MaskedEmail/get', { accountId: SESSION.accountId, ids: null }),
     );
     expect(result).toEqual([full, alias('a2', unset), alias('a3', { ...unset, state: 'pending' })]);
   });
 
+  // Guarantee: token never leaks
   it.each([
     ['no methodResponses', {}],
     ['empty methodResponses', { methodResponses: [] }],
@@ -400,6 +408,7 @@ describe('createMaskedEmail', () => {
     expect(await client.createMaskedEmail(SESSION, TOKEN, {})).toEqual({ kind: 'rejected' });
   });
 
+  // Guarantee: token never leaks
   it.each([
     ['no methodResponses', {}],
     ['empty methodResponses', { methodResponses: [] }],
@@ -499,6 +508,7 @@ describe('updateMaskedEmail', () => {
     });
   });
 
+  // Guarantee: token never leaks
   it.each(['constructor', 'toString', 'hasOwnProperty', '__proto__'])(
     'does not read the inherited key %s as updated or rejected',
     async (id) => {
