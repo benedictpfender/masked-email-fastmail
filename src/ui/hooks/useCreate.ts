@@ -38,7 +38,7 @@ export interface CreateModel {
   open: boolean;
   editing: CreateField | null;
   phase: CreatePhase;
-  error: { seq: number } | null;
+  error: boolean;
   trimmed: boolean;
   domainFlagged: boolean;
   onTypePrefix: (value: string) => void;

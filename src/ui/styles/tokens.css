@@ -30,7 +30,6 @@
   --accent: #2450d3;
   --accent-tint: #eef2fd;
   --on-accent: #ffffff;
-  --on-accent-muted: rgb(255 255 255 / 0.82); /* §12.2: raised from 70% */
   --on-accent-address: rgb(
     255 255 255 / 0.85
   ); /* ".xxxxx@domain" on the Create button, 5.3:1 on --accent (R78) */
@@ -47,7 +46,6 @@
   /* Success */
   --success-switch: #2f8f5b;
   --success-text: #146c43;
-  --success-tint: #e3f3ea;
   --success-surface: #f3faf6;
   --success-border: #a9d6bb;
 
@@ -98,7 +96,6 @@
   --details-padding: 10px 12px 8px;
   --details-gap: 6px;
   --details-icon: 14px;
-  --header-height: 36px;
   --create-height: 40px;
   --create-panel-padding: 8px 10px 10px; /* options panel under the Create button */
   --create-line-gap: 2px; /* between the panel's lines */

@@ -50,8 +50,8 @@ interface CreateBarProps {
   editing: CreateField | null;
   onEditing: (next: CreateField | null) => void;
   phase: CreatePhase;
-  /** Non-null while the red footer shows; a new `seq` restarts its fade. */
-  error: { seq: number } | null;
+  /** True while the red footer is wanted; it unmounts while creating, so each failure remounts it and restarts its fade. */
+  error: boolean;
   onErrorEnd: () => void;
   /** Shows the grey "Trimmed to the site’s domain" line. */
   trimmed: boolean;
@@ -139,7 +139,7 @@ export function CreateBar({
   const off = view.disabledReason !== null;
   const panelShown = open && !view.chevronDisabled;
   // The failure footer waits for the next attempt to end, as the prototype does.
-  const failureShown = error !== null && phase !== 'creating';
+  const failureShown = error && phase !== 'creating';
   const attached = panelShown || failureShown;
   const describedBy = off ? reasonId : undefined;
 
@@ -327,7 +327,6 @@ export function CreateBar({
 
       {failureShown ? (
         <div
-          key={error.seq}
           className="create__failure"
           role="alert"
           onAnimationEnd={(event) => {

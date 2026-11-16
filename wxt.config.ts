@@ -20,7 +20,7 @@ export default defineConfig({
   }),
   // Bundles are minified so the popup opens fast; `npm run zip` also produces the
   // sources zip AMO reviewers need (handoff §20 "Add-on review").
-  zip: { sourcesRoot: '.', excludeSources: ['design/**', 'spikes/**'] },
+  zip: { sourcesRoot: '.', excludeSources: ['design/**', 'spikes/**', 'e2e/**'] },
   manifest: {
     name: 'Masked Email for Fastmail',
     description: 'Create and manage Fastmail Masked Email aliases for the site you are on.',

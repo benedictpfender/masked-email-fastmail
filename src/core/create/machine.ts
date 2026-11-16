@@ -30,9 +30,8 @@ export interface MachineState {
   open: boolean;
   editing: CreateField | null;
   phase: CreatePhase;
-  error: { seq: number } | null;
-  /** How many failures have happened; `error.seq` is its value at the last failure. */
-  errorSeq: number;
+  /** True while the red failure footer is wanted. */
+  error: boolean;
   /** The grey "Trimmed" line: the committed domain text was shortened. */
   trimmed: boolean;
   /** The domain problem is shown once the user committed a domain or pressed a greyed Create. */
@@ -70,8 +69,7 @@ export function initialMachine(origin: string | null): MachineState {
     open: false,
     editing: null,
     phase: 'idle',
-    error: null,
-    errorSeq: 0,
+    error: false,
     trimmed: false,
     domainFlagged: false,
   };
@@ -138,7 +136,7 @@ export function transition(
         // Pressing a greyed button reveals a domain problem; nothing is sent either way.
         return context.disabledReason === REASON_DOMAIN ? { ...state, domainFlagged: true } : state;
       }
-      return { ...state, phase: 'creating', error: null, pressOrigin: state.seenOrigin };
+      return { ...state, phase: 'creating', error: false, pressOrigin: state.seenOrigin };
     case 'createSucceeded':
       if (!creating) return state;
       return {
@@ -153,14 +151,13 @@ export function transition(
       };
     case 'createFailed': {
       if (!creating) return state;
-      const errorSeq = state.errorSeq + 1;
-      return { ...state, phase: 'idle', errorSeq, error: { seq: errorSeq } };
+      return { ...state, phase: 'idle', error: true };
     }
     case 'doneElapsed':
       return state.phase === 'copied' || state.phase === 'created'
         ? { ...state, phase: 'idle' }
         : state;
     case 'errorEnded':
-      return state.error === null ? state : { ...state, error: null };
+      return state.error ? { ...state, error: false } : state;
   }
 }

@@ -9,8 +9,6 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
-export const RECENT_MAIL_MS = 7 * DAY;
-
 const dateFormat = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
   month: 'short',
@@ -70,9 +68,4 @@ export function relativeShort(then: Date | null, now: Date): string {
   if (days < 30) return `${Math.floor(days / 7)}w`;
   if (days < 365) return `${Math.max(1, Math.floor(days / 30))}mo`;
   return `${Math.floor(days / 365)}y`;
-}
-
-/** Mail in the last 7 days: triggers the delete confirm (handoff §5.1, §8). */
-export function hasRecentMail(lastMessageAt: Date | null, now: Date): boolean {
-  return lastMessageAt !== null && now.getTime() - lastMessageAt.getTime() < RECENT_MAIL_MS;
 }

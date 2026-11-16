@@ -8,14 +8,14 @@ It prints one PASS / FAIL / SKIP line per check and exits non-zero if anything f
 land in <work-dir>.
 
 Usage:
-  pnpm build && python3 -I spikes/e2e_popup_list.py <work-dir> .output/firefox-mv3
+  pnpm build && python3 -I e2e/e2e_popup_list.py <work-dir> .output/firefox-mv3
 
 Uses its own profile (<work-dir>/profile) and Marionette port 2851; it never touches another Firefox.
 Side effect: the copy check really writes an address to the system clipboard (headless Firefox on
 macOS shares the pasteboard).
 
 How the real popup is driven (spike result, see spikes/REPORT.md section 5): the action is triggered
-from chrome context as in marionette_favicon.py; the popup's <browser> then gets a frame script that
+from chrome context as described in spikes/REPORT.md section 5, step 4; the popup's <browser> then gets a frame script that
 evaluates code in a Sandbox over the popup window (eval and new Function are blocked by the page CSP).
 """
 import base64, http.server, json, os, socket, statistics, struct, subprocess, sys, threading, time, traceback, zlib

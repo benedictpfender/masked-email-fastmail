@@ -39,14 +39,11 @@ const NO_VISIBLE: ReadonlyMap<string, boolean> = new Map();
 const BAR_TITLE = 'Fastmail didn’t accept the change. Show it to try again.';
 
 interface AppProps {
-  initialView?: View;
-  /** Preview only (like initialView): start with this alias in the Just created group. */
-  initialJustCreatedId?: string;
   /** Tests only: the dwell before an on-screen failure strip counts as seen (default 9 s). */
   seenAfterMs?: number | undefined;
 }
 
-export function App({ initialView, initialJustCreatedId, seenAfterMs }: AppProps = {}) {
+export function App({ seenAfterMs }: AppProps = {}) {
   const platform = usePlatform();
   const now = useNow();
   // First among the stored reads: the icons are the largest value, so their read starts first.
@@ -69,7 +66,7 @@ export function App({ initialView, initialJustCreatedId, seenAfterMs }: AppProps
   );
   const rows = useRowActions({ aliases, records: changes, recordsLoaded: changesLoaded });
   // The list shows the cache with the overlay applied; held rows stay until the view changes (R108).
-  const list = useListView(rows.aliases, initialJustCreatedId ?? null, {
+  const list = useListView(rows.aliases, null, {
     heldIds: rows.held,
     onViewChange: rows.onViewChange,
   });
@@ -132,13 +129,13 @@ export function App({ initialView, initialJustCreatedId, seenAfterMs }: AppProps
   useEffect(() => {
     if (!loaded || opened.current) return;
     opened.current = true;
-    setView(initialView ?? (connection.status === 'not-set-up' ? 'settings' : 'list'));
+    setView(connection.status === 'not-set-up' ? 'settings' : 'list');
     const { status, lastSyncedAt } = connection;
     const stale = lastSyncedAt === null || Date.now() - lastSyncedAt > STALE_AFTER_MS;
     if (status !== 'not-set-up' && !isSyncing(connection, Date.now()) && stale) {
       void platform.commands.sync();
     }
-  }, [loaded, connection, platform, initialView]);
+  }, [loaded, connection, platform]);
 
   // Auto-retry while a sync error is showing.
   const retrying = loaded && connection.status === 'sync-error';
