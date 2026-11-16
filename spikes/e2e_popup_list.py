@@ -18,7 +18,7 @@ How the real popup is driven (spike result, see spikes/REPORT.md section 5): the
 from chrome context as in marionette_favicon.py; the popup's <browser> then gets a frame script that
 evaluates code in a Sandbox over the popup window (eval and new Function are blocked by the page CSP).
 """
-import base64, http.server, json, os, socket, statistics, subprocess, sys, threading, time, traceback
+import base64, http.server, json, os, socket, statistics, struct, subprocess, sys, threading, time, traceback, zlib
 from pathlib import Path
 
 FIREFOX = "/Applications/Firefox.app/Contents/MacOS/firefox"
@@ -77,11 +77,42 @@ def big_fixture(n):
                          f"Note number {i} for testing", None if i % 5 == 0 else (i % 700) + 1, (i % 900) + 1))
     return out
 
+# PNG icons, made here with zlib and struct (no dependency): the 32 x 32 favicon the local server serves,
+# and about-2-KB noise icons for the open-time measurement.
+def make_png(w, h, pixel, channels=4):
+    def chunk(kind, data):
+        body = kind + data
+        return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body))
+    raw = b"".join(b"\x00" + b"".join(bytes(pixel(x, y)) for x in range(w)) for y in range(h))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6 if channels == 4 else 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+def png_url(png): return "data:image/png;base64," + base64.b64encode(png).decode()
+def png_dims(url):
+    raw = base64.b64decode(url.split(",", 1)[1]); assert raw[:8] == b"\x89PNG\r\n\x1a\n", "not a PNG"
+    return struct.unpack(">II", raw[16:24])
+FAVICON_PNG = make_png(32, 32, lambda x, y: (0, 90, 200, 255) if 8 <= x < 24 and 8 <= y < 24 else (255, 120, 0, 255))
+def noise_png(seed):
+    state = [seed * 2654435761 % 2**32 or 1]
+    def rnd():
+        state[0] ^= (state[0] << 13) & 0xFFFFFFFF; state[0] ^= state[0] >> 17; state[0] ^= (state[0] << 5) & 0xFFFFFFFF
+        return state[0] & 255
+    return png_url(make_png(25, 25, lambda x, y: (rnd(), rnd(), rnd()), channels=3))
+
+# Hosts of the icon checks. All resolve to the local server (network.dns.localDomains below); the server
+# answers by Host header. SVG_HOST's page links an SVG data: icon; every other host gets /favicon.ico.
+SVG_HOST, NOALIAS_HOST = "svgsite.example", "noalias.example"
+SVG_ICON = ("data:image/svg+xml," + "%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E"
+            "%3Crect width='16' height='16' fill='%23d33'/%3E%3Ccircle cx='8' cy='8' r='5' fill='%23fff'/%3E%3C/svg%3E")
+
 # A tiny local server, so a tab can have a github.com host (see network.dns.localDomains below).
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
+        if self.path == "/favicon.ico":
+            self.send_response(200); self.send_header("content-type", "image/png"); self.end_headers()
+            self.wfile.write(FAVICON_PNG); return
         self.send_response(200); self.send_header("content-type", "text/html"); self.end_headers()
-        self.wfile.write(b"<title>local</title><h1>local test page</h1>")
+        icon = f'<link rel="icon" href="{SVG_ICON}">' if self.headers.get("Host", "").startswith(SVG_HOST) else ""
+        self.wfile.write(f"<title>local</title>{icon}<h1>local test page</h1>".encode())
     def log_message(self, *a): pass
 server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
 server_port = server.server_address[1]
@@ -90,7 +121,7 @@ threading.Thread(target=server.serve_forever, daemon=True).start()
 (prof / "user.js").write_text(
     f'user_pref("marionette.port", {PORT});\n'
     'user_pref("browser.shell.checkDefaultBrowser", false);\n'
-    'user_pref("network.dns.localDomains", "login.github.com,github.com");\n'
+    f'user_pref("network.dns.localDomains", "login.github.com,github.com,{SVG_HOST},{NOALIAS_HOST}");\n'
     'user_pref("network.stricttransportsecurity.preloadlist", false);\n'
     'user_pref("dom.security.https_first", false);\n')
 proc = subprocess.Popen([FIREFOX, "--marionette", "--headless", "--no-remote", "--profile", str(prof)],
@@ -278,6 +309,23 @@ def close_popup():
     chrome(FIND_POPUP + "if (b) b.closest('panel').hidePopup();")
     wait_for(lambda: not chrome(FIND_POPUP + "return !!b;"), 3)
 
+def popup_screenshot(name):
+    """Screenshot of the popup panel: WebDriver:TakeScreenshot would capture the tab behind it, so the popup's <browser> draws itself."""
+    m.cmd("Marionette:SetContext", {"value": "chrome"})
+    try:
+        url = m.cmd("WebDriver:ExecuteAsyncScript", {"script": FIND_POPUP + """
+            const done = arguments[arguments.length - 1];
+            const r = b.getBoundingClientRect();
+            b.drawSnapshot(0, 0, r.width, r.height, 1, 'white').then((bmp) => {
+                const c = document.createElementNS('http://www.w3.org/1999/xhtml', 'canvas');
+                c.width = bmp.width; c.height = bmp.height; c.getContext('2d').drawImage(bmp, 0, 0);
+                done(c.toDataURL('image/png'));
+            }, (e) => done('ERR ' + e));
+        """, "args": []})["value"]
+    finally: m.cmd("Marionette:SetContext", {"value": "content"})
+    if url.startswith("ERR"): raise RuntimeError(url)
+    (work / f"{name}.png").write_bytes(base64.b64decode(url.split(",", 1)[1])); print("  shot", name, flush=True)
+
 try:
     m = M(); m.cmd("WebDriver:NewSession", {"capabilities": {}})
     addon = m.cmd("Addon:Install", {"path": str(ext), "temporary": True})["value"]
@@ -313,25 +361,9 @@ try:
         hidden = popup_eval("return document.querySelector('.alias-list__body').hidden;")
         check("site popup: the toggle collapses the site group", hidden is True, hidden)
         popup_eval("document.querySelector('.section-header__toggle').click(); return 1;"); time.sleep(0.3)
-        # Screenshot of the popup panel: WebDriver:TakeScreenshot would capture the tab behind it,
-        # so ask the popup's <browser> to draw itself.
-        try:
-            m.cmd("Marionette:SetContext", {"value": "chrome"})
-            url = m.cmd("WebDriver:ExecuteAsyncScript", {"script": FIND_POPUP + """
-                const done = arguments[arguments.length - 1];
-                const r = b.getBoundingClientRect();
-                b.drawSnapshot(0, 0, r.width, r.height, 1, 'white').then((bmp) => {
-                    const c = document.createElementNS('http://www.w3.org/1999/xhtml', 'canvas');
-                    c.width = bmp.width; c.height = bmp.height; c.getContext('2d').drawImage(bmp, 0, 0);
-                    done(c.toDataURL('image/png'));
-                }, (e) => done('ERR ' + e));
-            """, "args": []})["value"]
-            if url.startswith("ERR"): raise RuntimeError(url)
-            (work / "0-site-group-popup.png").write_bytes(base64.b64decode(url.split(",", 1)[1])); print("  shot 0-site-group-popup", flush=True)
+        try: popup_screenshot("0-site-group-popup")
         except Exception as exc:
             skip("site popup: screenshot of the popup panel", f"{type(exc).__name__}: {str(exc)[:120]}")
-        finally:
-            m.cmd("Marionette:SetContext", {"value": "content"})
         chrome(FIND_POPUP + "b.closest('panel').hidePopup();")
     run("site popup", site_group)
 
@@ -564,6 +596,122 @@ try:
         check("expand: the details are hidden again after collapsing", gone["hidden"] is True and not gone["offsetParent"] and gone["height"] == 0, gone)
     run("expand", expanded)
 
+    # ================= saved site icons, in the real popup (step 7) =================
+    # The popup sends icons/save after its first paint when the tab's site has a non-pending alias; the
+    # background rasterises and writes storage.local.icons. Storage is polled through the popup's own
+    # page (same extension storage), each poll ending as soon as the value appears. The background
+    # writes nothing without a connection.account (R138), so the seed is a connected state with an
+    # account and a fresh lastSyncedAt: the popup then starts no sync (a sync with no token would reset
+    # the connection to Not set up and race the save), which the first check verifies.
+    ICON_ALIASES = [BY_ID["gh-work"], BY_ID["gh-login"], BY_ID["gh-old"],
+                    alias("other-1", "plain.ash1001@fastmail.com", "enabled", "https://other.example", "Other site one", 3, 20),
+                    alias("other-2", "plain.elm1002@fastmail.com", "enabled", "https://www.other.example", "Other site two", 6, 30),
+                    alias("svg-1", "vivid.sky1003@fastmail.com", "enabled", f"https://{SVG_HOST}", "SVG icon site", 9, 40)]
+    def storage_get(key):
+        out = jsa("""const done = arguments[arguments.length - 1];
+            window.browser.storage.local.get(arguments[0]).then((r) => done(JSON.stringify(r[arguments[0]] ?? null)), (e) => done('ERR ' + e));""", key)
+        assert not str(out).startswith("ERR"), out
+        return json.loads(out)
+    def storage_remove(key):
+        out = jsa("""const done = arguments[arguments.length - 1];
+            window.browser.storage.local.remove(arguments[0]).then(() => done('ok'), (e) => done('ERR ' + e));""", key)
+        assert out == "ok", out
+    def stored_icons():
+        return popup_eval("return window.browser.storage.local.get('icons').then((r) => r.icons ?? null);")
+    def stored_icon(key):
+        return ((stored_icons() or {}).get("sites") or {}).get(key)
+    def tab_icon():
+        return chrome("return window.gBrowser.getIcon(window.gBrowser.selectedTab) || null;")
+    def tab_favicon_url():
+        """What the popup is told: tabs.query in the popup (the action grants activeTab)."""
+        return popup_eval("return window.browser.tabs.query({active: true, currentWindow: true}).then((t) => (t[0] && t[0].favIconUrl) || null);")
+    def popup_panel_open():
+        """The real popup panel (FIND_POPUP also matches the extension page when it is open as a tab)."""
+        return chrome(FIND_POPUP + "return !!(b && b.closest('panel'));")
+    def open_site_popup(site_host):
+        """Loads a page on a local host, waits for Firefox to have its icon, opens the real popup on it and waits for rows."""
+        if popup_panel_open(): close_popup()
+        m.cmd("WebDriver:Navigate", {"url": f"http://{site_host}:{server_port}/"})
+        if not wait_for(tab_icon, 8): raise RuntimeError(f"Firefox reported no icon for {site_host} within 8 s")
+        if open_popup() is None: raise RuntimeError("the action popup did not open")
+        if not wait_for(lambda: popup_eval("return !!document.querySelector('.alias-row')"), 8): raise RuntimeError("no rows in the popup")
+
+    ICON_ROWS = """
+        const t = (el) => el ? el.textContent.replace(/\\s+/g, ' ').trim() : null;
+        const loaded = (img) => !!img && img.complete && img.naturalWidth > 0;
+        return {
+          rows: [...document.querySelectorAll('.alias-row')].map(r => ({address: t(r.querySelector('.alias-row__address')),
+            img: !!r.querySelector('.site-tile img'), loaded: loaded(r.querySelector('.site-tile img')),
+            tile: t(r.querySelector('.site-tile')), src: (r.querySelector('.site-tile img') || {}).src || null})),
+          headers: [...document.querySelectorAll('.alias-list__group')].map(g => ({label: t(g.querySelector('.section-header__label')),
+            tile: !!g.querySelector('.section-header .site-tile'), img: !!g.querySelector('.section-header .site-tile img'),
+            loaded: loaded(g.querySelector('.section-header .site-tile img'))})),
+        };"""
+
+    def icons_in_popup():
+        open_popup_page(wait_rows=False)
+        forget_sort(); seed(ICON_ALIASES); storage_remove("icons")
+        seeded = storage_get("connection")
+        check("icons setup: the seeded connection is connected, with an account and no token", seeded["status"] == "connected" and seeded["account"] == "e2e@example.com" and storage_get("token") is None, seeded["status"])
+
+        # --- icons-saved
+        open_site_popup("login.github.com")
+        icon_url = tab_favicon_url()
+        check("icons-saved: the tab's favIconUrl is a data: URL (Firefox reports the cached icon)", bool(icon_url) and icon_url.startswith("data:"), (icon_url or "none")[:60])
+        got = wait_for(lambda: stored_icon("github.com"), 5, 0.1)
+        ok = isinstance(got, str) and got.startswith("data:image/png;base64,") and all(d <= 64 for d in png_dims(got))
+        check("icons-saved: icons.sites['github.com'] is a data:image/png;base64 URL of at most 64 x 64", ok, (got or "none")[:60])
+        if ok: check("icons-saved: ... stored at the source's own size, 32 x 32 (O49: never upscaled)", png_dims(got) == (32, 32), png_dims(got))
+        stored = stored_icons() or {}
+        check("icons-saved: icons.account is the connection's account and only github.com is stored", stored.get("account") == "e2e@example.com" and list(stored.get("sites", {})) == ["github.com"], stored.get("account"))
+        after = popup_eval("return window.browser.storage.local.get('connection').then((r) => r.connection);")
+        check("icons-saved: the seeded state started no sync (connection unchanged: connected, same lastSyncedAt, not syncing)",
+              after["status"] == "connected" and after["lastSyncedAt"] == seeded["lastSyncedAt"] and after["syncingSince"] is None, f"{after['status']}, lastSyncedAt {after['lastSyncedAt']}")
+
+        # --- icons-shown (reopen)
+        close_popup()
+        if open_popup() is None: raise RuntimeError("the action popup did not open")
+        wait_for(lambda: popup_eval("return !!document.querySelector('.alias-row')"), 8)
+        by_email = {a["email"]: a for a in ICON_ALIASES}
+        def shown():
+            r = popup_eval(ICON_ROWS)
+            gh = [x for x in r["rows"] if "github.com" in by_email[x["address"]]["forDomain"]]
+            return r if gh and all(x["loaded"] for x in gh) and next((h for h in r["headers"] if h["label"] == "github.com"), {}).get("loaded") else None
+        r = wait_for(shown, 5, 0.1) or popup_eval(ICON_ROWS)
+        gh_rows = [x for x in r["rows"] if "github.com" in by_email[x["address"]]["forDomain"]]
+        other_rows = [x for x in r["rows"] if "other.example" in by_email[x["address"]]["forDomain"]]
+        check("icons-shown: all 3 github.com rows contain an img that has loaded", len(gh_rows) == 3 and all(x["img"] and x["loaded"] for x in gh_rows), [(x["address"], x["img"], x["loaded"]) for x in gh_rows])
+        site_header = next((h for h in r["headers"] if h["label"] == "github.com"), None)
+        check("icons-shown: the github.com site header contains an img that has loaded", bool(site_header and site_header["img"] and site_header["loaded"]), site_header)
+        check("icons-shown: the 2 other.example rows contain no img (letter tile)", len(other_rows) == 2 and not any(x["img"] for x in other_rows), [(x["address"], x["tile"]) for x in other_rows])
+        check("icons-shown: the img is the stored PNG (the only src used is icons.sites['github.com'])", {x["src"] for x in gh_rows} == {stored_icon("github.com")}, len({x["src"] for x in gh_rows}))
+        try: popup_screenshot("8-icons-shown")
+        except Exception as exc: skip("icons-shown: screenshot of the popup panel", f"{type(exc).__name__}: {str(exc)[:120]}")
+
+        # --- icons-svg
+        open_site_popup(SVG_HOST)
+        svg_url = tab_favicon_url()
+        check("icons-svg: the SVG page's favIconUrl is a data:image/svg+xml URL", bool(svg_url) and svg_url.startswith("data:image/svg+xml"), (svg_url or "none")[:60])
+        got = wait_for(lambda: stored_icon(SVG_HOST), 5, 0.1)
+        ok = isinstance(got, str) and got.startswith("data:image/png;base64,")
+        check("icons-svg: the SVG host's icon is stored as a PNG of 64 x 64", ok and png_dims(got) == (64, 64), png_dims(got) if ok else (got or "none")[:60])
+        check("icons-svg: the stored map holds github.com and the SVG host, nothing else", sorted((stored_icons() or {}).get("sites", {})) == sorted(["github.com", SVG_HOST]), sorted((stored_icons() or {}).get("sites", {})))
+
+        # --- icons-no-alias
+        # Absence cannot be polled for (it would run a timer out, O44). Instead a witness save for another key is
+        # sent from the popup and awaited: the background answers once it has written, so the popup's own first-paint
+        # save (if the code wrongly sent one) has gone through by then, and only the witness may be new.
+        open_site_popup(NOALIAS_HOST)
+        witness = popup_eval("""return window.browser.tabs.query({active: true, currentWindow: true}).then((t) =>
+            window.browser.runtime.sendMessage({type: 'icons/save', key: 'witness.example', favIconUrl: t[0].favIconUrl}));""")
+        sites = (stored_icons() or {}).get("sites", {})
+        check("icons-no-alias: a host with no alias gets no icon key (the awaited witness save for another key is the only new entry)",
+              NOALIAS_HOST not in sites and "witness.example" in sites, sorted(sites))
+        close_popup()
+        open_popup_page(wait_rows=False)
+        storage_remove("icons"); seed(FIXTURE)
+    run("icons", icons_in_popup)
+
     # ================= open-to-paint with 500 aliases =================
     # Two measures, both first-contentful-paint (the App renders nothing until storage is read, so the
     # first painted content is the list):
@@ -587,35 +735,24 @@ try:
             runs.append(t)
             print(f"  tab {label} run {i+1}: FCP {t['fcp']} ms from navigation start, DOMContentLoaded {t['dcl']:.0f} ms, rows {t['rows']}", flush=True)
         return [r["fcp"] for r in runs if r["fcp"] is not None]
-    def measure_popup(label):
+    def measure_popup(label, runs=3):
         touch_connection()
         m.cmd("WebDriver:Navigate", {"url": f"http://login.github.com:{server_port}/"}); time.sleep(0.5)
         from_trigger, from_nav = [], []
-        for i in range(3):
+        for i in range(runs):
             t_epoch = open_popup()
             if t_epoch is None: raise RuntimeError("the action popup did not open")
             def ready():
                 r = popup_eval("""const fcp = performance.getEntriesByType('paint').find(p => p.name === 'first-contentful-paint');
-                    return {origin: performance.timeOrigin, fcp: fcp ? fcp.startTime : null, rows: document.querySelectorAll('.alias-row').length};""")
+                    return {origin: performance.timeOrigin, fcp: fcp ? fcp.startTime : null, rows: document.querySelectorAll('.alias-row').length, imgs: document.querySelectorAll('.site-tile img').length};""")
                 return r if r["rows"] > 0 and r["fcp"] is not None and r["origin"] >= t_epoch else None
             r = wait_for(ready, 10, 0.1)
             if not r: raise RuntimeError("the popup showed no first paint within 10 s")
             from_trigger.append(r["origin"] + r["fcp"] - t_epoch); from_nav.append(r["fcp"])
-            print(f"  popup {label} run {i+1}: first paint {from_trigger[-1]:.0f} ms after the trigger ({r['fcp']:.0f} ms after the popup document's navigation start), rows {r['rows']}", flush=True)
+            print(f"  popup {label} run {i+1}: first paint {from_trigger[-1]:.0f} ms after the trigger ({r['fcp']:.0f} ms after the popup document's navigation start), rows {r['rows']}, tile icons {r['imgs']}", flush=True)
             if label.startswith("500") and i == 0:
-                try:
-                    m.cmd("Marionette:SetContext", {"value": "chrome"})
-                    url = m.cmd("WebDriver:ExecuteAsyncScript", {"script": FIND_POPUP + """
-                        const done = arguments[arguments.length - 1];
-                        const r = b.getBoundingClientRect();
-                        b.drawSnapshot(0, 0, r.width, r.height, 1, 'white').then((bmp) => {
-                            const c = document.createElementNS('http://www.w3.org/1999/xhtml', 'canvas');
-                            c.width = bmp.width; c.height = bmp.height; c.getContext('2d').drawImage(bmp, 0, 0);
-                            done(c.toDataURL('image/png'));
-                        }, (e) => done('ERR ' + e));
-                    """, "args": []})["value"]
-                    if not url.startswith("ERR"): (work / "7b-timing-500-popup.png").write_bytes(base64.b64decode(url.split(",", 1)[1])); print("  shot 7b-timing-500-popup", flush=True)
-                finally: m.cmd("Marionette:SetContext", {"value": "content"})
+                try: popup_screenshot("7b-timing-500-popup")
+                except Exception as exc: print(f"  (no screenshot 7b-timing-500-popup: {type(exc).__name__}: {str(exc)[:100]})", flush=True)
             close_popup()
         return from_trigger, from_nav
     def timing():
@@ -642,6 +779,33 @@ try:
         else:
             skip("timing: extension page in a tab", "no first-contentful-paint entry")
     run("timing", timing)
+
+    # ================= open time with 300 saved icons (measurement, not a check; O40) =================
+    def icons_timing():
+        sites = {f"site{i}.example": noise_png(i) for i in range(299)}
+        sites["example.com"] = noise_png(299)   # the key the 500-alias fixture's rows all share (www.siteN.example.com)
+        size = statistics.mean(len(v) for v in sites.values())
+        without, with_icons = [], []
+        for pair in range(3):
+            for has_icons in (False, True):
+                open_popup_page(wait_rows=False)
+                wait_for(lambda: js("return !!(window.browser && window.browser.storage)"), 5)
+                forget_sort(); seed(big_fixture(500))
+                if has_icons:
+                    out = jsa("""const done = arguments[arguments.length - 1];
+                        window.browser.storage.local.set({icons: {account: 'e2e@example.com', sites: JSON.parse(arguments[0])}}).then(() => done('ok'), (e) => done('ERR ' + e));""", json.dumps(sites))
+                    assert out == "ok", out
+                else: storage_remove("icons")
+                trig, nav = measure_popup(f"pair {pair + 1}, {'300 icons' if has_icons else 'no icons'}", runs=1)
+                (with_icons if has_icons else without).append((trig[0], nav[0]))
+        open_popup_page(wait_rows=False)   # the measured tab was on a site page; storage is reachable from the extension page
+        wait_for(lambda: js("return !!(window.browser && window.browser.storage)"), 5)
+        storage_remove("icons")
+        rows = lambda xs, i: [round(x[i]) for x in xs]
+        record("INFO", "icons timing, 500 aliases, three interleaved pairs: first paint after the trigger, no icons vs 300 icons",
+               f"no icons {rows(without, 0)} median {statistics.median(rows(without, 0))} ms; 300 icons {rows(with_icons, 0)} median {statistics.median(rows(with_icons, 0))} ms; "
+               f"from the popup document's navigation start: no icons {rows(without, 1)}, 300 icons {rows(with_icons, 1)}; icon of {size:.0f} characters on average; the 500-alias rows all share the key example.com, so their tiles show the icon")
+    run("icons timing", icons_timing)
 
     skip("site group: keyboard and menu behaviour inside the real popup panel", "only DOM state and one toggle click were driven there; the keyboard checks ran in the extension page as a tab")
     skip("copy: system clipboard contents", "the copy check wrote to the real system pasteboard, but its contents are not read back")
