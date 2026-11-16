@@ -80,8 +80,8 @@
   display: flex;
   gap: 4px;
   align-items: center;
-  height: 20px;
-  padding: 0 6px;
+  height: var(--sort-chip-height);
+  padding: 0 var(--sort-chip-padding);
   border-radius: var(--radius-quiet);
   background: var(--chip-tint);
   color: var(--ink-2);

@@ -75,7 +75,7 @@
 }
 
 .create__spin {
-  animation: spin 0.8s linear infinite;
+  animation: spin var(--t-spin) linear infinite;
 }
 
 .create__chevron-icon {
@@ -267,7 +267,7 @@
   display: flex;
   align-items: center;
   gap: var(--create-line-icon-gap);
-  min-height: 30px;
+  min-height: var(--create-failure-height);
   padding: 0 var(--create-line-inset);
   border: 1px solid var(--danger-border);
   border-top: 0;
@@ -276,7 +276,7 @@
   color: var(--danger);
   font-size: var(--text-button);
   font-weight: 500;
-  animation: create-failure-fade 6s linear forwards;
+  animation: create-failure-fade var(--t-create-failure) linear forwards;
 }
 
 .create__failure svg {

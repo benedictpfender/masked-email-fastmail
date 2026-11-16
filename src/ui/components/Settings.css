@@ -10,7 +10,7 @@
   flex: none;
   align-items: center;
   gap: 4px;
-  height: 44px;
+  height: var(--settings-header-height);
   padding: 0 var(--settings-header-inset);
 }
 
@@ -51,10 +51,10 @@
 
 .settings__row {
   display: grid;
-  grid-template-columns: 92px minmax(0, 1fr);
+  grid-template-columns: var(--settings-label-width) minmax(0, 1fr);
   align-items: center;
-  min-height: 46px;
-  padding: 6px 12px;
+  min-height: var(--settings-row-height);
+  padding: var(--settings-row-padding-y) var(--settings-row-padding-x);
   column-gap: 8px;
 }
 
@@ -83,7 +83,7 @@
 .settings__dots {
   flex: 1;
   color: var(--ink-2);
-  letter-spacing: 2px;
+  letter-spacing: var(--dots-spacing);
 }
 
 /* A rejected token stays as dots until cleared; the red marks the token as the problem (§9). */
@@ -192,7 +192,7 @@
 }
 
 .settings__howto-title {
-  margin: 16px 0 6px;
+  margin: var(--section-gap) 0 var(--heading-gap);
   color: var(--ink-2);
   font-size: var(--text-small);
   font-weight: 600;
@@ -200,7 +200,7 @@
 
 .settings__howto {
   margin: 0;
-  padding-left: 18px;
+  padding-left: var(--list-indent);
   color: var(--ink-2);
   font-size: var(--text-small);
   line-height: 1.5;

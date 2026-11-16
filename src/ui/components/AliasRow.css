@@ -100,7 +100,7 @@
   position: relative; /* above the copy target */
   display: inline-flex;
   align-items: center;
-  height: 20px;
+  height: var(--badge-height);
   padding: 0 var(--quiet-padding);
   border-radius: var(--radius-chip);
   background: var(--badge-surface);
@@ -244,8 +244,8 @@
 .alias-row__lines {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 10px 12px 8px;
+  gap: var(--details-gap);
+  padding: var(--details-padding);
   color: var(--ink-2);
   font-size: var(--text-small);
 }

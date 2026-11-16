@@ -20,6 +20,7 @@ Views (file names in the output directory):
   10-funnel-menu          the funnel menu open
   11-undo-bar             the Undo bar after a quiet delete
   12-delete-question      the "Still getting mail" question with Delete anyway
+  13-create-domain-field  the domain line in field mode, with its clear button (text mode shows it in 04-create-text)
 
 Determinism (two runs of one build give byte-identical PNGs):
   - Times: a mail time is a whole number of days plus 12 hours before the run (or 6 hours), so the relative text
@@ -182,6 +183,13 @@ def v_create_field():
     popup_keys("Receipts")
     if not wait_for(lambda: ev(f"return document.querySelector({json.dumps(note + ' .create-line__input')})?.value === 'Receipts';"), 3):
         raise RuntimeError("the note was not typed")
+def v_create_domain_field():
+    v_create_text()
+    line = ".create__panel > .create__group:last-child .create-line"
+    click(line + " .create-line__text")
+    if not wait_for(lambda: exists(line + " .create-line__input") and ev("return (document.activeElement?.tagName || '') === 'INPUT';"), 3):
+        raise RuntimeError("the domain field did not open")
+    if not exists(line + " .create-line__clear"): raise RuntimeError("no clear button")
 def v_settings_connected(): fresh(); open_settings()
 def v_settings_rejected():
     conn = {**connection_fresh("invalid-token"), "errorDetail": "Fastmail rejected the token."}
@@ -221,6 +229,7 @@ VIEWS = [
     ("05-create-field", v_create_field), ("06-settings-connected", v_settings_connected),
     ("07-settings-rejected", v_settings_rejected), ("08-failure-strip", v_failure_strip), ("09-failure-bar", v_failure_bar),
     ("10-funnel-menu", v_funnel), ("11-undo-bar", v_undo), ("12-delete-question", v_delete_question),
+    ("13-create-domain-field", v_create_domain_field),
 ]
 
 def main():

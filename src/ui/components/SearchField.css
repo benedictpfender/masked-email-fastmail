@@ -50,7 +50,7 @@
   flex: none;
   gap: 5px;
   align-items: center;
-  height: 24px;
+  height: var(--search-chip-height);
   padding: 0 3px 0 8px;
   border-radius: var(--radius-chip);
   background: var(--accent-tint);
@@ -107,7 +107,7 @@
 .search-field__divider {
   flex: none;
   width: 1px;
-  height: 18px;
+  height: var(--divider-height);
   margin: 0 -3px 0 3px;
   background: var(--border);
 }
@@ -129,7 +129,7 @@
   display: flex;
   gap: 8px;
   align-items: center;
-  height: 30px;
+  height: var(--command-height);
   padding: 0 10px 0 8px;
   border-radius: var(--radius-quiet);
   font-size: var(--text-body);
