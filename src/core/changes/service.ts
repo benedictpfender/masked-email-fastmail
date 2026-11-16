@@ -1,6 +1,6 @@
 import { KEYS } from '../connection/state';
-import type { JmapClient, JmapSession } from '../jmap/client';
-import { JmapError } from '../jmap/errors';
+import type { JmapClient } from '../jmap/client';
+import { TOKEN_CHANGED, withSession } from '../connection/session';
 import type { Lock } from '../lock';
 import type { KeyValueStore } from '../platform';
 import type { MaskedEmail } from '../types';
@@ -74,27 +74,15 @@ export function createChangeService(deps: {
 
   /** Unlocked: the request. True only when Fastmail applied the patch. */
   async function send(token: string, request: ChangeRequest): Promise<boolean> {
-    // The token can be cleared or replaced while the request runs; nothing may then be written.
-    const isCurrent = async (): Promise<boolean> => (await store.get<string>(KEYS.token)) === token;
     try {
-      let session = await store.get<JmapSession>(KEYS.session);
-      if (session === undefined) {
-        session = await client.getSession(token);
-        if (!(await isCurrent())) return false;
-        await store.set({ [KEYS.session]: session });
-      }
-      let outcome;
-      try {
-        outcome = await client.updateMaskedEmail(session, token, request.id, request.patch);
-      } catch (error) {
-        // A stored session can be stale. A 401 means nothing was changed, so one retry
-        // with a fresh session cannot apply the change twice.
-        if (!(error instanceof JmapError) || error.kind !== 'unauthorized') throw error;
-        const fresh = await client.getSession(token);
-        if (!(await isCurrent())) return false;
-        await store.set({ [KEYS.session]: fresh });
-        outcome = await client.updateMaskedEmail(fresh, token, request.id, request.patch);
-      }
+      const outcome = await withSession(
+        { store, client },
+        token,
+        (session) => client.updateMaskedEmail(session, token, request.id, request.patch),
+        // A 401 changed nothing, so retrying cannot apply the change twice.
+        { retryFetchedSession: true },
+      );
+      if (outcome === TOKEN_CHANGED) return false;
       return outcome === 'updated';
     } catch {
       return false;

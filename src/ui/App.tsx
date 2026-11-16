@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { footerStatus } from '../core/connection/presentation';
+import { describeConnection } from '../core/connection/presentation';
 import {
   DEFAULT_ADDRESS_DOMAIN,
   INITIAL_CONNECTION,
@@ -331,7 +331,7 @@ export function App({ seenAfterMs }: AppProps = {}) {
         />
       )}
       <Footer
-        status={footerStatus(connection, now)}
+        status={describeConnection(connection, now).footer}
         onSync={syncFromFooter}
         onOpenSettings={() => setView('settings')}
         justSynced={justSynced}
