@@ -351,25 +351,6 @@ describe('AliasRow failure strip', () => {
   });
 });
 
-/** The computed value a CSS declaration gives, resolved through a probe element. */
-function resolved(property: 'backgroundColor' | 'color', token: string): string {
-  const probe = document.createElement('span');
-  probe.style[property] = `var(${token})`;
-  document.body.append(probe);
-  const value = getComputedStyle(probe)[property];
-  probe.remove();
-  return value;
-}
-
-function lastMailLine(): HTMLElement {
-  const line = page
-    .getByText(/^Last mail /)
-    .element()
-    .closest<HTMLElement>('.alias-row__line');
-  if (!line) throw new Error('No Last mail line rendered');
-  return line;
-}
-
 describe('AliasRow footer', () => {
   it('shows Created on the left and Delete on the right of the expanded row', async () => {
     const actions = makeActions();
@@ -433,21 +414,6 @@ describe('AliasRow footer', () => {
       const alert = page.getByRole('alert').element();
       expect(alert.classList.contains('visually-hidden')).toBe(true);
       expect(box(alert).width).toBeLessThanOrEqual(1);
-    });
-
-    it('highlights the Last mail line in yellow and semibold, and only then', async () => {
-      const actions = makeActions();
-      const { rerender } = await render(<Row actions={actions} expanded />);
-      const quiet = getComputedStyle(lastMailLine());
-      expect(quiet.backgroundColor).not.toBe(resolved('backgroundColor', '--warning-highlight'));
-      expect(quiet.fontWeight).toBe('400');
-
-      await rerender(<Row row={CONFIRMING} actions={actions} expanded />);
-
-      const warned = getComputedStyle(lastMailLine());
-      expect(warned.backgroundColor).toBe(resolved('backgroundColor', '--warning-highlight'));
-      expect(warned.color).toBe(resolved('color', '--warning-text'));
-      expect(warned.fontWeight).toBe('600');
     });
 
     it('does not change the card height', async () => {

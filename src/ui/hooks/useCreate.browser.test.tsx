@@ -4,6 +4,7 @@ import { renderHook } from 'vitest-browser-react';
 import type { ConnectionStatus } from '../../core/connection/state';
 import { buildCreateArgs, initialOptions } from '../../core/create/options';
 import type { CreateResult } from '../../core/create/service';
+import { REASON_DOMAIN } from '../../core/create/wording';
 import type { CreateArgs, MaskedEmail } from '../../core/types';
 import { useCreate } from './useCreate';
 
@@ -125,6 +126,20 @@ describe('useCreate origin', () => {
   });
 });
 
+describe('useCreate pressing Create when it is disabled', () => {
+  it('sends nothing and flags the domain when the domain is invalid', async () => {
+    const hook = await setup();
+    await hook.act(() => {
+      hook.result.current.onTypeDomain('nodot');
+    });
+    expect(hook.result.current.view.disabledReason).toBe(REASON_DOMAIN);
+    await startCreate(hook);
+    expect(hook.createAlias).not.toHaveBeenCalled();
+    expect(hook.result.current.phase).toBe('idle');
+    expect(hook.result.current.domainFlagged).toBe(true);
+  });
+});
+
 describe('useCreate creating an alias', () => {
   it('goes idle, creating, copied once the address reached the clipboard', async () => {
     const hook = await setup();
@@ -197,6 +212,15 @@ describe('useCreate creating an alias', () => {
       await vi.advanceTimersByTimeAsync(1);
     });
     expect(hook.result.current.phase).toBe('idle');
+  });
+
+  it('ignores a second press in the same tick', async () => {
+    const hook = await setup();
+    await hook.act(() => {
+      hook.result.current.onCreate();
+      hook.result.current.onCreate();
+    });
+    expect(hook.createAlias).toHaveBeenCalledTimes(1);
   });
 });
 

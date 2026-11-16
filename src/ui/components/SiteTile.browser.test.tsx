@@ -127,6 +127,7 @@ describe('SiteTile', () => {
     expect(getComputedStyle(img).opacity).toBe('1');
   });
 
+  // Guarantee: decode races
   it('an img that fails to load falls back to the letter tile', async () => {
     const { container } = await render(
       <SiteTile size="row" letter="G" colour={TILE_COLOUR} icon={BROKEN} muted={false} />,
@@ -138,6 +139,7 @@ describe('SiteTile', () => {
     expect(tile.dataset.coloured).toBe('true');
   });
 
+  // Guarantee: decode races
   it('a new icon after an error tries the img again', async () => {
     const { container, rerender } = await render(
       <SiteTile size="row" letter="G" colour={TILE_COLOUR} icon={BROKEN} muted={false} />,

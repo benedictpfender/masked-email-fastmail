@@ -284,7 +284,7 @@ describe('the failure bar in the popup (R121 to R123)', () => {
 
   it('a strip appearing elsewhere leaves the bar and the on-screen dwell timer alone', async () => {
     const SEEN_AFTER = 1_500;
-    const elsewhere = (id: string) => makeAlias({ id: id, forDomain: 'https://example.org' });
+    const elsewhere = (id: string) => makeAlias({ id, forDomain: 'https://example.org' });
     const { storage, markSeen, markedAt } = await renderApp({
       aliases: [
         makeAlias({ id: 'github.x7p2q' }),
@@ -949,6 +949,26 @@ describe('saved site icons in the popup (O46, O47, O52, R140 to R142)', () => {
     await expect.element(page.getByRole('button', { name: /^(Copied|Created)/ })).toBeVisible();
     await settle();
     expect(saveIcon).toHaveBeenCalledTimes(1);
+  });
+
+  it('a create whose domain was edited to another site sends nothing', async () => {
+    const favIconUrl = makePng(16, 'rgb(9, 9, 9)');
+    const { saveIcon } = await renderApp({
+      aliases: [],
+      records: {},
+      origin: 'https://newsite.org',
+      favIconUrl,
+    });
+    await userEvent.click(page.getByRole('button', { name: 'Alias options' }));
+    await userEvent.click(page.getByRole('button', { name: /^Edit linked domain/ }));
+    await userEvent.fill(page.getByRole('textbox', { name: 'Linked domain' }), 'example.org');
+    await userEvent.keyboard('{Enter}');
+
+    await userEvent.click(page.getByRole('button', { name: /^Create / }));
+
+    await expect.element(page.getByRole('button', { name: /^(Copied|Created)/ })).toBeVisible();
+    await settle();
+    expect(saveIcon).not.toHaveBeenCalled();
   });
 
   it('an icons write arriving while open swaps the letter for the icon', async () => {

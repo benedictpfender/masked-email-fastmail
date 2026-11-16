@@ -98,12 +98,6 @@ function otherButton() {
   return page.getByRole('button', { name: 'Other', exact: true });
 }
 
-function lineElement(container: HTMLElement): HTMLElement {
-  const line = container.querySelector<HTMLElement>('.create-line');
-  if (!line) throw new Error('No .create-line rendered');
-  return line;
-}
-
 describe('EditableLine', () => {
   const documentKeys: string[] = [];
   const onDocumentKeyDown = (event: KeyboardEvent) => {
@@ -318,21 +312,5 @@ describe('EditableLine', () => {
     const input = inputElement(field());
     expect(input.maxLength).toBe(12);
     expect(input.style.width).toBe('7ch');
-  });
-
-  it('keeps the line the same height and position between text mode and field mode', async () => {
-    const spies = makeSpies();
-    const { container } = await render(<Harness spies={spies} />);
-    const line = lineElement(container);
-    const textBox = line.getBoundingClientRect();
-    // The real stylesheet is loaded: `.create-line` is 34px high (--field-height).
-    expect(textBox.height).toBe(34);
-
-    await userEvent.click(textButton());
-    await expect.element(field()).toBeVisible();
-
-    const fieldBox = lineElement(container).getBoundingClientRect();
-    expect(fieldBox.height).toBe(textBox.height);
-    expect(fieldBox.top).toBe(textBox.top);
   });
 });

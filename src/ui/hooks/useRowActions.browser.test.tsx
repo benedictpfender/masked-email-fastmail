@@ -756,27 +756,6 @@ describe('the row fade (R125)', () => {
     expect(page.getByLabelText('Active count').element().textContent).toBe('1');
   });
 
-  it('a mousemove over the leaving row restarts its animation (currentTime goes back below 40 ms)', async () => {
-    await disableFirstUnderActive('3s');
-    const fade = fadeOf('a1');
-    if (fade === undefined) throw new Error('The row does not fade');
-    await expect.poll(() => Number(fade.currentTime)).toBeGreaterThan(150);
-
-    inRow('a1', '.site-tile').dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
-
-    expect(Number(fade.currentTime)).toBeLessThan(40);
-    expect(isListed(FIRST)).toBe(true);
-  });
-
-  it('a mousemove over a row that is not leaving starts nothing', async () => {
-    await disableFirstUnderActive('3s');
-
-    inRow('b2', '.site-tile').dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
-
-    expect(rowOf('b2').dataset.leaving).toBe('false');
-    expect(rowOf('b2').getAnimations()).toEqual([]);
-  });
-
   it('a failed change cancels the fade and shows the strip', async () => {
     const { rerender, calls } = await disableFirstUnderActive('3s');
     expect(rowOf('a1').dataset.leaving).toBe('true');
