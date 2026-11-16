@@ -8,14 +8,9 @@ and the seen flag, a failure seen or unseen when the popup is reopened). No chec
 The background talks to a local HTTPS server that stands in for api.fastmail.com: the extension's host
 check is untouched and the shipped extension has no test hook.
 
-How the fake is reached (spike result, see spikes/REPORT.md section 6):
-  - openssl (CLI) makes a throwaway CA and a leaf certificate for api.fastmail.com inside <work-dir>/certs;
-  - the profile sets network.dns.localDomains=api.fastmail.com (resolves to 127.0.0.1) and
-    network.socket.forcePort="443=<port>" (https://api.fastmail.com/ goes to the fake's port);
-  - the CA is trusted from chrome context (nsIX509CertDB.addCertFromBase64) in this script's own profile only.
-The fake serves GET /jmap/session and POST /jmap/api/ (MaskedEmail/get and MaskedEmail/set create + update).
-It logs every update body with its start and end time, and its answer is switchable per check (updated,
-notUpdated, HTTP 500, a hang) with a delay.
+The fake (lib.Fake; how it is reached is described in lib.py, spikes/REPORT.md section 6) logs every update
+body with its start and end time, and its answer is switchable per check (updated, notUpdated, HTTP 500, a
+hang) with a delay.
 
 It prints one PASS / FAIL / SKIP line per check and exits non-zero if anything failed. Screenshots land
 in <work-dir>.
@@ -30,37 +25,21 @@ Side effects: no check clicks a copy target, but a click that lands on one would
 (@fastmail.com) to the system clipboard, which headless Firefox on macOS shares with the host (P9). The run
 creates a throwaway CA that exists only in <work-dir> and is trusted only in this script's own Firefox profile.
 
-The real popup is driven as in e2e_popup_create.py (frame script plus a Sandbox over the popup window).
+The real popup is driven by the helpers in lib.py (frame script plus a Sandbox over the popup window).
 Every mouse path uses real pointer input (R98): Marionette pointer actions, in content context for a tab and
 in chrome context (offset by the popup's browser element) for the popup; never element.click(). Typing and Enter inside the popup are real key events from an nsITextInputProcessor. A real Esc
 in the popup never reaches the page (the panel closes first), so the note editor's Esc is checked in a tab
 where Esc is a real key event.
 """
-import base64, copy, http.server, json, os, socket, ssl, subprocess, sys, threading, time, traceback
-from pathlib import Path
+import json, os, sys, time
+sys.dont_write_bytecode = True  # no __pycache__ next to the scripts
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import lib
+from lib import (ENTER, ESC, ACCOUNT, CAPABILITY, FIND_POPUP, TOKEN, Fake, Popup, Tab, active, alias, attr, check, chrome,
+                 close_popup, connection_fresh, enter_token, ev, exists, focus, info, js, keys, open_popup, popup_open_now,
+                 run, shot_popup, storage_get, storage_get_ui, storage_set, text_of, to_ext_page, wait_for)
 
-FIREFOX = "/Applications/Firefox.app/Contents/MacOS/firefox"
 PORT = 2855
-work = Path(sys.argv[1]); ext = Path(sys.argv[2]).resolve()
-ONLY = set(sys.argv[3:])
-prof = work / "profile"; prof.mkdir(parents=True, exist_ok=True)
-certs = work / "certs"; certs.mkdir(parents=True, exist_ok=True)
-
-# Keys for WebDriver actions (content keyboard) and their DOM key codes (popup keyboard).
-ENTER, ESC, DOWN, UP, BACKSPACE, TAB = "", "", "", "", "", ""
-KEYCODES = {ENTER: 13, ESC: 27, DOWN: 40, UP: 38, BACKSPACE: 8, TAB: 9}
-
-TOKEN = "fmu1-e2e-fake-token-0000000000000000"
-CAPABILITY = "https://www.fastmail.com/dev/maskedemail"
-ACCOUNT = "u1"
-
-NOW = int(time.time() * 1000)
-def iso(ms): return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(ms / 1000))
-def ago(hours): return None if hours is None else iso(NOW - int(hours * 3_600_000))
-
-def alias(key, email, state, domain, note, mail_h, created_d):
-    return {"id": key, "email": email, "state": state, "forDomain": domain, "description": note,
-            "lastMessageAt": ago(mail_h), "createdAt": ago(created_d * 24), "createdBy": "e2e", "url": None}
 
 # gh-work has mail 2 h ago (a delete asks first), gh-old is disabled with no mail, q-on / q-none are enabled
 # with no mail in the last 7 days (a quiet delete), amazon / netflix are the two aliases of the in-flight checks,
@@ -79,177 +58,9 @@ FIXTURE = [
     alias("pending", "new.pond0001@fastmail.com", "pending", "https://github.com", "Pending hidden", None, 1),
 ] + [alias(f"b{i}", f"user.alias{i:04d}@fastmail.com", "enabled", f"https://www.site{i % 20}.example.com", f"Note number {i}",
            (i % 300) + 3, (i % 700) + 1) for i in range(20)]
+FAKE = Fake(FIXTURE)
 
-# ---------------------------------------------------------------- throwaway CA + leaf (openssl CLI)
-def openssl(*args):
-    subprocess.run(["openssl", *args], check=True, cwd=certs, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-for stale in certs.glob("*"): stale.unlink()
-openssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "ca.key", "-out", "ca.pem", "-days", "2",
-        "-subj", "/CN=masked-email e2e throwaway CA", "-addext", "basicConstraints=critical,CA:TRUE",
-        "-addext", "keyUsage=critical,keyCertSign,cRLSign")
-openssl("req", "-newkey", "rsa:2048", "-nodes", "-keyout", "leaf.key", "-out", "leaf.csr", "-subj", "/CN=api.fastmail.com")
-(certs / "ext.cnf").write_text("subjectAltName=DNS:api.fastmail.com\nbasicConstraints=CA:FALSE\n"
-                               "keyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\n")
-openssl("x509", "-req", "-in", "leaf.csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-CAcreateserial", "-out", "leaf.pem",
-        "-days", "2", "-extfile", "ext.cnf")
-CA_DER_B64 = base64.b64encode(subprocess.run(["openssl", "x509", "-in", str(certs / "ca.pem"), "-outform", "DER"],
-                                             capture_output=True, check=True).stdout).decode()
-
-# ---------------------------------------------------------------- the fake Fastmail
-class Fake:
-    """State of the fake, mutated from the script thread and read by the request threads."""
-    def __init__(s): s.reset()
-    def reset(s):
-        s.aliases = copy.deepcopy(FIXTURE)
-        s.update_mode = "updated"      # updated | notUpdated | http500 | hang
-        s.update_delay = 0.0           # seconds before an updated / notUpdated / 500 answer
-        s.hang_s = 15.0
-        s.get_delay = 0.0              # seconds a MaskedEmail/get is held (after it reads its list)
-        s.force_status = None          # e.g. 401: every request answers it
-        s.updates = []                 # {"t": start, "end": answered or None, "body": parsed JSON, "update": {id: patch}, "auth": header}
-        s.gets = []                    # {"start": ..., "end": ...}
-        s.sessions = []                # {"t": ..., "auth": header}
-        s.others = []                  # any MaskedEmail/set that is not an update (there should be none)
-        s.bad_auth = 0
-FAKE = Fake()
-
-class Handler(http.server.BaseHTTPRequestHandler):
-    def send_json(s, code, obj):
-        raw = json.dumps(obj).encode()
-        try:
-            s.send_response(code); s.send_header("content-type", "application/json"); s.send_header("content-length", str(len(raw)))
-            s.end_headers(); s.wfile.write(raw)
-        except (BrokenPipeError, ConnectionResetError): pass  # the client timed out and hung up
-    def authed(s):
-        if s.headers.get("Authorization") != f"Bearer {TOKEN}": FAKE.bad_auth += 1
-        if FAKE.force_status:
-            s.send_json(FAKE.force_status, {"type": "forced"}); return False
-        return True
-    def do_GET(s):
-        if s.path != "/jmap/session": s.send_json(404, {}); return
-        FAKE.sessions.append({"t": time.time(), "auth": s.headers.get("Authorization")})
-        if not s.authed(): return
-        s.send_json(200, {"apiUrl": "https://api.fastmail.com/jmap/api/", "username": "e2e@example.com",
-                          "capabilities": {"urn:ietf:params:jmap:core": {}, CAPABILITY: {}},
-                          "primaryAccounts": {CAPABILITY: ACCOUNT}})
-    def do_POST(s):
-        raw = s.rfile.read(int(s.headers.get("content-length", 0))).decode()
-        if s.path != "/jmap/api/": s.send_json(404, {}); return
-        body = json.loads(raw)
-        method, args, _ = body["methodCalls"][0]
-        if method == "MaskedEmail/get":
-            record = {"start": time.time(), "end": None}; FAKE.gets.append(record)
-            if not s.authed(): record["end"] = time.time(); return
-            snapshot = copy.deepcopy(FAKE.aliases)  # read at the start, so a delay returns a stale list
-            if FAKE.get_delay: time.sleep(FAKE.get_delay)
-            s.send_json(200, {"methodResponses": [["MaskedEmail/get", {"accountId": ACCOUNT, "list": snapshot}, "0"]]})
-            record["end"] = time.time(); return
-        if method == "MaskedEmail/set" and "update" in args:
-            record = {"t": time.time(), "end": None, "body": body, "update": args["update"], "auth": s.headers.get("Authorization")}
-            FAKE.updates.append(record)
-            try:
-                if not s.authed(): return
-                mode = FAKE.update_mode
-                if mode == "hang":
-                    time.sleep(FAKE.hang_s); s.send_json(500, {}); return
-                if FAKE.update_delay: time.sleep(FAKE.update_delay)
-                if mode == "http500": s.send_json(500, {"type": "serverFail"}); return
-                updated, not_updated = {}, {}
-                for uid, patch in args["update"].items():
-                    target = next((a for a in FAKE.aliases if a["id"] == uid), None)
-                    if mode == "notUpdated" or target is None:
-                        not_updated[uid] = {"type": "notFound" if target is None else "invalidProperties", "description": "e2e says no"}
-                    else:
-                        target.update({k: v for k, v in patch.items() if k in ("state", "description")}); updated[uid] = None
-                result = {"accountId": ACCOUNT}
-                if updated: result["updated"] = updated
-                if not_updated: result["notUpdated"] = not_updated
-                s.send_json(200, {"methodResponses": [["MaskedEmail/set", result, "0"]]}); return
-            finally:
-                record["end"] = time.time()
-        if method == "MaskedEmail/set":
-            FAKE.others.append(body)
-        s.send_json(200, {"methodResponses": [["error", {"type": "unknownMethod"}, "0"]]})
-    def log_message(s, *a): pass
-
-fake_server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-fake_server.daemon_threads = True
-tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); tls.load_cert_chain(certs / "leaf.pem", certs / "leaf.key")
-fake_server.socket = tls.wrap_socket(fake_server.socket, server_side=True)
-fake_port = fake_server.server_address[1]
-threading.Thread(target=fake_server.serve_forever, daemon=True).start()
-
-(prof / "user.js").write_text(
-    f'user_pref("marionette.port", {PORT});\n'
-    'user_pref("browser.shell.checkDefaultBrowser", false);\n'
-    'user_pref("network.dns.localDomains", "api.fastmail.com");\n'
-    f'user_pref("network.socket.forcePort", "443={fake_port}");\n'
-    'user_pref("network.stricttransportsecurity.preloadlist", false);\n'
-    'user_pref("dom.security.https_first", false);\n')
-proc = subprocess.Popen([FIREFOX, "--marionette", "--headless", "--no-remote", "--profile", str(prof)],
-    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={**os.environ, "MOZ_REMOTE_ALLOW_SYSTEM_ACCESS": "1"})
-
-class M:
-    def __init__(s):
-        for _ in range(60):
-            try: s.sock = socket.create_connection(("127.0.0.1", PORT)); break
-            except OSError: time.sleep(0.5)
-        s.buf = b""; s.i = 0; s.read()
-    def read(s):
-        while b":" not in s.buf: s.buf += s.sock.recv(65536)
-        n, rest = s.buf.split(b":", 1); n = int(n)
-        while len(rest) < n: rest += s.sock.recv(1 << 20)
-        s.buf = rest[n:]; return json.loads(rest[:n])
-    def cmd(s, name, p=None):
-        s.i += 1; d = json.dumps([0, s.i, name, p or {}]).encode()
-        s.sock.sendall(str(len(d)).encode() + b":" + d)
-        _, _, e, r = s.read()
-        if e: raise RuntimeError(f"{name}: {e.get('message')}")
-        return r
-
-results = []  # (status, name, detail)
-def record(status, name, detail=""):
-    results.append((status, name, detail))
-    shown = str(detail) if len(str(detail)) <= 240 else str(detail)[:240] + "..."
-    print(f"{status} {name}" + (f"  [{shown}]" if detail else ""), flush=True)
-def check(name, ok, detail=""): record("PASS" if ok else "FAIL", name, "" if ok and not detail else str(detail))
-def skip(name, why): record("SKIP", name, why)
-def info(name, detail): record("INFO", name, detail)
-
-def run(name, fn):
-    """Runs a group of checks; an exception is a FAIL of the group, not the end of the run."""
-    if ONLY and name not in ONLY: return
-    print(f"-- {name}", flush=True)
-    try: fn()
-    except Exception as exc:
-        record("FAIL", f"{name}: raised", f"{type(exc).__name__}: {exc}")
-        traceback.print_exc(limit=4)
-
-m = None
-host = None
-addon = None
-
-def wait_for(fn, timeout=5.0, step=0.05):
-    end = time.time() + timeout; last = None
-    while time.time() < end:
-        last = fn()
-        if last: return last
-        time.sleep(step)
-    return last
-
-# ---------------------------------------------------------------- content context (extension page as a tab)
-def js(script, *args):
-    return m.cmd("WebDriver:ExecuteScript", {"script": script, "args": list(args)})["value"]
-def jsa(script, *args):
-    return m.cmd("WebDriver:ExecuteAsyncScript", {"script": script, "args": list(args)})["value"]
-def tab_keys(*seq):
-    """Real key events to the focused element of the tab. Each item is one key or a string of characters."""
-    actions = []
-    for item in seq:
-        for ch in item:
-            actions += [{"type": "keyDown", "value": ch}, {"type": "keyUp", "value": ch}]
-    m.cmd("WebDriver:PerformActions", {"actions": [{"type": "key", "id": "kb", "actions": actions}]})
-    m.cmd("WebDriver:ReleaseActions")
+# ---------------------------------------------------------------- real pointer input, in the tab and in the popup
 def pointer_actions(steps, dx=0, dy=0):
     actions = []
     for kind, x, y in steps:
@@ -259,144 +70,19 @@ def pointer_actions(steps, dx=0, dy=0):
     return {"actions": [{"type": "pointer", "id": "mouse", "parameters": {"pointerType": "mouse"}, "actions": actions}]}
 def tab_mouse(steps):
     """Real pointer actions in the tab; steps are ('move' | 'down' | 'up', x, y) in viewport pixels."""
-    m.cmd("WebDriver:PerformActions", pointer_actions(steps)); m.cmd("WebDriver:ReleaseActions")
-
-def storage_set(data):
-    out = jsa("""const done = arguments[arguments.length - 1];
-        window.browser.storage.local.set(JSON.parse(arguments[0])).then(() => done('ok'), (e) => done('ERR ' + e));""", json.dumps(data))
-    assert out == "ok", out
-def storage_get(key):
-    """From the extension page opened as a tab."""
-    out = jsa("""const done = arguments[arguments.length - 1];
-        window.browser.storage.local.get(arguments[0]).then((r) => done(JSON.stringify(r[arguments[0]] ?? null)), (e) => done('ERR ' + e));""", key)
-    assert not str(out).startswith("ERR"), out
-    return json.loads(out)
-def connection_fresh(status="connected"):
-    return {"status": status, "account": "e2e@example.com", "lastSyncedAt": int(time.time() * 1000),
-            "syncingSince": None, "errorDetail": None}
-
-# ---------------------------------------------------------------- chrome context (the real action popup)
-FRAME_SCRIPT = r"""
-if (!this.__e2eLoaded) { this.__e2eLoaded = true;
-addMessageListener('e2e:eval', async (msg) => {
-  let value, error = null;
-  try {
-    const Cu = Components.utils;
-    const sb = Cu.Sandbox(content, {sandboxPrototype: content, wantXrays: false});
-    value = await Cu.evalInSandbox('(function(){' + msg.data.code + '})()', sb);
-    if (value !== undefined && value !== null && typeof value === 'object') value = JSON.parse(JSON.stringify(value));
-  } catch (e) { error = String(e); }
-  sendAsyncMessage('e2e:result', {id: msg.data.id, value: value === undefined ? null : value, error});
-});
-}
-"""
-FIND_POPUP = "const b = [...document.querySelectorAll('browser')].find(b => b.currentURI && b.currentURI.spec.endsWith('popup.html') && b.closest('panel'));"
-def chrome(script, *args):
-    m.cmd("Marionette:SetContext", {"value": "chrome"})
-    try: return m.cmd("WebDriver:ExecuteScript", {"script": script, "args": list(args)})["value"]
-    finally: m.cmd("Marionette:SetContext", {"value": "content"})
-def popup_msg(name, done_name, payload):
-    m.cmd("Marionette:SetContext", {"value": "chrome"})
-    try:
-        r = m.cmd("WebDriver:ExecuteAsyncScript", {"script": FIND_POPUP + """
-            const done = arguments[arguments.length - 1];
-            const id = Math.random(); const mm = b.messageManager;
-            const doneName = arguments[2];
-            const l = (msg) => { if (msg.data.id !== id) return; mm.removeMessageListener(doneName, l); done(msg.data); };
-            mm.addMessageListener(doneName, l);
-            mm.sendAsyncMessage(arguments[1], Object.assign({id}, arguments[0]));
-        """, "args": [payload, name, done_name]})["value"]
-    finally: m.cmd("Marionette:SetContext", {"value": "content"})
-    if r["error"]: raise RuntimeError(r["error"])
-    return r.get("value")
-def popup_eval(code): return popup_msg("e2e:eval", "e2e:result", {"code": code})
+    lib.m.cmd("WebDriver:PerformActions", pointer_actions(steps)); lib.m.cmd("WebDriver:ReleaseActions")
 def popup_mouse(steps):
     """Real pointer actions on the popup: Marionette's pointer actions in chrome context, with the popup's
     browser element as the offset in the chrome window (the popup's page coordinates are relative to it).
     The page sees trusted pointer/mouse/click events (checked by a probe that logs isTrusted)."""
     left, top = chrome(FIND_POPUP + "const r = b.getBoundingClientRect(); return [r.left, r.top];")
-    m.cmd("Marionette:SetContext", {"value": "chrome"})
+    lib.m.cmd("Marionette:SetContext", {"value": "chrome"})
     try:
-        m.cmd("WebDriver:PerformActions", pointer_actions(steps, left, top)); m.cmd("WebDriver:ReleaseActions")
-    finally: m.cmd("Marionette:SetContext", {"value": "content"})
-def popup_keys(*seq):
-    """Real key events into the popup's focused element, through an nsITextInputProcessor on the browser window."""
-    items = []
-    for item in seq:
-        for ch in item:
-            if ch in KEYCODES:
-                name = {ENTER: "Enter", ESC: "Escape", DOWN: "ArrowDown", UP: "ArrowUp", BACKSPACE: "Backspace", TAB: "Tab"}[ch]
-                items.append([name, name, KEYCODES[ch]])
-            elif ch.isalpha(): items.append([ch, "Key" + ch.upper(), 0])
-            elif ch.isdigit(): items.append([ch, "Digit" + ch, 0])
-            else: items.append([ch, "", 0])
-    chrome(FIND_POPUP + """
-        Services.focus.setFocus(b, Services.focus.FLAG_BYKEY);
-        const tip = Cc['@mozilla.org/text-input-processor;1'].createInstance(Ci.nsITextInputProcessor);
-        tip.beginInputTransactionForTests(window);
-        for (const [key, code, keyCode] of arguments[0]) {
-          const ev = new KeyboardEvent('', keyCode ? {key, code, keyCode} : {key, code});
-          tip.keydown(ev); tip.keyup(ev);
-        }
-        return 1;""", items)
-
-def popup_open_now():
-    return bool(chrome(FIND_POPUP + "return !!b;"))
-def open_popup():
-    """Triggers the browser action on the current tab. Returns the epoch ms just before the trigger, or None."""
-    t_epoch = chrome("""
-        const { ExtensionParent } = ChromeUtils.importESModule('resource://gre/modules/ExtensionParent.sys.mjs');
-        const ext = ExtensionParent.GlobalManager.getExtension(arguments[0]);
-        const t = Date.now();
-        ExtensionParent.apiManager.global.browserActionFor(ext).triggerAction(window);
-        return t;
-    """, addon)
-    if not wait_for(popup_open_now, 8): return None
-    chrome(FIND_POPUP + "b.messageManager.loadFrameScript('data:,' + encodeURIComponent(arguments[0]), false);", FRAME_SCRIPT)
-    return t_epoch
-def close_popup():
-    chrome(FIND_POPUP + "if (b) b.closest('panel').hidePopup();")
-    wait_for(lambda: not popup_open_now(), 3)
-
-def shot_popup(name):
-    """Screenshot of the popup panel (WebDriver:TakeScreenshot would capture the tab behind it)."""
-    try:
-        m.cmd("Marionette:SetContext", {"value": "chrome"})
-        url = m.cmd("WebDriver:ExecuteAsyncScript", {"script": FIND_POPUP + """
-            const done = arguments[arguments.length - 1];
-            const r = b.getBoundingClientRect();
-            b.drawSnapshot(0, 0, r.width, r.height, 1, 'white').then((bmp) => {
-                const c = document.createElementNS('http://www.w3.org/1999/xhtml', 'canvas');
-                c.width = bmp.width; c.height = bmp.height; c.getContext('2d').drawImage(bmp, 0, 0);
-                done(c.toDataURL('image/png'));
-            }, (e) => done('ERR ' + e));
-        """, "args": []})["value"]
-        if url.startswith("ERR"): raise RuntimeError(url)
-        (work / f"{name}.png").write_bytes(base64.b64decode(url.split(",", 1)[1])); print("  shot", name, flush=True)
-    except Exception as exc:
-        print(f"  (no screenshot {name}: {type(exc).__name__}: {str(exc)[:100]})", flush=True)
-    finally: m.cmd("Marionette:SetContext", {"value": "content"})
-
-# ---------------------------------------------------------------- the two places the UI is driven: the popup and a tab
-class Popup:
-    name = "popup"
-    ev = staticmethod(popup_eval)
-    keys = staticmethod(popup_keys)
-    mouse = staticmethod(popup_mouse)
-class Tab:
-    name = "tab"
-    ev = staticmethod(lambda code: js(code))
-    keys = staticmethod(tab_keys)
-    mouse = staticmethod(tab_mouse)
-T = Popup  # the current target
-
-def ev(code): return T.ev(code)
-def exists(css): return ev(f"return !!document.querySelector({json.dumps(css)});")
-def text_of(css): return ev(f"const e = document.querySelector({json.dumps(css)}); return e ? e.textContent.replace(/\\s+/g, ' ').trim() : null;")
-def attr(css, name): return ev(f"const e = document.querySelector({json.dumps(css)}); return e ? e.getAttribute({json.dumps(name)}) : null;")
-def focus(css): ev(f"document.querySelector({json.dumps(css)}).focus(); return 1;")
-def active(): return ev("const a = document.activeElement; return a ? (a.tagName + '|' + (a.getAttribute('aria-label') || '') + '|' + (a.className || '')) : null;")
-def keys(*seq): T.keys(*seq); time.sleep(0.15)
+        lib.m.cmd("WebDriver:PerformActions", pointer_actions(steps, left, top)); lib.m.cmd("WebDriver:ReleaseActions")
+    finally: lib.m.cmd("Marionette:SetContext", {"value": "content"})
+# Only this script drives the mouse, so only it gives the two targets a mouse.
+Popup.mouse = staticmethod(popup_mouse)
+Tab.mouse = staticmethod(tab_mouse)
 
 def center(css):
     """Scrolls the element to the middle of the view and returns the viewport coordinates of its centre."""
@@ -408,20 +94,15 @@ def center(css):
 def pclick(css, wait=0.15):
     """A real pointer click: move, press, release."""
     x, y = center(css); time.sleep(0.05); x, y = center(css)  # settle after the scroll
-    T.mouse([("move", x, y), ("down", x, y), ("up", x, y)]); time.sleep(wait)
+    lib.T.mouse([("move", x, y), ("down", x, y), ("up", x, y)]); time.sleep(wait)
 def phover(css, wait=0.2):
-    x, y = center(css); T.mouse([("move", x, y)]); time.sleep(wait)
+    x, y = center(css); lib.T.mouse([("move", x, y)]); time.sleep(wait)
 def away(wait=0.2):
     """The pointer to the top-left of the page: a spot on the Create bar's wrapper, which does nothing."""
-    T.mouse([("move", 8, 8)]); time.sleep(wait)
+    lib.T.mouse([("move", 8, 8)]); time.sleep(wait)
 def blur_click(wait=0.2):
     """A real click on the empty corner: it takes focus out of whatever had it."""
-    T.mouse([("move", 8, 8), ("down", 8, 8), ("up", 8, 8)]); time.sleep(wait)
-
-def storage_get_ui(key):
-    """From whichever page is the current target (the popup or the extension page)."""
-    return json.loads(ev(f"return window.browser.storage.local.get({json.dumps(key)}).then((r) => JSON.stringify(r[{json.dumps(key)}] ?? null));")
-                      if T is Popup else json.dumps(storage_get(key)))
+    lib.T.mouse([("move", 8, 8), ("down", 8, 8), ("up", 8, 8)]); time.sleep(wait)
 
 # ---------------------------------------------------------------- reading the rows
 def R(aid): return f'.alias-row[data-alias-id="{aid}"]'
@@ -447,15 +128,10 @@ def settled():
     return quiet() and not records()
 
 # ---------------------------------------------------------------- scenarios
-def to_ext_page():
-    m.cmd("WebDriver:Navigate", {"url": f"moz-extension://{host}/popup.html"})
-    wait_for(lambda: js("return !!document.querySelector('.popup, .settings')"), 8)
-    time.sleep(0.2)
 def fresh(fake=None, aliases=None, target=Popup, filter_text=None, changes=None):
     """Resets the fake and the storage (with `changes` seeded, if given), then opens the real popup (or the
     popup page as a tab) on about:blank."""
-    global T
-    T = Popup
+    lib.T = Popup
     if popup_open_now(): close_popup()
     wait_for(quiet, 20)  # a request from the last scenario must not land in this one's fake
     to_ext_page()
@@ -464,11 +140,11 @@ def fresh(fake=None, aliases=None, target=Popup, filter_text=None, changes=None)
     for k, v in (fake or {}).items(): setattr(FAKE, k, v)
     time.sleep(0.3)
     if target is Popup:
-        m.cmd("WebDriver:Navigate", {"url": "about:blank"}); time.sleep(0.4)
+        lib.m.cmd("WebDriver:Navigate", {"url": "about:blank"}); time.sleep(0.4)
         if open_popup() is None: raise RuntimeError("the action popup did not open")
     else:
         to_ext_page()
-    T = target
+    lib.T = target
     if not wait_for(lambda: exists(".alias-row"), 8): raise RuntimeError("no rows in the popup")
     time.sleep(0.3)
     if filter_text:
@@ -480,27 +156,11 @@ def update_body_ok(u, aid, patch):
     return (call[0] == "MaskedEmail/set" and call[1]["accountId"] == ACCOUNT and CAPABILITY in u["body"]["using"]
             and call[1]["update"] == {aid: patch} and set(call[1]) == {"accountId", "update"} and u["auth"] == f"Bearer {TOKEN}")
 
-try:
-    m = M(); m.cmd("WebDriver:NewSession", {"capabilities": {}})
-    m.cmd("Marionette:SetContext", {"value": "chrome"})
-    check("fake: the throwaway CA is added to the profile's certificate store",
-          m.cmd("WebDriver:ExecuteScript", {"script": """
-              const db = Cc['@mozilla.org/security/x509certdb;1'].getService(Ci.nsIX509CertDB);
-              db.addCertFromBase64(arguments[0], 'C,,'); return 'added';""", "args": [CA_DER_B64]})["value"] == "added")
-    m.cmd("Marionette:SetContext", {"value": "content"})
-    addon = m.cmd("Addon:Install", {"path": str(ext), "temporary": True})["value"]
-    m.cmd("Marionette:SetContext", {"value": "chrome"})
-    host = m.cmd("WebDriver:ExecuteScript", {"script": "return WebExtensionPolicy.getByID(arguments[0]).mozExtensionHostname;", "args": [addon]})["value"]
-    m.cmd("Marionette:SetContext", {"value": "content"})
-    m.cmd("WebDriver:SetWindowRect", {"width": 380, "height": 700})
-
+def main():
     # ================= connect the real way: a token typed into Settings; the real session check runs =================
     def connect():
         to_ext_page()
-        wait_for(lambda: js("return !!document.querySelector('input[aria-label=\"API token\"]')"), 5)
-        el = m.cmd("WebDriver:FindElement", {"using": "css selector", "value": 'input[aria-label="API token"]'})["value"]
-        m.cmd("WebDriver:ElementSendKeys", {"id": list(el.values())[0], "text": TOKEN})
-        js("document.querySelector('.settings__title').setAttribute('tabindex','-1'); document.querySelector('.settings__title').focus();")
+        enter_token()
         ok = wait_for(lambda: (storage_get("connection") or {}).get("status") == "connected", 10)
         check("setup: typing a token into Settings reaches the fake over https (real session check) and connects", bool(ok),
               (storage_get("connection") or {}).get("status"))
@@ -534,7 +194,7 @@ try:
         check("1 switch: a click on the off switch sends { state: 'enabled' } and the row comes back on",
               n_updates() == 2 and update_body_ok(FAKE.updates[1], "gh-work", {"state": "enabled"}) and switch_state("gh-work") == ["true", "enabled"],
               (n_updates(), patches(), switch_state("gh-work")))
-        check("1 switch: no create and no other MaskedEmail/set reached the fake", not FAKE.others and FAKE.bad_auth == 0, (FAKE.others, FAKE.bad_auth))
+        check("1 switch: no create and no other MaskedEmail/set reached the fake", not FAKE.creates and not FAKE.others and FAKE.bad_auth == 0, (FAKE.creates, FAKE.others, FAKE.bad_auth))
     run("switch", switch)
 
     # ================= 2. a quiet Delete, the Undo bar, hovering, Undo =================
@@ -761,7 +421,7 @@ try:
         x, y = center(sel); time.sleep(0.05); x, y = center(sel)
         ev("window.__clicks = 0; document.addEventListener('click', (e) => { if (e.isTrusted && e.target.closest('.alias-row__switch')) window.__clicks++; }, true); return 1")
         t0 = time.time()
-        for _ in range(3): T.mouse([("move", x, y), ("down", x, y), ("up", x, y)])
+        for _ in range(3): lib.T.mouse([("move", x, y), ("down", x, y), ("up", x, y)])
         took = time.time() - t0
         check("7 burst: three real clicks on the switch ended on 'off' at once (on > off > on > off)", switch_state("amazon") == ["false", "disabled"], (switch_state("amazon"), f"{took:.2f} s for the clicks"))
         check("7 burst: all three were trusted clicks that reached the switch", ev("return window.__clicks;") == 3, ev("return window.__clicks;"))
@@ -915,19 +575,4 @@ try:
         FAKE.hang_s = 0.0
     run("hang", hang)
 
-except Exception:
-    traceback.print_exc()
-    record("FAIL", "script aborted", "see traceback")
-finally:
-    # Ask Firefox to quit, then make sure it is gone: nothing of this run may outlive it.
-    try:
-        if m is not None: m.cmd("Marionette:Quit", {"flags": ["eForceQuit"]})
-    except Exception: pass
-    try: proc.wait(timeout=10)
-    except subprocess.TimeoutExpired:
-        proc.kill(); proc.wait(timeout=10)
-    fake_server.shutdown(); fake_server.server_close()
-
-passed = sum(1 for r in results if r[0] == "PASS"); failed = sum(1 for r in results if r[0] == "FAIL"); skipped = sum(1 for r in results if r[0] == "SKIP")
-print(f"\n{passed} PASS, {failed} FAIL, {skipped} SKIP")
-sys.exit(1 if failed else 0)
+lib.start(PORT, main, fake=FAKE, detail_limit=240)
