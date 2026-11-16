@@ -1,21 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createLock } from './lock';
-
-interface Gate<T = void> {
-  promise: Promise<T>;
-  resolve: (value: T) => void;
-  reject: (reason: unknown) => void;
-}
-
-function gate<T = void>(): Gate<T> {
-  let resolve!: (value: T) => void;
-  let reject!: (reason: unknown) => void;
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
+import { deferred } from './testing/fixtures';
 
 /** Lets every already-settled promise continuation run. */
 const flush = async (turns = 10): Promise<void> => {
@@ -26,15 +11,17 @@ const flush = async (turns = 10): Promise<void> => {
 };
 
 describe('createLock (R115)', () => {
+  // Guarantee: lock ordering
   it('returns the value of fn', async () => {
     const lock = createLock();
     await expect(lock.run(async () => 42)).resolves.toBe(42);
   });
 
+  // Guarantee: lock ordering
   it('runs calls one at a time in arrival order', async () => {
     const lock = createLock();
     const log: string[] = [];
-    const gates = [gate(), gate(), gate()];
+    const gates = [deferred(), deferred(), deferred()];
     const calls = gates.map((g, i) =>
       lock.run(async () => {
         log.push(`start ${i}`);
@@ -54,9 +41,10 @@ describe('createLock (R115)', () => {
     expect(log).toEqual(['start 0', 'end 0', 'start 1', 'end 1', 'start 2', 'end 2']);
   });
 
+  // Guarantee: lock ordering
   it('rejects only the failing caller and still runs the next call', async () => {
     const lock = createLock();
-    const first = gate();
+    const first = deferred();
     const failing = lock.run(async () => {
       await first.promise;
       throw new Error('boom');
@@ -67,6 +55,7 @@ describe('createLock (R115)', () => {
     await expect(next).resolves.toBe('ok');
   });
 
+  // Guarantee: lock ordering
   it('also survives a synchronous throw in fn', async () => {
     const lock = createLock();
     const failing = lock.run(() => {
@@ -77,6 +66,7 @@ describe('createLock (R115)', () => {
     await expect(next).resolves.toBe('ok');
   });
 
+  // Guarantee: lock ordering
   it('makes a call started inside a running call wait for it, without deadlock', async () => {
     const lock = createLock();
     const log: string[] = [];
@@ -93,6 +83,7 @@ describe('createLock (R115)', () => {
     expect(log).toEqual(['outer done', 'inner']);
   });
 
+  // Guarantee: lock ordering
   it('is free again once every call has finished', async () => {
     const lock = createLock();
     await lock.run(async () => 1);

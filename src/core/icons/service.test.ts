@@ -1,24 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
-import { KEYS, type ConnectionState } from '../connection/state';
+import { KEYS } from '../connection/state';
 import { createLock } from '../lock';
 import type { KeyValueStore } from '../platform';
 import { createMemoryStore } from '../testing/memoryStore';
 import { ticks } from '../testing/yieldingStore';
 import { createIconService, type Rasterise } from './service';
 import { MAX_ICON_CHARS, PNG_PREFIX, type SiteIcons } from './types';
+import { connected } from '../testing/fixtures';
 
 const ACCOUNT = 'me@example.com';
 const SOURCE = 'data:image/png;base64,SOURCE';
 const PNG = `${PNG_PREFIX}AAAA`;
 const OTHER_PNG = `${PNG_PREFIX}BBBB`;
-
-const connected = (account: string | null = ACCOUNT): ConnectionState => ({
-  status: 'connected',
-  account,
-  lastSyncedAt: 500,
-  syncingSince: null,
-  errorDetail: null,
-});
 
 function setup(initial: Record<string, unknown> = { [KEYS.connection]: connected() }) {
   const memory = createMemoryStore(initial);
@@ -54,8 +47,8 @@ describe('createIconService.save', () => {
 
   it.each([
     ['no connection', {}],
-    ['no account', { [KEYS.connection]: connected(null) }],
-    ['an empty account', { [KEYS.connection]: connected('') }],
+    ['no account', { [KEYS.connection]: connected({ account: null }) }],
+    ['an empty account', { [KEYS.connection]: connected({ account: '' }) }],
   ])('writes nothing when no account is connected (%s)', async (_name, initial) => {
     const { memory, set, service } = setup(initial);
     await service.save('example.com', SOURCE);
@@ -176,6 +169,7 @@ describe('createIconService.save', () => {
     await expect(service.save('example.com', SOURCE)).resolves.toBeUndefined();
   });
 
+  // Guarantee: lock ordering
   it('holds the lock only for the read and write', async () => {
     const { lock, rasterise, service } = setup();
     rasterise.mockReturnValue(new Promise<string | null>(() => undefined));
@@ -184,6 +178,7 @@ describe('createIconService.save', () => {
     await expect(lock.run(() => Promise.resolve('free'))).resolves.toBe('free');
   });
 
+  // Guarantee: lock ordering
   it('writes under the lock, after a holder that started earlier', async () => {
     const { memory, lock, service } = setup();
     let release: () => void = () => undefined;

@@ -4,21 +4,7 @@ import type { MaskedEmail, MaskedEmailState } from '../types';
 import { FILTERS, type Filter } from './filter';
 import { DEFAULT_SORT, type SortPrefs } from './sort';
 import { buildListView, type ListGroup, type ListViewInput } from './view';
-
-function alias(id: string, extra: Partial<MaskedEmail> = {}): MaskedEmail {
-  return {
-    id,
-    email: `${id}@fastmail.com`,
-    state: 'enabled',
-    forDomain: '',
-    description: '',
-    lastMessageAt: null,
-    createdAt: '2025-01-01T00:00:00Z',
-    createdBy: 'test',
-    url: null,
-    ...extra,
-  };
-}
+import { alias } from '../testing/fixtures';
 
 function input(extra: Partial<ListViewInput> = {}): ListViewInput {
   return {
@@ -396,28 +382,6 @@ describe('buildListView: placeholder and search label (R29)', () => {
       'Search disabled aliases',
       'Search deleted aliases',
     ]);
-  });
-});
-
-describe('buildListView: performance', () => {
-  it('builds 500 aliases in under 50 ms (median of 5 after a warm-up)', () => {
-    const aliases = Array.from({ length: 500 }, (_, i) =>
-      alias(`id${i}`, {
-        email: `m${i}.${(i * 7919) % 1000}@fastmail.com`,
-        forDomain: i % 2 === 0 ? `https://sub${i % 10}.github.com` : `https://site${i}.example.com`,
-        lastMessageAt: i % 3 === 0 ? null : new Date(1_700_000_000_000 + i * 60_000).toISOString(),
-        state: i % 10 === 0 ? 'disabled' : 'enabled',
-      }),
-    );
-    const run = (): number => {
-      const start = performance.now();
-      buildListView(input({ aliases, currentSite: GH, justCreatedId: 'id1' }));
-      return performance.now() - start;
-    };
-    run();
-    const times = Array.from({ length: 5 }, run).toSorted((a, b) => a - b);
-    const median = times[2] ?? Infinity;
-    expect(median).toBeLessThan(50);
   });
 });
 

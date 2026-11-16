@@ -1,23 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { MaskedEmail } from '../types';
 import { hasRecentMail } from './recent';
+import { alias } from '../testing/fixtures';
 
 const NOW = Date.parse('2026-11-12T12:00:00Z');
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
-function aliasWith(lastMessageAt: string | null): MaskedEmail {
-  return {
-    id: 'a1',
-    email: 'a1@fastmail.com',
-    state: 'enabled',
-    forDomain: '',
-    description: '',
-    lastMessageAt,
-    createdAt: '2025-01-01T00:00:00Z',
-    createdBy: 'test',
-    url: null,
-  };
-}
+const aliasWith = (lastMessageAt: string | null): MaskedEmail => alias('a1', { lastMessageAt });
 
 const ago = (ms: number): string => new Date(NOW - ms).toISOString();
 

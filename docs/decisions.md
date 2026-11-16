@@ -1617,3 +1617,15 @@ The three deleted confirm tests (recent mail asks first, Delete anyway and Cance
 #### P31 · Open
 
 The App test "Show scrolls the row into view and focuses its Retry" fails under load about one run in five and passes on rerun, like the P28 tests (2026-11-16).
+
+#### R168 · Ruling
+
+Node tests share one set of fixtures and use tables for repeated cases; constant wording tables, a wall-clock performance test and read-count pins are deleted (simplification §5.2, O61). The change, rows, notice and queue tests wait for the batch 12 rewrite.
+
+#### P32 · Open
+
+On startup with a token but no stored connection, the background shows the sync error but asks for no sync; the stuck checking state with a token asks for one. The test pins the current behaviour; whether startup should sync here is the owner's call (2026-11-16).
+
+#### R169 · Ruling
+
+Two gaps are accepted until batch 12: the strip texts for enable, note, undo and delete have no test of `failureText`, and no core test pins the create machine's start state (an initial error would show a red footer on open, visible at once in use). Batch 12 moves the row display into core with tests.

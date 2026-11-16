@@ -1,20 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { MaskedEmail, MaskedEmailState } from '../types';
 import { FILTERS, countByFilter, matchesFilter, type Filter } from './filter';
+import { alias as baseAlias } from '../testing/fixtures';
 
-function alias(state: MaskedEmailState, id: string = state): MaskedEmail {
-  return {
-    id,
-    email: `${id}@fastmail.com`,
-    state,
-    forDomain: '',
-    description: '',
-    lastMessageAt: null,
-    createdAt: '2025-01-01T00:00:00Z',
-    createdBy: 'test',
-    url: null,
-  };
-}
+const alias = (state: MaskedEmailState, id: string = state): MaskedEmail =>
+  baseAlias(id, { state });
 
 const EXPECTED: Record<Filter, Record<MaskedEmailState, boolean>> = {
   all: { pending: false, enabled: true, disabled: true, deleted: false },

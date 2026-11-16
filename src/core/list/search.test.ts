@@ -1,21 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { MaskedEmail } from '../types';
 import { highlight, matchesQuery, normaliseQuery } from './search';
+import { alias as baseAlias } from '../testing/fixtures';
 
-function alias(overrides: Partial<MaskedEmail> = {}): MaskedEmail {
-  return {
-    id: 'x',
-    email: 'abc.def@fastmail.com',
-    state: 'enabled',
-    forDomain: '',
-    description: '',
-    lastMessageAt: null,
-    createdAt: '2025-01-01T00:00:00Z',
-    createdBy: 'test',
-    url: null,
-    ...overrides,
-  };
-}
+const alias = (overrides: Partial<MaskedEmail> = {}): MaskedEmail =>
+  baseAlias('x', { email: 'abc.def@fastmail.com', ...overrides });
 
 describe('normaliseQuery', () => {
   it('trims and lower-cases', () => {
