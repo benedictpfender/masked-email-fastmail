@@ -1151,7 +1151,7 @@ Known limits of the row wiring (R119): (a) focus is stranded on `body` if a dele
 
 Plan: `docs/plans/step-6-failure-bar.md` (written 2026-11-13). Built and reviewed on `step-6-failure-bar`; merged into `main` on 2026-11-13 (e2f158d). Rulings R129 to R134 and open items P22 and P23 below came out of the build. Owner decisions O41 to O45 (O41 and O42 asked one at a time; O43 to O45 are the owner's review of the plan); the rulings follow from them, the handoff and the prototype.
 
-#### O41 · Owner
+#### O41 · Superseded by O60
 
 The seen-handshake (handoff §7's reopen rule, O34) is a `seen` flag on the failed `changes` record. The popup sets it through a new `changes/seen { ids }` message; the background stays the only writer of `changes`. A reopened popup removes the `failed` + `seen` records (the existing `changes/dismiss`); a view change removes the failed records except those the bar owes (**amended by O43 and R128**: it first removed only `seen` ones). Rejected: a popup-written `failuresSeen` key (a second writer, cleanup of stale ids, a race with reconcile) and no handshake at all (it drops handoff §7's "failure while the popup is closed" rule, so a failed Restore with the popup closed would be lost). Claude recommended A; the owner chose it. **Supersedes O34's reopen part.** (2026-11-13)
 
@@ -1159,7 +1159,7 @@ The seen-handshake (handoff §7's reopen rule, O34) is a `seen` flag on the fail
 
 Of the three P21 limits step 6 fixes only (a): the focus stranded on `body` after a delete fails while focus is on Undo. (b) a stale Undo bar when a failed delete lands later and (c) a failed change's strip lost when a later change for the same alias succeeds stay parked: (b) conflicts with R119 (1), where Retry of a failed delete shows the Undo bar again, and (c) needs several records per alias, against O32. Claude recommended it; the owner chose it. (2026-11-13)
 
-#### O43 · Owner
+#### O43 · Superseded by O60
 
 A failure strip counts as seen only after a timeout (9 s on screen), not the moment it appears, so a popup closed early shows it again on the next open. The 9 s is Claude's (the bar's own `--t-failure-bar`). A view change then dismisses every failed record except those the bar owes (R128), so it no longer reads `seen`. Owner: "strips should only count as seen after timeout (not immediately)". Amends O41's view-change rule and the immediate seen mark of Claude's first plan. (2026-11-13)
 
@@ -1167,20 +1167,20 @@ A failure strip counts as seen only after a timeout (9 s on screen), not the mom
 
 The step 6 e2e has no check that waits for a timer (the fade, the 9 s bar, the 9 s dwell): those are UI tests with shortened tokens. Owner: "we can't make test take excessive amounts of time". Claude read "face checks" as the fade checks and dropped every timed check. (2026-11-13)
 
-#### O45 · Owner
+#### O45 · Superseded by O60
 
 "Not on screen" includes a rendered row that is scrolled out of view, so the popup keeps the IntersectionObserver (R122). Claude recommended it over deriving "on screen" from the view alone, which would let a scrolled-out failure be marked seen unseen; the owner agreed. (2026-11-13)
 
 ### Step 6 rulings
 
-#### R121 · Ruling
+#### R121 · Superseded by O60
 
 Seen rules (revised after review, O43). A record is unseen when it has no `seen` field (a step 5 record is unseen). `changes/seen` and `changes/dismiss` touch only `failed` records; a new change for the alias writes a fresh record without `seen`. A strip counts as seen after it has been on screen (R122) for 9 s (`SEEN_AFTER_MS`, the bar's own 9 s): an on-screen unseen id has a timer that leaving the screen, unmounting or closing the popup cancels, and when it fires the popup sends `changes/seen`; a bar counts as seen when it ends (9 s) or is closed with × (~~or is followed with Show~~; **amended by R130**: Show marks nothing, the target's strip counts through its own 9 s). A seen record stays `failed` until a reopen, a view change, Retry, dismissal or a change to the alias. On open, the rows reducer hides the `failed` + `seen` records at once and dismisses them (event `popupOpened`, in a layout effect, so a seen strip never paints).
 
 - **Why:** Handoff §7: the strip goes on reopen; the bar returns only if the popup closed before the bar had run its time. The owner wanted the strip to count only after a timeout.
 - **Cost if wrong:** A strip can outlive what the user has read; the handoff's reopen rule applies only to a strip that has had its 9 s.
 
-#### R122 · Ruling
+#### R122 · Superseded by O60
 
 "On screen" is the strip's own box intersecting the list's scroll viewport by at least half (`IntersectionObserver`, root = the list). A row that is not rendered (filtered out, search, a Deleted row under All), in a collapsed group (`display: none`) or scrolled away is off screen. A rendered strip whose observer has not answered is neither: no bar, no seen mark, so a visible failure never flashes a bar. **Amended by R131:** the answers for strips that stay in the DOM survive the observer's re-creation, so another strip appearing or going does not reset the bar or the dwell timers.
 
@@ -1222,7 +1222,7 @@ P21 (a) mechanism: when a row stops showing the Undo bar while it stays in the l
 - **Why:** The smallest rule that keeps focus on the page; O40.
 - **Cost if wrong:** A user whose focus was on `body` before the failure gets focus on the copy target.
 
-#### R128 · Ruling
+#### R128 · Superseded by O60
 
 A view change (filter, sort, search) dismisses every `failed` record except the ones the bar currently owes; the rows reducer's `viewChanged` event carries them as `keep`, and the popup keeps the bar's ids in a ref the event reads. Show is not a view change (R124). As built, the event also skips a record whose strip is already hidden here (its dismissal is already sent).
 
@@ -1236,7 +1236,7 @@ In results mode (a search is set) a held Just created row is an ordinary row: `b
 - **Why:** The groups view pins the row; the results view has no such group, and a special case there would exist only for this alias (Task 4).
 - **Cost if wrong:** A just-created alias held under a search that does not match it fades after 2.4 s like any other row.
 
-#### R130 · Ruling
+#### R130 · Superseded by O60
 
 Show sends no `changes/seen` for its target. The target's row is rendered and on screen after Show, so its strip counts as seen through the normal 9 s dwell (O43). **Amends R121** (a bar counts as seen when followed with Show) and R124.
 
@@ -1593,3 +1593,7 @@ Rulings are short: at most three sentences of behaviour, with implementation det
 #### O59 · Owner
 
 Simplification batches 4 to 11 go ahead without a stop between them: each is planned, built on its own branch, reviewed, and merged to `main` once its review is clean and the suites pass. Work stops before batch 12, the row-action rewrite, for the owner (2026-11-16).
+
+#### O60 · Owner
+
+A failed change counts as seen once it is shown: a failure recorded while the popup was closed shows on the next open (as its row's strip, or as the bar when the row is off screen) and does not come back after that. There is no on-screen dwell time and no separate seen message. Supersedes O41's seen flag, O43, O45 and the rulings that implement them (R121, R122, R128, R130); built with the row-action rewrite in batches 12 and 13 (simplification B1(a), 2026-11-16).
