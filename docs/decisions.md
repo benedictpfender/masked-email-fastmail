@@ -1629,3 +1629,15 @@ On startup with a token but no stored connection, the background shows the sync 
 #### R169 · Ruling
 
 Two gaps are accepted until batch 12: the strip texts for enable, note, undo and delete have no test of `failureText`, and no core test pins the create machine's start state (an initial error would show a red footer on open, visible at once in use). Batch 12 moves the row display into core with tests.
+
+#### R170 · Ruling
+
+The e2e scripts share `e2e/lib.py`, keep only the groups that need a real browser, and wait for conditions instead of fixed sleeps; the timing measurements run with `--timing` (simplification §5.3, O61). The icons groups no longer depend on their order, which closes P29.
+
+#### R171 · Ruling
+
+Three e2e checks are gone with no end-to-end replacement: the note-edit request body (the client and change-service tests assert its shape), a real Esc in a tab (it reaches the same handler the browser tests drive) and the token's real 401 from Fastmail (the fake answers it, so no e2e run contacts Fastmail). A typed domain reaching the request is covered in parts by the options and useCreate tests.
+
+#### P33 · Open
+
+The e2e `create` group once raised a 30 s WebDriver timeout and passed on rerun (2026-11-16).

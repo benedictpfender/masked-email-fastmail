@@ -131,13 +131,16 @@ def reopen():
 
 def main():
     # The extension page is needed first, only to reach its storage.local.
-    lib.m.cmd("WebDriver:Navigate", {"url": f"moz-extension://{lib.host}/popup.html"}); time.sleep(1)
+    lib.m.cmd("WebDriver:Navigate", {"url": f"moz-extension://{lib.host}/popup.html"})
+    wait_for(lambda: js("return !!document.querySelector('.popup, .settings')"), 8)
     forget_sort(); seed(FIXTURE)
 
     # ================= 1. current-site group, in the real browser-action popup =================
     def site_group():
-        lib.m.cmd("WebDriver:Navigate", {"url": f"http://login.github.com:{lib.page_port}/"}); time.sleep(0.5)
-        url = lib.m.cmd("WebDriver:GetCurrentURL")["value"]
+        lib.m.cmd("WebDriver:Navigate", {"url": f"http://login.github.com:{lib.page_port}/"})
+        url_now = lambda: lib.m.cmd("WebDriver:GetCurrentURL")["value"]
+        wait_for(lambda: url_now().startswith("http://login.github.com:"))
+        url = url_now()
         check("site tab: loaded a github.com page", url.startswith("http://login.github.com:"), url)
         ok = open_popup() is not None
         check("site popup: the real action popup opened on the tab", ok)
@@ -153,10 +156,13 @@ def main():
         ids = [by_email[r["address"]] for r in g[0]["rows"]]
         check("site popup: github.com rows include login.github.com, newest mail first", ids == ["gh-work", "gh-login", "gh-old"], ids)
         # collapse the site group by clicking its header toggle, then restore it
-        popup_eval("document.querySelector('.section-header__toggle').click(); return 1;"); time.sleep(0.3)
-        hidden = popup_eval("return document.querySelector('.alias-list__body').hidden;")
+        popup_eval("document.querySelector('.section-header__toggle').click(); return 1;")
+        group_hidden = lambda: popup_eval("return document.querySelector('.alias-list__body').hidden;")
+        wait_for(lambda: group_hidden() is True)
+        hidden = group_hidden()
         check("site popup: the toggle collapses the site group", hidden is True, hidden)
-        popup_eval("document.querySelector('.section-header__toggle').click(); return 1;"); time.sleep(0.3)
+        popup_eval("document.querySelector('.section-header__toggle').click(); return 1;")
+        wait_for(lambda: group_hidden() is False)
         try: popup_png("0-site-group-popup")
         except Exception as exc:
             skip("site popup: screenshot of the popup panel", f"{type(exc).__name__}: {str(exc)[:120]}")
@@ -164,9 +170,10 @@ def main():
     run("site popup", site_group)
 
     # ================= back to the extension page as a tab (no site) =================
-    open_popup_page(wait_rows=False); time.sleep(0.5)  # the tab was on github.com; storage is reachable again here
+    open_popup_page(wait_rows=False)  # the tab was on github.com; storage is reachable again here
+    wait_for(lambda: js("return !!document.querySelector('.popup, .settings')"), 8)
     reopen()
-    time.sleep(0.4)
+    wait_for(lambda: js("return !!document.querySelector('.funnel-menu__trigger')"))
 
     # ================= funnel menu by real mouse click =================
     # Radix opens the menu on pointerdown and calls preventDefault() so the trigger does not grab
@@ -181,16 +188,19 @@ def main():
         lib.m.cmd("WebDriver:ReleaseActions")
     def funnel_mouse():
         MENU_FOCUS = "const a = document.activeElement; return !!(a && a.closest('[role=menu]'))"
-        pointer_click(".funnel-menu__trigger"); time.sleep(0.8)
+        pointer_click(".funnel-menu__trigger"); time.sleep(0.8)  # kept: "stays open" is an absence (Radix closed it within a few ms)
         check("funnel (mouse): a real click opens the menu and it stays open", bool(snap()["menuOpen"]))
         check("funnel (mouse): focus is inside the open menu", bool(js(MENU_FOCUS)))
         shot("2a-funnel-menu-open-by-mouse")
-        pointer_click(".funnel-menu__trigger"); time.sleep(0.6)
+        pointer_click(".funnel-menu__trigger")
+        wait_for(lambda: not snap()["menuOpen"] and js("return document.activeElement && document.activeElement.classList.contains('funnel-menu__trigger')"))
         check("funnel (mouse): a second click on the funnel closes the menu", not snap()["menuOpen"])
         check("funnel (mouse): focus returns to the funnel button", bool(js("return document.activeElement && document.activeElement.classList.contains('funnel-menu__trigger')")))
         # Reopen by mouse, then close with Esc, so the next group starts from a closed menu.
-        pointer_click(".funnel-menu__trigger"); time.sleep(0.6)
-        keys(ESC); time.sleep(0.4)
+        pointer_click(".funnel-menu__trigger")
+        wait_for(lambda: snap()["menuOpen"] and js(MENU_FOCUS))
+        keys(ESC)
+        wait_for(lambda: not snap()["menuOpen"])
         check("funnel (mouse): Esc closes a menu opened by mouse", not snap()["menuOpen"])
     run("funnel (mouse)", funnel_mouse)
 
@@ -199,16 +209,20 @@ def main():
         # Set the sort by keyboard first (Created, then Reverse order), so the reopen below reads what this group wrote.
         def pick(name):
             js("document.querySelector('.funnel-menu__trigger').focus()"); keys(ENTER)
-            wait_for(lambda: snap()["menuOpen"], 3); time.sleep(0.2)
             focused = lambda: js("const a = document.activeElement; return a && a.getAttribute('role') ? a.textContent.replace(/\\s+/g,' ').trim() : null") or ""
+            wait_for(lambda: snap()["menuOpen"] and focused(), 3)
             steps = 0
             while not focused().startswith(name) and steps < 12:
-                keys(DOWN); steps += 1; time.sleep(0.05)
-            keys(ENTER); time.sleep(0.4)
-        pick("Created"); pick("Reverse"); keys(ESC); time.sleep(0.4)
-        js("document.querySelector('.search-field__input').focus()"); keys(":d", DOWN, ENTER); time.sleep(0.3)
+                before = focused(); keys(DOWN); steps += 1
+                wait_for(lambda: focused() != before, 2)
+            keys(ENTER)
+            wait_for(lambda: not snap()["menuOpen"])
+        pick("Created"); pick("Reverse")
+        js("document.querySelector('.search-field__input').focus()"); keys(":d", DOWN, ENTER)
+        wait_for(lambda: snap()["filterChip"] == "Deleted")
         check("reopen setup: Deleted filter is on", snap()["filterChip"] == "Deleted")
-        reopen(); time.sleep(0.4)
+        reopen()
+        wait_for(lambda: (lambda g: bool(g) and g[0]["chip"] == "Created · oldest")(snap()["groups"]))
         s = snap()
         check("reopen: the sort persists ('Created · oldest')", s["groups"][0]["chip"] == "Created · oldest", s["groups"][0]["chip"])
         check("reopen: the filter does not persist", s["filterChip"] is None and s["groups"][0]["count"] == "11 aliases", (s["filterChip"], s["groups"][0]["count"]))

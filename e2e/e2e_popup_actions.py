@@ -86,18 +86,30 @@ def center(css):
         return [r.left + r.width / 2, r.top + r.height / 2];""")
     if c is None: raise RuntimeError(f"no element for {css}")
     return c
-def pclick(css, wait=0.15):
-    """A real pointer click: move, press, release."""
-    x, y = center(css); time.sleep(0.05); x, y = center(css)  # settle after the scroll
-    lib.T.mouse([("move", x, y), ("down", x, y), ("up", x, y)]); time.sleep(wait)
-def phover(css, wait=0.2):
-    x, y = center(css); lib.T.mouse([("move", x, y)]); time.sleep(wait)
-def away(wait=0.2):
-    """The pointer to the top-left of the page: a spot on the Create bar's wrapper, which does nothing."""
-    lib.T.mouse([("move", 8, 8)]); time.sleep(wait)
-def blur_click(wait=0.2):
+def center_settled(css):
+    """The element's centre once the layout has stopped moving: the centre and, in the popup, the panel's own rectangle are
+    the same on two polls in a row (the panel grows after a reopen, which moves the pointer's target)."""
+    last = [None]
+    def same():
+        now = (center(css), chrome(FIND_POPUP + "const r = b.getBoundingClientRect(); return [r.left, r.top, r.width, r.height];") if lib.T is Popup else None)
+        was, last[0] = last[0], now
+        return now if now == was else None
+    got = wait_for(same, 3, 0.05)
+    return (got or (center(css), None))[0]
+def pclick(css):
+    """A real pointer click: move, press, release. The caller waits for what the click should cause."""
+    x, y = center_settled(css)
+    lib.T.mouse([("move", x, y), ("down", x, y), ("up", x, y)])
+def phover(css):
+    x, y = center(css); lib.T.mouse([("move", x, y)])
+def away(wait=0):
+    """The pointer to the top-left of the page: a spot on the Create bar's wrapper, which does nothing. A caller that checks
+    that nothing changed passes a wait."""
+    lib.T.mouse([("move", 8, 8)])
+    if wait: time.sleep(wait)
+def blur_click():
     """A real click on the empty corner: it takes focus out of whatever had it."""
-    lib.T.mouse([("move", 8, 8), ("down", 8, 8), ("up", 8, 8)]); time.sleep(wait)
+    lib.T.mouse([("move", 8, 8), ("down", 8, 8), ("up", 8, 8)])
 
 # ---------------------------------------------------------------- reading the rows
 def R(aid): return f'.alias-row[data-alias-id="{aid}"]'
@@ -107,7 +119,9 @@ def switch_state(aid):
         const s = r.querySelector('.alias-row__switch'); return s ? [s.getAttribute('aria-checked'), r.dataset.state] : [null, r.dataset.state];""")
 def is_expanded(aid): return attr(R(aid), "data-expanded") == "true"
 def expand(aid):
-    if not is_expanded(aid): pclick(R(aid) + " .alias-row__chevron", 0.25)
+    if not is_expanded(aid):
+        pclick(R(aid) + " .alias-row__chevron")
+        wait_for(lambda: is_expanded(aid))
 def strip_text(aid): return text_of(R(aid) + " .failure-strip__text")
 def has_undo_bar(aid): return exists(R(aid) + " .undo-bar")
 def snap_filter_chip(): return text_of(".search-field__chip")
@@ -164,7 +178,8 @@ def main():
     def switch():
         fresh(fake={"update_delay": 1.5})
         check("1 switch: precondition, gh-work is on (aria-checked true)", switch_state("gh-work") == ["true", "enabled"], switch_state("gh-work"))
-        pclick(R("gh-work") + " .alias-row__switch", 0.12)
+        pclick(R("gh-work") + " .alias-row__switch")
+        wait_for(lambda: switch_state("gh-work") == ["false", "disabled"])
         st = switch_state("gh-work")
         check("1 switch: a click turns the row off at once, before the fake has answered (the request is held 1.5 s)", st == ["false", "disabled"], (st, n_updates(), quiet()))
         got = wait_for(lambda: n_updates() >= 1, 3)
@@ -179,7 +194,7 @@ def main():
               (done, cached("gh-work"), records()))
         check("1 switch: the fake's own list now has gh-work disabled", fake_alias("gh-work")["state"] == "disabled", fake_alias("gh-work")["state"])
         FAKE.update_delay = 0
-        pclick(R("gh-work") + " .alias-row__switch", 0.12)
+        pclick(R("gh-work") + " .alias-row__switch")
         wait_for(lambda: n_updates() == 2 and settled(), 5)
         check("1 switch: a click on the off switch sends { state: 'enabled' } and the row comes back on",
               n_updates() == 2 and update_body_ok(FAKE.updates[1], "gh-work", {"state": "enabled"}) and switch_state("gh-work") == ["true", "enabled"],
@@ -192,8 +207,9 @@ def main():
         fresh()
         expand("q-on")
         check("2 delete: a quiet alias (no mail for 30 days) has a Delete button in its details", exists(R("q-on") + ' [aria-label="Delete alias"]'))
-        pclick(R("q-on") + ' [aria-label="Delete alias"]', 0.3)
+        pclick(R("q-on") + ' [aria-label="Delete alias"]')
         t_del = time.time()
+        wait_for(lambda: has_undo_bar("q-on"))
         check("2 delete: the Undo bar replaces the card, at once", has_undo_bar("q-on") and not exists(R("q-on") + " .alias-row__head"), has_undo_bar("q-on"))
         want = fake_alias("q-on")["email"] + " deleted"
         check("2 delete: the bar reads '<address> deleted' with an Undo button", text_of(R("q-on") + " .undo-bar__text") == want and (text_of(R("q-on") + " .undo-bar__button") or "").endswith("Undo"),
@@ -201,17 +217,20 @@ def main():
         got = wait_for(lambda: n_updates() >= 1, 3)
         check("2 delete: the fake received { update: { 'q-on': { state: 'deleted' } } }", bool(got) and n_updates() == 1 and update_body_ok(FAKE.updates[0], "q-on", {"state": "deleted"}), patches())
         shot_popup("2a-undo-bar")
-        away(0.3)
+        away()
+        line_state = lambda: ev(f"const l = document.querySelector({json.dumps(R('q-on') + ' .undo-bar__line')}); return l ? getComputedStyle(l).animationPlayState : null;")
+        wait_for(lambda: line_state() == "running")
         focused = ev(f"return document.activeElement === document.querySelector({json.dumps(R('q-on') + ' .undo-bar__button')});")
-        playing = ev(f"return getComputedStyle(document.querySelector({json.dumps(R('q-on') + ' .undo-bar__line')})).animationPlayState;")
+        playing = line_state()
         check("2 delete: after a pointer Delete (focus moved to Undo from code, R109) with the pointer away, the 2 px line runs (R-I)",
               playing == "running" and focused and has_undo_bar("q-on"), (playing, f"focus on Undo: {focused}"))
-        phover(R("q-on") + " .undo-bar__text", 0.3)
-        paused = ev(f"return getComputedStyle(document.querySelector({json.dumps(R('q-on') + ' .undo-bar__line')})).animationPlayState;")
+        phover(R("q-on") + " .undo-bar__text")
+        wait_for(lambda: line_state() == "paused")
+        paused = line_state()
         check("2 delete: hovering the bar pauses the line (animation-play-state: paused)", paused == "paused", paused)
         time.sleep(max(0.0, 7.5 - (time.time() - t_del)))
         check("2 delete: ... and the bar is still there 7.5 s after the delete (more than the 6 s window)", has_undo_bar("q-on"), has_undo_bar("q-on"))
-        pclick(R("q-on") + " .undo-bar__button", 0.3)
+        pclick(R("q-on") + " .undo-bar__button")
         got = wait_for(lambda: n_updates() == 2 and settled(), 5)
         check("2 delete: Undo sends { state: 'enabled' } (the state before the delete)", bool(got) and update_body_ok(FAKE.updates[1], "q-on", {"state": "enabled"}), patches())
         check("2 delete: the bar is gone and the row is a card again, on", not has_undo_bar("q-on") and switch_state("q-on") == ["true", "enabled"], switch_state("q-on"))
@@ -223,10 +242,11 @@ def main():
         fresh()
         expand("gh-old")
         check("2b undo: gh-old starts disabled (switch off)", switch_state("gh-old") == ["false", "disabled"], switch_state("gh-old"))
-        pclick(R("gh-old") + ' [aria-label="Delete alias"]', 0.3)
+        pclick(R("gh-old") + ' [aria-label="Delete alias"]')
+        wait_for(lambda: has_undo_bar("gh-old"))
         check("2b undo: a disabled alias with no mail deletes quietly (the Undo bar)", has_undo_bar("gh-old") and not exists(R("gh-old") + " .alias-row__action--cancel"), has_undo_bar("gh-old"))
         wait_for(lambda: n_updates() >= 1, 3)
-        pclick(R("gh-old") + " .undo-bar__button", 0.3)
+        pclick(R("gh-old") + " .undo-bar__button")
         wait_for(lambda: n_updates() == 2 and settled(), 5)
         check("2b undo: the fake received 'deleted' and then Undo sent { state: 'disabled' }, not 'enabled'",
               patches() == [{"gh-old": {"state": "deleted"}}, {"gh-old": {"state": "disabled"}}], patches())
@@ -238,10 +258,10 @@ def main():
     def undo_expires():
         fresh()
         expand("q-none")
-        pclick(R("q-none") + ' [aria-label="Delete alias"]', 0.2)
+        pclick(R("q-none") + ' [aria-label="Delete alias"]')
         t_del = time.time()
-        away(0.2)
-        time.sleep(4.5)
+        away()
+        time.sleep(4.5)  # kept: the undo window is a real timer
         check("2c expiry: after a pointer Delete with the pointer away the bar is still there at 4.7 s (not before the window)", has_undo_bar("q-none"), has_undo_bar("q-none"))
         gone = wait_for(lambda: not has_undo_bar("q-none"), 6, 0.1)
         lasted = time.time() - t_del
@@ -259,14 +279,16 @@ def main():
         focus(R("q-none") + ' [aria-label="Delete alias"]')
         keys(ENTER)
         t_del = time.time()
-        away(0.3)
+        wait_for(lambda: has_undo_bar("q-none"))
+        away(0.3)  # kept: the line must still be paused after the pointer left, an absence
         line = R("q-none") + " .undo-bar__line"
         state = lambda: ev(f"const l = document.querySelector({json.dumps(line)}); return l ? getComputedStyle(l).animationPlayState : null;")
         on_undo = lambda: ev(f"return document.activeElement === document.querySelector({json.dumps(R('q-none') + ' .undo-bar__button')});")
         check("2d keyboard: Enter on Delete shows the Undo bar with focus on Undo and the line paused", has_undo_bar("q-none") and on_undo() and state() == "paused", (has_undo_bar("q-none"), on_undo(), state()))
         time.sleep(max(0.0, 7.5 - (time.time() - t_del)))
         check("2d keyboard: ... the bar is still there 7.5 s after the delete while focus stays on Undo, pointer away", has_undo_bar("q-none") and state() == "paused", (has_undo_bar("q-none"), state()))
-        blur_click(0.3)
+        blur_click()
+        wait_for(lambda: state() == "running")
         check("2d keyboard: when focus leaves the line runs again", state() == "running", state())
         t_blur = time.time()
         gone = wait_for(lambda: not has_undo_bar("q-none"), 9, 0.1)
@@ -281,7 +303,7 @@ def main():
         check("5 restore: the Deleted filter shows the deleted aliases", chip == "Deleted" and row_exists("del-a") and row_exists("del-b") and not row_exists("gh-work"), (chip, row_exists("del-a")))
         expand("del-a")
         check("5 restore: a deleted row has Restore and no Delete or switch", exists(R("del-a") + " .alias-row__action--restore") and not exists(R("del-a") + ' [aria-label="Delete alias"]') and not exists(R("del-a") + " .alias-row__switch"))
-        pclick(R("del-a") + " .alias-row__action--restore", 0.3)
+        pclick(R("del-a") + " .alias-row__action--restore")
         got = wait_for(lambda: n_updates() >= 1, 3)
         check("5 restore: the fake received { update: { 'del-a': { state: 'enabled' } } }", bool(got) and n_updates() == 1 and update_body_ok(FAKE.updates[0], "del-a", {"state": "enabled"}), patches())
         wait_for(settled, 5)
@@ -292,11 +314,11 @@ def main():
     # ================= 6. failures: the strip, Retry, dismiss =================
     def failure():
         fresh(fake={"update_mode": "notUpdated"})
-        pclick(R("gh-work") + " .alias-row__switch", 0.12)
+        pclick(R("gh-work") + " .alias-row__switch")
         shown = wait_for(lambda: strip_text("gh-work") is not None, 6)
         check("6 failure: a notUpdated answer shows the strip 'Couldn’t disable' on the row", bool(shown) and strip_text("gh-work") == "Couldn’t disable", strip_text("gh-work"))
         check("6 failure: ... as a role=alert with Retry and a 'Dismiss message' button", attr(R("gh-work") + " .failure-strip", "role") == "alert" and exists(R("gh-work") + " .failure-strip__retry") and exists(R("gh-work") + ' [aria-label="Dismiss message"]'))
-        time.sleep(0.8)
+        wait_for(lambda: switch_state("gh-work") == ["true", "enabled"] and (records().get("gh-work") or {}).get("status") == "failed")
         check("6 failure: the cache keeps the old state and the switch is back on",
               (cached("gh-work") or {}).get("state") == "enabled" and switch_state("gh-work") == ["true", "enabled"], (cached("gh-work"), switch_state("gh-work")))
         rec = records().get("gh-work")
@@ -304,7 +326,8 @@ def main():
         shot_popup("6a-failure-strip")
         FAKE.update_mode = "updated"
         n = n_updates()
-        pclick(R("gh-work") + " .failure-strip__retry", 0.15)
+        pclick(R("gh-work") + " .failure-strip__retry")
+        wait_for(lambda: switch_state("gh-work") == ["false", "disabled"])
         check("6 failure: Retry turns the row off at once", switch_state("gh-work") == ["false", "disabled"], switch_state("gh-work"))
         wait_for(lambda: n_updates() == n + 1 and settled(), 5)
         check("6 failure: Retry sends the same { state: 'disabled' } once more and now succeeds",
@@ -313,17 +336,18 @@ def main():
               strip_text("gh-work") is None and (cached("gh-work") or {}).get("state") == "disabled" and not records(), (strip_text("gh-work"), cached("gh-work"), records()))
         # dismiss
         FAKE.update_mode = "notUpdated"
-        pclick(R("netflix") + " .alias-row__switch", 0.12)
+        pclick(R("netflix") + " .alias-row__switch")
         wait_for(lambda: strip_text("netflix") is not None, 6)
         check("6 failure: a second failure (netflix) shows its own strip", strip_text("netflix") == "Couldn’t disable", strip_text("netflix"))
-        pclick(R("netflix") + ' [aria-label="Dismiss message"]', 0.4)
+        pclick(R("netflix") + ' [aria-label="Dismiss message"]')
+        wait_for(lambda: strip_text("netflix") is None and "netflix" not in records())
         check("6 failure: × removes the strip and the failed record", strip_text("netflix") is None and "netflix" not in records(), (strip_text("netflix"), records()))
         check("6 failure: ... the row stays as the cache has it (on)", switch_state("netflix") == ["true", "enabled"] and (cached("netflix") or {}).get("state") == "enabled", switch_state("netflix"))
     run("failure", failure)
 
     def failure_500():
         fresh(fake={"update_mode": "http500"})
-        pclick(R("amazon") + " .alias-row__switch", 0.12)
+        pclick(R("amazon") + " .alias-row__switch")
         shown = wait_for(lambda: strip_text("amazon") is not None, 6)
         check("6b failure (HTTP 500): the strip 'Couldn’t disable' shows and the cache keeps 'enabled'",
               bool(shown) and strip_text("amazon") == "Couldn’t disable" and (cached("amazon") or {}).get("state") == "enabled", (strip_text("amazon"), cached("amazon")))
@@ -333,7 +357,7 @@ def main():
     def burst():
         fresh(fake={"update_delay": 1.5})
         sel = R("amazon") + " .alias-row__switch"
-        x, y = center(sel); time.sleep(0.05); x, y = center(sel)
+        x, y = center_settled(sel)
         ev("window.__clicks = 0; document.addEventListener('click', (e) => { if (e.isTrusted && e.target.closest('.alias-row__switch')) window.__clicks++; }, true); return 1")
         t0 = time.time()
         for _ in range(3): lib.T.mouse([("move", x, y), ("down", x, y), ("up", x, y)])
@@ -341,7 +365,7 @@ def main():
         check("7 burst: three real clicks on the switch ended on 'off' at once (on > off > on > off)", switch_state("amazon") == ["false", "disabled"], (switch_state("amazon"), f"{took:.2f} s for the clicks"))
         check("7 burst: all three were trusted clicks that reached the switch", ev("return window.__clicks;") == 3, ev("return window.__clicks;"))
         wait_for(lambda: quiet() and n_updates() >= 1 and settled(), 10, 0.1)
-        time.sleep(0.5)
+        time.sleep(0.5)  # kept: no further update may arrive, an absence
         info("7 burst: updates that reached the fake", patches())
         check("7 burst: at most two updates reached the fake for three clicks", 1 <= n_updates() <= 2, patches())
         check("7 burst: the last click's state wins (the last update is { state: 'disabled' })", update_body_ok(FAKE.updates[-1], "amazon", {"state": "disabled"}), patches())
@@ -354,8 +378,8 @@ def main():
 
     def two_aliases():
         fresh(fake={"update_delay": 1.5})
-        pclick(R("amazon") + " .alias-row__switch", 0.05)
-        pclick(R("netflix") + " .alias-row__switch", 0.05)
+        pclick(R("amazon") + " .alias-row__switch")
+        pclick(R("netflix") + " .alias-row__switch")
         both = wait_for(lambda: n_updates() == 2, 3, 0.02)
         in_flight = both and all(u["end"] is None for u in FAKE.updates)
         check("8 two aliases: both updates reached the fake while neither had been answered (in flight at once)", bool(in_flight), [(u["update"], u["end"]) for u in FAKE.updates])
@@ -370,13 +394,14 @@ def main():
     def closed_popup_ok():
         # Nothing here may load popup.html as a tab before the popup is reopened. Storage is read through the popup.
         fresh(fake={"update_delay": 2.0})
-        pclick(R("gh-work") + " .alias-row__switch", 0.1)
+        pclick(R("gh-work") + " .alias-row__switch")
         wait_for(lambda: n_updates() == 1, 3)
         close_popup()
         check("9 closed popup: the update was still waiting at the fake when the popup closed", n_updates() == 1 and not quiet(), (n_updates(), quiet()))
-        time.sleep(3.5)
+        wait_for(lambda: quiet() and fake_alias("gh-work")["state"] == "disabled", 6)
         check("9 closed popup: the fake answered it after the popup was gone", quiet() and fake_alias("gh-work")["state"] == "disabled", fake_alias("gh-work")["state"])
-        open_popup(); wait_for(lambda: exists(".alias-row"), 8); time.sleep(0.5)
+        open_popup(); wait_for(lambda: exists(".alias-row"), 8)
+        wait_for(lambda: switch_state("gh-work") == ["false", "disabled"] and (cached("gh-work") or {}).get("state") == "disabled" and strip_text("gh-work") is None and not records())
         check("9 closed popup: on reopening the change has landed (switch off, cache 'disabled', no strip, no record)",
               switch_state("gh-work") == ["false", "disabled"] and (cached("gh-work") or {}).get("state") == "disabled" and strip_text("gh-work") is None and not records(),
               (switch_state("gh-work"), cached("gh-work"), strip_text("gh-work"), records()))
@@ -385,11 +410,13 @@ def main():
 
     def closed_popup_failed():
         fresh(fake={"update_mode": "notUpdated", "update_delay": 1.5})
-        pclick(R("gh-work") + " .alias-row__switch", 0.1)
+        pclick(R("gh-work") + " .alias-row__switch")
         wait_for(lambda: n_updates() == 1, 3)
         close_popup()
-        time.sleep(3.0)
-        open_popup(); wait_for(lambda: exists(".alias-row"), 8); time.sleep(0.5)
+        wait_for(quiet, 6)
+        time.sleep(0.6)  # kept: the background writes the failed record after the answer, and no storage can be read while the popup is closed
+        open_popup(); wait_for(lambda: exists(".alias-row"), 8)
+        wait_for(lambda: strip_text("gh-work") == "Couldn’t disable" and switch_state("gh-work") == ["true", "enabled"])
         check("9b closed popup (notUpdated): on reopening the row shows the strip 'Couldn’t disable' with the old state (on)",
               strip_text("gh-work") == "Couldn’t disable" and switch_state("gh-work") == ["true", "enabled"] and (cached("gh-work") or {}).get("state") == "enabled",
               (strip_text("gh-work"), switch_state("gh-work"), cached("gh-work")))
@@ -401,11 +428,12 @@ def main():
         """A Restore from the Deleted filter that fails while the popup is closed; leaves the popup reopened (on All)."""
         fresh(fake={"update_mode": "notUpdated", "update_delay": 1.5}, filter_text=":deleted")
         expand("del-a")
-        pclick(R("del-a") + " .alias-row__action--restore", 0.1)
+        pclick(R("del-a") + " .alias-row__action--restore")
         wait_for(lambda: n_updates() == 1, 3)
         close_popup()
-        wait_for(quiet, 5); time.sleep(0.6)  # the fake answered 'no' and the background wrote the failed record
-        open_popup(); wait_for(lambda: exists(".alias-row"), 8); time.sleep(0.5)
+        wait_for(quiet, 5); time.sleep(0.6)  # kept: the fake answered 'no' and the background writes the failed record after it; no storage can be read while the popup is closed
+        open_popup(); wait_for(lambda: exists(".alias-row"), 8)
+        wait_for(lambda: exists(".failure-bar"))
     BAR = ".failure-bar"
     DISMISS = BAR + ' [aria-label="Dismiss message"]'
 
@@ -419,12 +447,14 @@ def main():
         # A filter and a search that exclude del-a are set first, so that Show has something to clear.
         focus(".search-field__input"); keys(":disabled", ENTER)
         wait_for(lambda: snap_filter_chip() is not None, 3)
-        keys("zzz"); time.sleep(0.3)
+        keys("zzz")
         search_value = lambda: ev("return document.querySelector('.search-field__input').value;")
+        wait_for(lambda: search_value() == "zzz")
         check("9c bar: precondition, a filter (chip) and a search are set, del-a is not on screen and the bar is still showing",
               attr(".search-field__chip-clear", "aria-label") == "Clear Disabled filter" and search_value() == "zzz" and not row_exists("del-a") and exists(BAR) and (records().get("del-a") or {}).get("status") == "failed",
               (attr(".search-field__chip-clear", "aria-label"), search_value(), row_exists("del-a"), exists(BAR), records()))
-        pclick(BAR + " .failure-bar__line", 0.5)
+        pclick(BAR + " .failure-bar__line")
+        wait_for(lambda: row_exists("del-a") and strip_text("del-a") == "Couldn’t restore" and snap_filter_chip() is None and search_value() == "")
         check("9c bar: pressing the bar's line (real pointer) shows the row with its strip 'Couldn’t restore' and clears the filter chip and the search",
               row_exists("del-a") and strip_text("del-a") == "Couldn’t restore" and snap_filter_chip() is None and search_value() == "",
               (row_exists("del-a"), strip_text("del-a"), snap_filter_chip(), search_value()))
@@ -434,7 +464,7 @@ def main():
         check("9c bar: Show does not dismiss the failed record", (records().get("del-a") or {}).get("status") == "failed", records())
         FAKE.update_mode = "updated"; FAKE.update_delay = 0
         n = n_updates()
-        pclick(R("del-a") + " .failure-strip__retry", 0.15)
+        pclick(R("del-a") + " .failure-strip__retry")
         wait_for(lambda: n_updates() == n + 1 and settled(), 5)
         check("9c bar: Retry sends { state: 'enabled' } to the fake and succeeds",
               n_updates() == n + 1 and update_body_ok(FAKE.updates[-1], "del-a", {"state": "enabled"}) and fake_alias("del-a")["state"] == "enabled", patches())
@@ -445,7 +475,8 @@ def main():
     def bar_close():
         failed_restore_closed()
         check("9d bar ×: the bar shows for the unseen off-screen failure", exists(BAR) and exists(DISMISS), text_of(BAR))
-        pclick(DISMISS, 0.15)
+        pclick(DISMISS)
+        wait_for(lambda: not exists(BAR))
         check("9d bar ×: a click on × (real pointer) closes the bar at once", not exists(BAR), text_of(BAR))
         marked = wait_for(lambda: (records().get("del-a") or {}).get("seen") is True, 3, 0.1)
         rec = records().get("del-a") or {}
@@ -456,10 +487,10 @@ def main():
     # ================= 10. a request that never answers =================
     def hang():
         fresh(fake={"update_mode": "hang"})
-        pclick(R("gh-work") + " .alias-row__switch", 0.1)
+        pclick(R("gh-work") + " .alias-row__switch")
         t0 = time.time()
         wait_for(lambda: n_updates() == 1, 3)
-        time.sleep(1.0)
+        time.sleep(1.0)  # kept: the row must stay off with no strip while the request hangs, an absence
         check("10 hang: while the request hangs the row shows the new state (off) and no strip", switch_state("gh-work") == ["false", "disabled"] and strip_text("gh-work") is None, (switch_state("gh-work"), strip_text("gh-work")))
         shown = wait_for(lambda: strip_text("gh-work") is not None, 16, 0.1)
         t_fail = time.time() - t0

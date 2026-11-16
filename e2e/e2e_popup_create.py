@@ -70,7 +70,7 @@ class Page(http.server.BaseHTTPRequestHandler):
         self.wfile.write(b"<title>local</title><h1>local test page</h1>")
     def log_message(self, *a): pass
 
-def click(css): ev(f"document.querySelector({json.dumps(css)}).click(); return 1;"); time.sleep(0.12)
+def click(css): ev(f"document.querySelector({json.dumps(css)}).click(); return 1;")
 
 SNAPSHOT = """
 const txt = (el) => el ? el.textContent.replace(/\\s+/g, ' ').trim() : null;
@@ -102,6 +102,7 @@ def edit_line(n):
     """Starts editing line n (0 prefix, 1 note, 2 domain) by its text button; the field comes up focused and selected."""
     click(LINE_SELECTORS[n] + " .create-line__text")
     wait_for(lambda: exists(LINE_SELECTORS[n] + " .create-line__input"), 2)
+    wait_for(lambda: (active() or "").startswith("INPUT"), 2)
 def field_value(n): return ev(f"return document.querySelector({json.dumps(LINE_SELECTORS[n] + ' .create-line__input')})?.value ?? null;")
 def line_text(n): return text_of(LINE_SELECTORS[n] + " .create-line__text")
 
@@ -180,15 +181,17 @@ def main():
                     if n == 1: keys("temp note")
                     check(f"4 keys ({Popup.name}): the {name} field is open and focused", exists(LINE_SELECTORS[n] + " .create-line__input") and (active() or "").startswith("INPUT"), active())
                     prevented = None
-                    if key == ESC: prevented = ev(ESC_EVENT); time.sleep(0.15)
+                    if key == ESC: prevented = ev(ESC_EVENT)
                     else: keys(key)
-                    time.sleep(0.25)
+                    wait_for(lambda: not exists(LINE_SELECTORS[n] + " .create-line__input"), 2)
+                    time.sleep(0.25)  # kept: the popup must still be open afterwards, an absence
                     still_open = popup_open_now()
                     check(f"4 keys ({Popup.name}): {keyname} in the {name} field only ends the edit; the popup stays open{' (Esc dispatched as an event, not a real key)' if key == ESC else ''}",
                           not exists(LINE_SELECTORS[n] + " .create-line__input") and exists(".create__panel") and still_open,
                           (exists(".create__panel"), still_open))
                     if prevented is not None:
                         check(f"4 keys ({Popup.name}): ... and the Esc keydown was defaultPrevented, so the panel's own Esc handling is not triggered", prevented is True, prevented)
+                    wait_for(lambda: (active() or "").startswith("BUTTON|" + label), 2)
                     a = active() or ""
                     check(f"4 keys ({Popup.name}): ... and focus returns to the {name} line's button", a.startswith("BUTTON|" + label), a)
             # Probe: what a real Esc does in the real popup. The page records every keydown into storage, which outlives the popup.
@@ -196,7 +199,7 @@ def main():
             ev("""window.__kd = [];
                 document.addEventListener('keydown', (e) => { window.__kd.push([e.key, e.defaultPrevented]); window.browser.storage.local.set({e2eKeydowns: JSON.stringify(window.__kd)}); }, true);
                 return 1""")
-            keys("x"); keys(ESC); time.sleep(0.8)
+            keys("x"); keys(ESC); time.sleep(0.8)  # kept: whether the popup closes is an absence
             closed = not popup_open_now()
             lib.T = Tab; to_ext_page(); seen = storage_get("e2eKeydowns"); lib.T = Popup
             keydowns = [k[0] for k in json.loads(seen)] if seen else []
@@ -245,6 +248,7 @@ def main():
         reset = (line_text(2), line_text(0), line_text(1))
         check("5 create: the options reset (github.com, prefix github, empty note)", reset == ("github.com", "github.xxxxx@fastmail.com", "Add a note"), reset)
         click(".create__chevron")
+        wait_for(lambda: not exists(".create__panel"))
         s = snap()
         groups = [(g["label"], g["count"]) for g in s["groups"]]
         check("5 create: the new row sits alone under 'Just created' at the top",
@@ -266,7 +270,8 @@ def main():
         # a second create with no note: nothing empty is sent
         FAKE.create_delay = 0
         wait_for(lambda: main_label() == CREATE_LABEL, 3)
-        press_create(); wait_for(lambda: len(FAKE.creates) == 2, 3); time.sleep(0.5)
+        press_create(); wait_for(lambda: len(FAKE.creates) == 2, 3)
+        wait_for(lambda: snap()["groups"][0]["rows"] == [FAKE.aliases[-1]["email"]])
         check("5 create: a create with no note sends no description and no empty field",
               len(FAKE.creates) == 2 and create_body() == {"state": "enabled", "forDomain": SITE, "emailPrefix": "github"}, create_body())
         s = snap()
@@ -283,7 +288,7 @@ def main():
         wait_for(lambda: len(FAKE.creates) == 1, 3)
         t_create = FAKE.creates[0]["t"] if FAKE.creates else None
         wait_for(lambda: FAKE.gets and FAKE.gets[0]["end"] is not None and (storage_get_ui("connection") or {}).get("syncingSince") is None, 8)
-        time.sleep(0.8)
+        time.sleep(0.8)  # kept: the cache must still hold the alias after the sync's reply, an absence
         ended = FAKE.gets[0]["end"] if FAKE.gets else None
         check("9 sync: the create reached the fake while the sync's MaskedEmail/get was still being held (the overlap is real)",
               started is not None and t_create is not None and ended is not None and started < t_create < ended, (started, t_create, ended))
@@ -335,16 +340,16 @@ def main():
         open_panel(); edit_line(1); keys("slow one", ENTER)
         press_create(); t0 = time.time()
         wait_for(lambda: len(FAKE.creates) == 1, 3)
-        time.sleep(1.0)
+        time.sleep(1.0)  # kept: the button must still read 'Creating…' while the request hangs
         check("7 hang: while the request hangs the button reads 'Creating…'", main_label() == "Creating…", main_label())
-        press_create(); time.sleep(0.4)
+        press_create(); time.sleep(0.4)  # kept: nothing more may be sent, an absence
         check("7 hang: a second press while it runs sends nothing more", len(FAKE.creates) == 1, len(FAKE.creates))
         # edits are blocked while the create runs (R84, O27): inert, never the disabled attribute (R11)
         before_lines = [line_text(n) for n in range(3)]
         before_label = main_label()
         for n in range(3): click(LINE_SELECTORS[n] + " .create-line__text")
         click(LINE_SELECTORS[2] + " .create-line__clear")
-        time.sleep(0.3)
+        time.sleep(0.3)  # kept: no field may open and nothing may clear, an absence
         check("7 hang: clicking each of the three lines opens no field", not any(exists(sel + " .create-line__input") for sel in LINE_SELECTORS), [exists(sel + " .create-line__input") for sel in LINE_SELECTORS])
         check("7 hang: ... and the × clears nothing, so the options are unchanged",
               [line_text(n) for n in range(3)] == before_lines and exists(LINE_SELECTORS[2] + " .create-line__clear") and main_label() == before_label == "Creating…",
@@ -378,13 +383,13 @@ def main():
         click(".footer__sync")
         got = wait_for(lambda: (storage_get_ui("connection") or {}).get("status") == "invalid-token", 8)
         check("8 token: a real 401 on sync sets the invalid-token state", bool(got), (storage_get_ui("connection") or {}).get("status"))
-        time.sleep(0.4)
         want = "Fix the Fastmail token in settings to create aliases"
+        wait_for(lambda: main_state() == {"disabled": "true", "title": want} and chevron_state()["disabled"] == "true" and not exists(".create__panel"))
         check("8 token: the main button is aria-disabled with the tooltip 'Fix the Fastmail token in settings to create aliases'", main_state() == {"disabled": "true", "title": want}, main_state())
         check("8 token: the chevron is aria-disabled with the same title", chevron_state()["disabled"] == "true" and chevron_state()["title"] == want, chevron_state())
         check("8 token: the open panel closes (a greyed chevron means no panel)", not exists(".create__panel"))
         before = len(FAKE.creates)
-        press_create(); click(".create__chevron"); time.sleep(0.4)
+        press_create(); click(".create__chevron"); time.sleep(0.4)  # kept: nothing may happen, an absence
         check("8 token: pressing either does nothing (no request, no panel)", len(FAKE.creates) == before and not exists(".create__panel"), (len(FAKE.creates), exists(".create__panel")))
         shot_popup("8-token-error")
         FAKE.force_status = None
@@ -398,10 +403,13 @@ def main():
         fresh(site=True, fake={"create_delay": 2.0})
         open_panel(); press_create()
         wait_for(lambda: len(FAKE.creates) == 1, 3)
+        n_aliases = len(FAKE.aliases)
         close_popup()
-        time.sleep(3.5)
+        wait_for(lambda: len(FAKE.aliases) > n_aliases, 6)
+        time.sleep(0.6)  # kept: the background caches the alias after the answer, and no storage can be read while the popup is closed
         new = FAKE.aliases[-1]
-        open_popup(); wait_for(lambda: exists(".alias-row"), 8); time.sleep(0.5)
+        open_popup(); wait_for(lambda: exists(".alias-row"), 8)
+        wait_for(lambda: snap()["groups"][0]["label"] == "Just created")
         cached = [a for a in storage_get_ui("aliases") if a["id"] == new["id"]]
         check("R81: a create that finishes after the popup closed is still cached by the background", len(cached) == 1 and cached[0]["forDomain"] == SITE, cached)
         s = snap()
@@ -412,11 +420,11 @@ def main():
         check("O27: ... and the marker is gone afterwards (R96)", bool(gone), storage_get_ui("unseenCreateId"))
         # a marker that names an alias that is not cached must not break the popup, and stays until consumed (R97)
         popup_eval("return window.browser.storage.local.set({unseenCreateId: 'no-such-alias'}).then(() => 'ok');")
-        time.sleep(0.4)
+        time.sleep(0.4)  # kept: nothing may be pinned, an absence
         check("O27: a marker naming an alias that is not cached, arriving while the popup is open, pins nothing and breaks nothing",
               snap()["groups"][0]["rows"] == [new["email"]] and exists(".alias-row"), snap()["groups"][0])
         close_popup()
-        open_popup(); ok = wait_for(lambda: exists(".alias-row"), 8); time.sleep(0.4)
+        open_popup(); ok = wait_for(lambda: exists(".alias-row"), 8); time.sleep(0.4)  # kept: nothing may be pinned, an absence
         s = snap()
         check("O27: ... and one already stored at open does not break the popup (rows listed, nothing pinned)",
               bool(ok) and s["groups"][0]["label"] != "Just created" and len(all_rows()) > 10, [(g["label"], g["count"]) for g in s["groups"]])

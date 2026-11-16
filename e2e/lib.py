@@ -232,6 +232,7 @@ def open_popup():
         return t;
     """, addon)
     if not wait_for(popup_open_now, 8): return None
+    wait_for(lambda: chrome(FIND_POPUP + "return b.closest('panel').state === 'open';"), 3)  # a pointer click while it is still 'showing' is lost
     chrome(FIND_POPUP + "b.messageManager.loadFrameScript('data:,' + encodeURIComponent(arguments[0]), false);", FRAME_SCRIPT)
     return t_epoch
 def close_popup():
