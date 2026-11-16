@@ -272,22 +272,6 @@ describe('AliasRow Undo bar', () => {
 });
 
 describe('AliasRow focus after the Undo bar goes (R127)', () => {
-  it('a delete that fails while focus is on Undo moves focus to the row’s copy target', async () => {
-    const actions = makeActions();
-    const { rerender } = await render(<Row row={{ ...IDLE, undo: true }} actions={actions} />);
-    const undo = page.getByRole('button', { name: 'Undo' }).element();
-    undo.focus();
-    expect(document.activeElement).toBe(undo);
-
-    await rerender(<Row row={{ ...IDLE, failure: 'Couldn’t delete' }} actions={actions} />);
-
-    await vi.waitFor(() => {
-      expect(document.activeElement).toBe(
-        page.getByRole('button', { name: 'Copy github.x7p2q@fastmail.com' }).element(),
-      );
-    });
-  });
-
   it('leaves focus on another element alone when the bar goes', async () => {
     const actions = makeActions();
     const { rerender } = await render(

@@ -98,16 +98,6 @@ function otherButton() {
   return page.getByRole('button', { name: 'Other', exact: true });
 }
 
-function computed(element: Element): CSSStyleDeclaration {
-  return getComputedStyle(element);
-}
-
-function labelElement(): Element {
-  const label = textButton().element().querySelector('.create-line__label');
-  if (!label) throw new Error('No .create-line__label rendered');
-  return label;
-}
-
 function lineElement(container: HTMLElement): HTMLElement {
   const line = container.querySelector<HTMLElement>('.create-line');
   if (!line) throw new Error('No .create-line rendered');
@@ -285,53 +275,6 @@ describe('EditableLine', () => {
     expect(page.getByRole('textbox').elements()).toEqual([]);
   });
 
-  it('shows the default cursor on the text button and the clear button when disabled', async () => {
-    const spies = makeSpies();
-    await render(<Harness spies={spies} disabled />);
-
-    expect(computed(textButton().element()).cursor).toBe('default');
-    expect(computed(clearButton().element()).cursor).toBe('default');
-  });
-
-  it('shows the pointer cursor on the text button and the clear button when enabled', async () => {
-    const spies = makeSpies();
-    await render(<Harness spies={spies} />);
-
-    expect(computed(textButton().element()).cursor).toBe('pointer');
-    expect(computed(clearButton().element()).cursor).toBe('pointer');
-  });
-
-  it('changes the label underline and the clear button background on hover when enabled', async () => {
-    const spies = makeSpies();
-    await render(<Harness spies={spies} />);
-    const restingUnderline = computed(labelElement()).borderBottomColor;
-    const restingBackground = computed(clearButton().element()).backgroundColor;
-
-    await userEvent.hover(textButton());
-    await expect.poll(() => computed(labelElement()).borderBottomColor).not.toBe(restingUnderline);
-
-    await userEvent.hover(clearButton());
-    await expect
-      .poll(() => computed(clearButton().element()).backgroundColor)
-      .not.toBe(restingBackground);
-  });
-
-  it('leaves the label underline and the clear button background alone on hover when disabled', async () => {
-    const spies = makeSpies();
-    await render(<Harness spies={spies} disabled />);
-    const restingUnderline = computed(labelElement()).borderBottomColor;
-    const restingBackground = computed(clearButton().element()).backgroundColor;
-
-    // A hover rule that applied would already show; give a late style recalculation a moment.
-    await userEvent.hover(textButton());
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    expect(computed(labelElement()).borderBottomColor).toBe(restingUnderline);
-
-    await userEvent.hover(clearButton());
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    expect(computed(clearButton().element()).backgroundColor).toBe(restingBackground);
-  });
-
   it('keeps focus in the field when the clear button is pressed while editing', async () => {
     const spies = makeSpies();
     await render(<Harness spies={spies} initialEditing />);
@@ -375,18 +318,6 @@ describe('EditableLine', () => {
     const input = inputElement(field());
     expect(input.maxLength).toBe(12);
     expect(input.style.width).toBe('7ch');
-  });
-
-  it('adds the amber class in field mode only', async () => {
-    const spies = makeSpies();
-    const { container } = await render(<Harness spies={spies} problem />);
-
-    expect(lineElement(container).classList.contains('create-line--problem')).toBe(false);
-
-    await userEvent.click(textButton());
-
-    await expect.element(field()).toBeVisible();
-    expect(lineElement(container).classList.contains('create-line--problem')).toBe(true);
   });
 
   it('keeps the line the same height and position between text mode and field mode', async () => {

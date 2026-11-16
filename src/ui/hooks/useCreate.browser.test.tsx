@@ -4,7 +4,6 @@ import { renderHook } from 'vitest-browser-react';
 import type { ConnectionStatus } from '../../core/connection/state';
 import { buildCreateArgs, initialOptions } from '../../core/create/options';
 import type { CreateResult } from '../../core/create/service';
-import { REASON_DOMAIN } from '../../core/create/wording';
 import type { CreateArgs, MaskedEmail } from '../../core/types';
 import { useCreate } from './useCreate';
 
@@ -25,7 +24,6 @@ const ALIAS: MaskedEmail = {
   url: null,
 };
 const CREATED_OK: CreateResult = { ok: true, alias: ALIAS };
-const CREATED_FAILED: CreateResult = { ok: false };
 
 interface Deferred<T> {
   promise: Promise<T>;
@@ -102,12 +100,6 @@ afterEach(() => {
 });
 
 describe('useCreate origin', () => {
-  it('moves untouched options to a new origin', async () => {
-    const { result, rerender } = await setup();
-    await rerender({ origin: OTHER_ORIGIN, status: 'connected' });
-    expect(result.current.options).toEqual(initialOptions(OTHER_ORIGIN));
-  });
-
   it('follows an origin that arrives late under StrictMode, and a press sends it', async () => {
     const hook = await setup({ origin: null }, StrictMode);
     await hook.rerender({ origin: ORIGIN, status: 'connected' });
@@ -128,28 +120,6 @@ describe('useCreate origin', () => {
     expect(hook.result.current.options).toEqual(edited);
     await startCreate(hook);
     expect(hook.createAlias).toHaveBeenCalledExactlyOnceWith(buildCreateArgs(edited));
-  });
-});
-
-describe('useCreate pressing Create when it is disabled', () => {
-  it('sends nothing and flags no domain when the connection forbids creating', async () => {
-    const hook = await setup({ status: 'not-set-up' });
-    await startCreate(hook);
-    expect(hook.createAlias).not.toHaveBeenCalled();
-    expect(hook.result.current.phase).toBe('idle');
-    expect(hook.result.current.domainFlagged).toBe(false);
-  });
-
-  it('sends nothing and flags the domain when the domain is invalid', async () => {
-    const hook = await setup();
-    await hook.act(() => {
-      hook.result.current.onTypeDomain('nodot');
-    });
-    expect(hook.result.current.view.disabledReason).toBe(REASON_DOMAIN);
-    await startCreate(hook);
-    expect(hook.createAlias).not.toHaveBeenCalled();
-    expect(hook.result.current.phase).toBe('idle');
-    expect(hook.result.current.domainFlagged).toBe(true);
   });
 });
 
@@ -226,46 +196,9 @@ describe('useCreate creating an alias', () => {
     });
     expect(hook.result.current.phase).toBe('idle');
   });
-
-  it('ignores a second press in the same tick', async () => {
-    const hook = await setup();
-    await hook.act(() => {
-      hook.result.current.onCreate();
-      hook.result.current.onCreate();
-    });
-    expect(hook.createAlias).toHaveBeenCalledTimes(1);
-  });
-
-  it('ignores a press while the button shows copied', async () => {
-    const hook = await setup();
-    await createAndCopy(hook, true);
-    await startCreate(hook);
-    expect(hook.createAlias).toHaveBeenCalledTimes(1);
-  });
 });
 
 describe('useCreate failures', () => {
-  it('returns to idle with the error set when the request fails', async () => {
-    const hook = await setup();
-    await startCreate(hook);
-    await hook.act(() => {
-      hook.request.resolve(CREATED_FAILED);
-    });
-    expect(hook.result.current.phase).toBe('idle');
-    expect(hook.result.current.error).toBe(true);
-    expect(hook.onCreated).not.toHaveBeenCalled();
-  });
-
-  it('clears the error when onErrorEnd runs', async () => {
-    const hook = await setup();
-    hook.createAlias.mockResolvedValue(CREATED_FAILED);
-    await startCreate(hook);
-    await hook.act(() => {
-      hook.result.current.onErrorEnd();
-    });
-    expect(hook.result.current.error).toBe(false);
-  });
-
   it('treats a rejected request as a failure', async () => {
     const hook = await setup();
     await startCreate(hook);
@@ -304,52 +237,5 @@ describe('useCreate unmounting', () => {
     expect(vi.getTimerCount()).toBe(1);
     await hook.unmount();
     expect(vi.getTimerCount()).toBe(0);
-  });
-});
-
-describe('useCreate domain line', () => {
-  it('clears the domain, trimmed and flagged together', async () => {
-    const { result, act } = await setup();
-    await act(() => {
-      result.current.onTypeDomain('https://shop.example.com/cart');
-    });
-    await act(() => {
-      result.current.onCommitDomain();
-    });
-    expect(result.current.options.domain).toBe('shop.example.com');
-    expect(result.current.trimmed).toBe(true);
-    expect(result.current.domainFlagged).toBe(true);
-    await act(() => {
-      result.current.onClearDomain();
-    });
-    expect(result.current.options.domain).toBe('');
-    expect(result.current.trimmed).toBe(false);
-    expect(result.current.domainFlagged).toBe(false);
-  });
-});
-
-describe('useCreate panel', () => {
-  it('closes the panel and stops editing when toggled while open', async () => {
-    const { result, act } = await setup();
-    await act(() => {
-      result.current.onToggleOpen();
-      result.current.onEditing('note');
-    });
-    expect(result.current.open).toBe(true);
-    expect(result.current.editing).toBe('note');
-    await act(() => {
-      result.current.onToggleOpen();
-    });
-    expect(result.current.open).toBe(false);
-    expect(result.current.editing).toBeNull();
-  });
-
-  it('does not toggle when the chevron is disabled', async () => {
-    const { result, act } = await setup({ status: 'not-set-up' });
-    expect(result.current.view.chevronDisabled).toBe(true);
-    await act(() => {
-      result.current.onToggleOpen();
-    });
-    expect(result.current.open).toBe(false);
   });
 });

@@ -210,18 +210,6 @@ describe('the failure bar in the popup (R121 to R123)', () => {
     expect(stripOf('github.x7p2q')).toBeNull();
   });
 
-  it('two off-screen failures read "2 changes didn’t save"', async () => {
-    await renderApp({
-      aliases: twoDeleted(),
-      records: {
-        'github.x7p2q': failed('restore', 1),
-        'github.k3m9z': failed('restore', 2),
-      },
-    });
-
-    await expect.poll(barText).toContain('2 changes didn’t save');
-  });
-
   it('closing the bar with × marks its ids seen and hides it', async () => {
     const { markSeen } = await renderApp({
       aliases: twoDeleted(),
@@ -887,21 +875,6 @@ describe('saved site icons in the popup (O46, O47, O52, R140 to R142)', () => {
     expect(saveIcon).toHaveBeenCalledTimes(1);
   });
 
-  it('opening on a site whose icon is already stored sends nothing (O53)', async () => {
-    const favIconUrl = makePng(16, 'rgb(1, 2, 3)');
-    const { saveIcon } = await renderApp({
-      aliases,
-      records: {},
-      origin: TAB,
-      favIconUrl,
-      icons: stored({ 'github.com': makePng(16, 'rgb(200, 30, 30)') }),
-    });
-    await expect.poll(() => tileImage(GITHUB)).not.toBeNull();
-    await settle();
-
-    expect(saveIcon).not.toHaveBeenCalled();
-  });
-
   it('a create on a site whose icon is already stored sends nothing (O53)', async () => {
     const favIconUrl = makePng(16, 'rgb(9, 9, 9)');
     const { saveIcon } = await renderApp({
@@ -957,31 +930,6 @@ describe('saved site icons in the popup (O46, O47, O52, R140 to R142)', () => {
     expect(saveIcon).toHaveBeenCalledTimes(1);
   });
 
-  it('opening on a site with no alias sends nothing', async () => {
-    const favIconUrl = makePng(16, 'rgb(1, 2, 3)');
-    const { saveIcon } = await renderApp({
-      aliases,
-      records: {},
-      origin: 'https://newsite.org',
-      favIconUrl,
-    });
-    await settle();
-
-    expect(saveIcon).not.toHaveBeenCalled();
-  });
-
-  it('opening with an https favIconUrl sends nothing', async () => {
-    const { saveIcon } = await renderApp({
-      aliases,
-      records: {},
-      origin: TAB,
-      favIconUrl: 'https://github.com/favicon.ico',
-    });
-    await settle();
-
-    expect(saveIcon).not.toHaveBeenCalled();
-  });
-
   it('a create on a new site sends icons.save once for that site', async () => {
     const favIconUrl = makePng(16, 'rgb(9, 9, 9)');
     const { saveIcon } = await renderApp({
@@ -999,26 +947,6 @@ describe('saved site icons in the popup (O46, O47, O52, R140 to R142)', () => {
     await expect.element(page.getByRole('button', { name: /^(Copied|Created)/ })).toBeVisible();
     await settle();
     expect(saveIcon).toHaveBeenCalledTimes(1);
-  });
-
-  it('a create whose domain was edited to another site sends nothing', async () => {
-    const favIconUrl = makePng(16, 'rgb(9, 9, 9)');
-    const { saveIcon } = await renderApp({
-      aliases: [],
-      records: {},
-      origin: 'https://newsite.org',
-      favIconUrl,
-    });
-    await userEvent.click(page.getByRole('button', { name: 'Alias options' }));
-    await userEvent.click(page.getByRole('button', { name: /^Edit linked domain/ }));
-    await userEvent.fill(page.getByRole('textbox', { name: 'Linked domain' }), 'example.org');
-    await userEvent.keyboard('{Enter}');
-
-    await userEvent.click(page.getByRole('button', { name: /^Create / }));
-
-    await expect.element(page.getByRole('button', { name: /^(Copied|Created)/ })).toBeVisible();
-    await settle();
-    expect(saveIcon).not.toHaveBeenCalled();
   });
 
   it('an icons write arriving while open swaps the letter for the icon', async () => {

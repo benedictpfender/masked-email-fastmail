@@ -1601,3 +1601,7 @@ A failed change counts as seen once it is shown: a failure recorded while the po
 #### P30 · Parked
 
 The small behaviour changes B2 (drop `pressOrigin`), B3 (one done phase), B4 (pin from the unseen marker only, P16 candidate 1) and B6 (drop the current-site timeout) from the simplification analysis are parked by the owner for a later decision; none is in the work order (2026-11-16).
+
+#### R166 · Ruling
+
+Browser tests that repeated a core test, or pinned CSS classes and computed styles, are deleted (simplification §5.2, O56). The fade restart, layout stability and the yellow Last mail line keep their tests because nothing else checks them.
