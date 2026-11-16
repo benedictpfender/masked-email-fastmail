@@ -99,7 +99,7 @@ export function FunnelMenu({
         <button
           ref={triggerRef}
           type="button"
-          className="funnel-menu__trigger"
+          className="funnel-menu__trigger icon-button"
           data-changed={changed || undefined}
           aria-label="Filter and sort"
           title="Filter and sort"

@@ -1657,3 +1657,7 @@ The session fetch and 401 retry, the JMAP POST plumbing (which also checks the m
 #### R174 · Ruling
 
 CreateBar takes the create model as one prop and relies on the machine's guards (simplification A12). A15 is dropped: moving AliasRow's wording to core and listing its footer buttons both made the code longer.
+
+#### R175 · Ruling
+
+Repeated CSS for the quiet icon button, the quiet text button, truncation and icon cells lives once in base.css as utility classes; the 15 screenshot views in e2e/shots.py are byte-identical before and after (simplification A14). Tokens used in one file stay in tokens.css (tokens, not magic numbers), so A14's token move is dropped, and the footer spinner keeps 0.9 s while the create spinner keeps --t-spin.

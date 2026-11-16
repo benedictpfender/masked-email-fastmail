@@ -75,13 +75,7 @@
 }
 
 .create__spin {
-  animation: create-spin var(--t-spin) linear infinite;
-}
-
-@keyframes create-spin {
-  to {
-    transform: rotate(360deg);
-  }
+  animation: spin var(--t-spin) linear infinite;
 }
 
 .create__chevron-icon {
@@ -94,9 +88,6 @@
 
 .create__label {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .create__address {
@@ -169,8 +160,6 @@
 }
 
 .create-line__icon {
-  display: flex;
-  flex: none;
   color: var(--muted);
 }
 
@@ -251,12 +240,8 @@
 }
 
 .create-line__clear {
-  display: grid;
-  flex: none;
-  place-items: center;
   width: var(--quiet-height);
   height: var(--quiet-height);
-  border-radius: var(--radius-quiet);
   color: var(--muted);
 }
 

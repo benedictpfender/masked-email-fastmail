@@ -1,11 +1,6 @@
 .funnel-menu__trigger {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
   width: var(--search-button);
   height: var(--search-button);
-  border-radius: var(--radius-quiet);
   color: var(--muted);
 }
 

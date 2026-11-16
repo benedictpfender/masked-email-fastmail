@@ -26,10 +26,7 @@
 
 .row-note__text {
   display: block;
-  overflow: hidden;
   border-bottom: 1px dashed var(--faint);
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .row-note__text[data-empty='true'] {

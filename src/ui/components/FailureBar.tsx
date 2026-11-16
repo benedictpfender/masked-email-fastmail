@@ -33,18 +33,18 @@ export function FailureBar({ text, title, onShow, onClose }: FailureBarProps) {
       }}
     >
       <button type="button" className="failure-bar__line" title={title} onClick={onShow}>
-        <span className="failure-bar__icon">
+        <span className="failure-bar__icon icon-cell">
           <WarningIcon size={14} />
         </span>
-        <span className="failure-bar__text">{text}</span>
-        <span className="failure-bar__show">
+        <span className="failure-bar__text truncate">{text}</span>
+        <span className="failure-bar__show quiet-button">
           <EyeIcon size={14} />
           Show
         </span>
       </button>
       <button
         type="button"
-        className="failure-bar__dismiss"
+        className="failure-bar__dismiss icon-button"
         aria-label="Dismiss message"
         title="Dismiss"
         onClick={onClose}

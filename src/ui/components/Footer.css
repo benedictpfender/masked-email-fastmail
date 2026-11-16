@@ -21,7 +21,7 @@
   display: inline-flex;
   gap: 6px;
   align-items: center;
-  height: 28px;
+  height: var(--icon-button);
   padding: 0 8px;
   border-radius: var(--radius-quiet);
 }
@@ -75,13 +75,7 @@
 }
 
 .footer__spin {
-  animation: footer-spin 0.9s linear infinite;
-}
-
-@keyframes footer-spin {
-  to {
-    transform: rotate(360deg);
-  }
+  animation: spin 0.9s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

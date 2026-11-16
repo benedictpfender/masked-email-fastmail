@@ -24,10 +24,10 @@ export function UndoBar({ address, onUndo, onExpired, buttonRef }: UndoBarProps)
   return (
     <output className="undo-bar">
       <span className="undo-bar__line" aria-hidden="true" onAnimationEnd={onExpired} />
-      <span className="undo-bar__icon">
+      <span className="undo-bar__icon icon-cell">
         <DeletedIcon size={14} />
       </span>
-      <span className="undo-bar__text">
+      <span className="undo-bar__text truncate">
         {rest === null ? (
           text
         ) : (
@@ -37,7 +37,12 @@ export function UndoBar({ address, onUndo, onExpired, buttonRef }: UndoBarProps)
           </>
         )}
       </span>
-      <button ref={buttonRef} type="button" className="undo-bar__button" onClick={onUndo}>
+      <button
+        ref={buttonRef}
+        type="button"
+        className="undo-bar__button quiet-button"
+        onClick={onUndo}
+      >
         <UndoIcon size={14} />
         Undo
       </button>

@@ -34,11 +34,8 @@
 }
 
 .alias-row__address {
-  overflow: hidden;
   font-size: var(--text-address);
   font-weight: 500;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .alias-row__meta {
@@ -53,9 +50,6 @@
 .alias-row__note {
   flex: 1;
   min-height: 1lh;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .alias-row__note mark,
@@ -81,7 +75,7 @@
   position: relative; /* above the copy target */
   display: grid;
   place-items: center;
-  height: 28px;
+  height: var(--icon-button);
   border-radius: var(--radius-quiet);
 }
 
@@ -322,20 +316,7 @@
   font-size: var(--text-badge);
 }
 
-/* Quiet text buttons: Delete, Delete anyway, Cancel and Restore. */
-.alias-row__action {
-  display: flex;
-  flex: none;
-  gap: 5px;
-  align-items: center;
-  height: var(--quiet-height);
-  padding: 0 var(--quiet-padding);
-  border-radius: var(--radius-quiet);
-  font-size: var(--text-button);
-  font-weight: 600;
-  white-space: nowrap;
-}
-
+/* Quiet text buttons (.quiet-button): Delete, Delete anyway, Cancel and Restore. */
 .alias-row__action--danger {
   color: var(--danger);
 }

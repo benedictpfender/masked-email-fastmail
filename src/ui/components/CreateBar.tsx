@@ -56,7 +56,7 @@ function MainLabel({
     return (
       <>
         <SpinnerIcon className="create__icon create__spin" />
-        <span className="create__label">{CREATING}</span>
+        <span className="create__label truncate">{CREATING}</span>
       </>
     );
   }
@@ -64,13 +64,13 @@ function MainLabel({
     return (
       <>
         <CheckIcon className="create__icon" />
-        <span className="create__label">{phase === 'copied' ? COPIED : CREATED}</span>
+        <span className="create__label truncate">{phase === 'copied' ? COPIED : CREATED}</span>
       </>
     );
   }
   if (label.kind === 'address') {
     return (
-      <span className="create__label">
+      <span className="create__label truncate">
         {CREATE_VERB} <span className="mono create__address">{label.prefix}</span>
         <span className="mono create__address create__address--suffix">
           {ADDRESS_SUFFIX}
@@ -82,7 +82,7 @@ function MainLabel({
   return (
     <>
       <PlusIcon className="create__icon" />
-      <span className="create__label">{NEW_ALIAS}</span>
+      <span className="create__label truncate">{NEW_ALIAS}</span>
     </>
   );
 }

@@ -48,7 +48,7 @@ export function SectionHeader({ label, countText, tile, collapse, sortChip }: Se
             onClick={collapse.onToggle}
           />
         )}
-        <span className="section-header__label" aria-hidden={textHidden || undefined}>
+        <span className="section-header__label truncate" aria-hidden={textHidden || undefined}>
           {label}
         </span>
         {hasCount && (

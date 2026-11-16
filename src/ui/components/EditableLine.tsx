@@ -108,7 +108,7 @@ export function EditableLine({
 
   return (
     <div className={`create-line${mode}${amber}`}>
-      <span className="create-line__icon">{icon}</span>
+      <span className="create-line__icon icon-cell">{icon}</span>
       {editing ? (
         <span className={`create-line__body${monoClass}`}>
           <input
@@ -150,7 +150,7 @@ export function EditableLine({
       {clear ? (
         <button
           type="button"
-          className="create-line__clear"
+          className="create-line__clear icon-button"
           aria-label={clear.label}
           aria-disabled={disabled || undefined}
           title={clear.label}

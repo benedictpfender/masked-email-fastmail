@@ -28,13 +28,8 @@
 }
 
 .settings__icon-button {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
   width: var(--icon-button);
   height: var(--icon-button);
-  border-radius: var(--radius-quiet);
   color: var(--muted);
 }
 
@@ -83,12 +78,6 @@
 
 .settings__muted {
   color: var(--muted);
-}
-
-.settings__account {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .settings__dots {

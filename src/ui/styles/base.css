@@ -52,3 +52,45 @@ button {
 #root {
   height: 100%;
 }
+
+/* Utilities. Component CSS loads after this file, so a component rule overrides them. */
+
+/* The quiet icon button: centred, rounded. The component sets its size and colour. */
+.icon-button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-quiet);
+}
+
+/* The quiet text button: Retry, Show, Undo, Delete. The component sets its colour. */
+.quiet-button {
+  display: flex;
+  flex: none;
+  gap: 5px;
+  align-items: center;
+  height: var(--quiet-height);
+  padding: 0 var(--quiet-padding);
+  border-radius: var(--radius-quiet);
+  font-size: var(--text-button);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.truncate {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.icon-cell {
+  display: flex;
+  flex: none;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

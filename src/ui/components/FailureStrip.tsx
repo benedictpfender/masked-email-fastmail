@@ -12,17 +12,17 @@ interface FailureStripProps {
 export function FailureStrip({ text, onRetry, onDismiss }: FailureStripProps) {
   return (
     <div className="failure-strip" role="alert">
-      <span className="failure-strip__icon">
+      <span className="failure-strip__icon icon-cell">
         <WarningIcon size={14} />
       </span>
-      <span className="failure-strip__text">{text}</span>
-      <button type="button" className="failure-strip__retry" onClick={onRetry}>
+      <span className="failure-strip__text truncate">{text}</span>
+      <button type="button" className="failure-strip__retry quiet-button" onClick={onRetry}>
         <SyncIcon size={14} />
         Retry
       </button>
       <button
         type="button"
-        className="failure-strip__dismiss"
+        className="failure-strip__dismiss icon-button"
         aria-label="Dismiss message"
         title="Dismiss"
         onClick={onDismiss}
