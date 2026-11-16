@@ -6,12 +6,7 @@ import {
   type KeyboardEvent,
   type MouseEvent,
 } from 'react';
-import {
-  normaliseAddressDomain,
-  settingsFooterText,
-  settingsStatus,
-  tokenFieldOpen,
-} from '../../core/connection/presentation';
+import { describeConnection, normaliseAddressDomain } from '../../core/connection/presentation';
 import { DEFAULT_ADDRESS_DOMAIN, KEYS, type ConnectionState } from '../../core/connection/state';
 import { useStored } from '../hooks/useStored';
 import { ArrowLeftIcon, CloseIcon, EyeIcon, EyeOffIcon, SyncIcon } from '../icons';
@@ -28,7 +23,7 @@ const SAVED_TOKEN_DOTS = '•'.repeat(12);
 
 /** Settings page, handoff §9. The token is never rendered back: saved means a fixed run of dots. */
 export function Settings({ connection, now, onBack }: SettingsProps) {
-  const status = settingsStatus(connection);
+  const { settings: status, settingsFooter, tokenFieldOpen } = describeConnection(connection, now);
 
   // Entering Settings (gear, token-error link, not-set-up click or the first-run auto-open) puts focus on Back.
   const backRef = useRef<HTMLButtonElement>(null);
@@ -75,7 +70,7 @@ export function Settings({ connection, now, onBack }: SettingsProps) {
               )}
             </div>
           </div>
-          <TokenRow connection={connection} />
+          <TokenRow connection={connection} open={tokenFieldOpen} />
           <div className="settings__row">
             <span className="settings__label">Status</span>
             <div className="settings__value">
@@ -118,7 +113,7 @@ export function Settings({ connection, now, onBack }: SettingsProps) {
       </main>
       <footer className="settings__footer">
         <SyncIcon size={14} />
-        <span>{settingsFooterText(connection, now)}</span>
+        <span>{settingsFooter}</span>
       </footer>
     </div>
   );
@@ -144,7 +139,7 @@ function keepFocus(event: MouseEvent): void {
  * shows fixed dots that can only be cleared, whether the check is running, passed or failed; clearing
  * also clears any error. The token itself is never put back into the page.
  */
-function TokenRow({ connection }: { connection: ConnectionState }) {
+function TokenRow({ connection, open }: { connection: ConnectionState; open: boolean }) {
   const { commands } = usePlatform();
   const [draft, setDraft] = useState('');
   // Synchronous mirror of `draft`, so a blur fired during submit() sees it already cleared.
@@ -157,7 +152,6 @@ function TokenRow({ connection }: { connection: ConnectionState }) {
   const clearRef = useRef<HTMLButtonElement>(null);
   const focusAfterSwap = useRef(false);
 
-  const open = tokenFieldOpen(connection);
   const showDots = !open || pending;
   const rejected = connection.status === 'invalid-token' || connection.status === 'no-permission';
 

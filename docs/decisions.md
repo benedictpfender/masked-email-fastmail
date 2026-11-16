@@ -1649,3 +1649,7 @@ Messages are checked only for their type and the fields each handler reads, beca
 #### O62 · Owner
 
 A create whose linked domain is the tab's own host but not a legal host name (R89) still fails locally with no request; the background keeps that one check. Claude recommended sending it to Fastmail; owner: keep failing locally (2026-11-16).
+
+#### R173 · Ruling
+
+The session fetch and 401 retry, the JMAP POST plumbing and the connection status texts each live in one place, with the requests sent unchanged (simplification A9 to A11). A13 is dropped: `failure-sync` keeps the only test of R95, and the two small hooks stay separate because one is part of the first-paint gate.
