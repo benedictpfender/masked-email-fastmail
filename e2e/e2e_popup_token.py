@@ -1,7 +1,7 @@
 """Real-extension check (headless Firefox over Marionette): installs the built extension,
 opens its popup page, submits a dummy token (Fastmail answers 401), reopens the popup and
 reports status, live regions and focus. Usage:
-  npm run build && python3 -I spikes/e2e_popup_token.py <work-dir> .output/firefox-mv3
+  pnpm build && python3 -I e2e/e2e_popup_token.py <work-dir> .output/firefox-mv3
 """
 import base64, json, os, socket, subprocess, sys, time
 from pathlib import Path

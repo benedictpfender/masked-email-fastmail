@@ -37,7 +37,7 @@ pnpm lint:ext         # web-ext lint on the build (two innerHTML warnings come f
 pnpm zip              # extension zip plus sources zip for AMO review
 ```
 
-UI tests are `*.browser.test.tsx` beside the code. They cannot reproduce real pointer sequences, the real popup or the real Esc (R99); those stay in the Marionette e2e. A dependency a UI test imports for the first time may need adding to `optimizeDeps.include` of the `ui` project in `vitest.config.ts`, otherwise the first `pnpm test:ui` can fail once with a Vite "dependency optimized ... reloading" notice.
+UI tests are `*.browser.test.tsx` beside the code. They cannot reproduce real pointer sequences, the real popup or the real Esc (R99); those stay in the Marionette e2e (`e2e/`). A dependency a UI test imports for the first time may need adding to `optimizeDeps.include` of the `ui` project in `vitest.config.ts`, otherwise the first `pnpm test:ui` can fail once with a Vite "dependency optimized ... reloading" notice.
 
 Inline `oxlint-disable` comments need a reason after `--`.
 

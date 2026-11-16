@@ -1,6 +1,6 @@
 # Spike report (2026-11-10, Firefox 159.0.1, macOS)
 
-Raw logs are in `spikes/results/`. Spike code is throwaway and is not part of the build.
+The spike code and raw logs were deleted on 2026-11-16 (R163); `git show b8ce173:spikes/<path>` recovers them. The e2e scripts moved to `e2e/`.
 
 ## 1. Event page: requests after the popup closes, and suspension mid-request
 
@@ -80,7 +80,7 @@ Sources: https://www.fastmail.com/dev/ (the Masked Email spec is on this page; `
 
 ## 5. Driving the real action popup for the current-site group (2026-11-11, Firefox 159, step 3 Task 12)
 
-Outcome: **it works**, in about 20 minutes. `spikes/e2e_popup_list.py` uses it for the site-group checks.
+Outcome: **it works**, in about 20 minutes. `e2e/e2e_popup_list.py` uses it for the site-group checks.
 
 Recipe:
 1. Profile prefs: `network.dns.localDomains` = `login.github.com,github.com` (the names resolve to 127.0.0.1), `network.stricttransportsecurity.preloadlist` = false and `dom.security.https_first` = false. Without the last two, Firefox upgrades github.com to https from its built-in HSTS preload list and the page fails with an `nssFailure2` error.
@@ -95,7 +95,7 @@ Limits: only DOM reads and `.click()` calls were driven inside the popup. Real k
 
 ## 6. A fake Fastmail for the real extension (2026-11-11, Firefox 159, step 4 Task 8)
 
-Outcome: **it works** on the first attempt, with no change to the extension. `spikes/e2e_popup_create.py` uses it.
+Outcome: **it works** on the first attempt, with no change to the extension. `e2e/e2e_popup_create.py` uses it.
 
 Recipe:
 1. `openssl` (CLI) makes a throwaway CA (`basicConstraints=CA:TRUE`) and a leaf certificate for `api.fastmail.com` (SAN, `serverAuth`), in the work dir. A Python `ssl` HTTPS server on a random local port serves `GET /jmap/session` and `POST /jmap/api/`.

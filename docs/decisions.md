@@ -1571,3 +1571,7 @@ The preview platform (`src/shell/preview/`, the sample-data page used when the p
 #### R162 · Ruling
 
 `docs/decisions.md` holds one block per ID instead of tables (simplification D1). No word changed: a checker compared every ID's cells against the previous commit. 372 KB → 133 KB.
+
+#### R163 · Ruling
+
+Spike code deleted and the e2e scripts moved to `e2e/` (simplification A1, A2). `spikes/REPORT.md` stays as the evidence the rulings cite.

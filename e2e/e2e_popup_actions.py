@@ -21,7 +21,7 @@ It prints one PASS / FAIL / SKIP line per check and exits non-zero if anything f
 in <work-dir>.
 
 Usage:
-  pnpm build && python3 -I spikes/e2e_popup_actions.py <work-dir> .output/firefox-mv3 [group ...]
+  pnpm build && python3 -I e2e/e2e_popup_actions.py <work-dir> .output/firefox-mv3 [group ...]
 (<work-dir> must be an empty directory; with group names, only those groups run: the names are the
 strings passed to run() below)
 

@@ -4,5 +4,5 @@
   "singleQuote": true,
   "semi": true,
   "trailingComma": "all",
-  "ignorePatterns": ["design/**", "spikes/**", "pnpm-lock.yaml"]
+  "ignorePatterns": ["design/**", "spikes/**", "e2e/**", "pnpm-lock.yaml"]
 }

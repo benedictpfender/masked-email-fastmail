@@ -8,7 +8,7 @@ It prints one PASS / FAIL / SKIP line per check and exits non-zero if anything f
 land in <work-dir>.
 
 Usage:
-  pnpm build && python3 -I spikes/e2e_popup_list.py <work-dir> .output/firefox-mv3
+  pnpm build && python3 -I e2e/e2e_popup_list.py <work-dir> .output/firefox-mv3
 
 Uses its own profile (<work-dir>/profile) and Marionette port 2851; it never touches another Firefox.
 Side effect: the copy check really writes an address to the system clipboard (headless Firefox on
