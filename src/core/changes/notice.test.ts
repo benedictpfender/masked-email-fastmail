@@ -2,20 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { MaskedEmail } from '../types';
 import { failureNotices, SEEN_AFTER_MS } from './notice';
 import type { ChangeKind, ChangeRecord, ChangeRecords } from './types';
-
-function alias(id: string, email = `${id}@fastmail.com`): MaskedEmail {
-  return {
-    id,
-    email,
-    state: 'enabled',
-    forDomain: '',
-    description: 'note',
-    lastMessageAt: null,
-    createdAt: '2025-01-01T00:00:00Z',
-    createdBy: 'test',
-    url: null,
-  };
-}
+import { alias } from '../testing/fixtures';
 
 function failed(kind: ChangeKind = 'disable', at = 1, extra: Partial<ChangeRecord> = {}) {
   return { kind, patch: {}, status: 'failed', at, ...extra } satisfies ChangeRecord;
@@ -32,7 +19,7 @@ interface Input {
 function run({ records, aliases, ignore, rendered, visible }: Input) {
   return failureNotices({
     records,
-    aliases: aliases ?? Object.keys(records).map((id) => alias(id)),
+    aliases: aliases ?? Object.keys(records).map((id) => alias(id, { description: 'note' })),
     ignore: ignore ?? new Set(),
     rendered: rendered ?? new Set(),
     visible: visible ?? new Map(),
@@ -71,7 +58,7 @@ describe('failureNotices', () => {
 
   it('a record whose alias is not cached is dropped', () => {
     const records = { a: failed(), b: failed() };
-    const result = run({ records, aliases: [alias('b')] });
+    const result = run({ records, aliases: [alias('b', { description: 'note' })] });
     expect(result.bar?.ids).toEqual(['b']);
   });
 
@@ -120,7 +107,7 @@ describe('failureNotices', () => {
   it('one owed failure reads "Couldn’t restore github.x7p2q"', () => {
     const result = run({
       records: { a: failed('restore') },
-      aliases: [alias('a', 'github.x7p2q@fastmail.com')],
+      aliases: [alias('a', { description: 'note', email: 'github.x7p2q@fastmail.com' })],
     });
     expect(result.bar?.text).toBe('Couldn’t restore github.x7p2q');
   });

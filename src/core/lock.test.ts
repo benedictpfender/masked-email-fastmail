@@ -1,21 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createLock } from './lock';
-
-interface Gate<T = void> {
-  promise: Promise<T>;
-  resolve: (value: T) => void;
-  reject: (reason: unknown) => void;
-}
-
-function gate<T = void>(): Gate<T> {
-  let resolve!: (value: T) => void;
-  let reject!: (reason: unknown) => void;
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
+import { deferred } from './testing/fixtures';
 
 /** Lets every already-settled promise continuation run. */
 const flush = async (turns = 10): Promise<void> => {
@@ -34,7 +19,7 @@ describe('createLock (R115)', () => {
   it('runs calls one at a time in arrival order', async () => {
     const lock = createLock();
     const log: string[] = [];
-    const gates = [gate(), gate(), gate()];
+    const gates = [deferred(), deferred(), deferred()];
     const calls = gates.map((g, i) =>
       lock.run(async () => {
         log.push(`start ${i}`);
@@ -56,7 +41,7 @@ describe('createLock (R115)', () => {
 
   it('rejects only the failing caller and still runs the next call', async () => {
     const lock = createLock();
-    const first = gate();
+    const first = deferred();
     const failing = lock.run(async () => {
       await first.promise;
       throw new Error('boom');

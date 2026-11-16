@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { CreatedFields, JmapClient, JmapSession } from '../jmap/client';
+import type { CreatedFields } from '../jmap/client';
 import { JmapError, type JmapErrorKind } from '../jmap/errors';
 import { KEYS } from '../connection/state';
 import type { KeyValueStore } from '../platform';
@@ -9,14 +9,8 @@ import { ticks, yieldingStore } from '../testing/yieldingStore';
 import { createConnectionService } from '../connection/service';
 import type { CreateArgs, MaskedEmail } from '../types';
 import { createCreateService, mergeCreated } from './service';
+import { FRESH_SESSION, SESSION, TOKEN, alias, fakeClient } from '../testing/fixtures';
 
-const TOKEN = 'fmu1-secret-token';
-const SESSION: JmapSession = {
-  apiUrl: 'https://ams.api.fastmail.com/jmap/api/',
-  accountId: 'u1',
-  username: 'me@example.com',
-};
-const FRESH_SESSION: JmapSession = { ...SESSION, accountId: 'u2' };
 const ARGS: CreateArgs = { forDomain: 'https://www.example.com', description: 'Shopping' };
 const FIELDS: CreatedFields = {
   id: 'new1',
@@ -27,34 +21,9 @@ const FIELDS: CreatedFields = {
   url: 'https://app.fastmail.com/masked/new1',
 };
 
-function alias(id: string): MaskedEmail {
-  return {
-    id,
-    email: `${id}@fastmail.com`,
-    state: 'enabled',
-    forDomain: '',
-    description: '',
-    lastMessageAt: null,
-    createdAt: '2025-01-01T00:00:00Z',
-    createdBy: 'test',
-    url: null,
-  };
-}
-
-function fakeClient() {
-  return {
-    getSession: vi.fn<JmapClient['getSession']>(() => Promise.resolve(FRESH_SESSION)),
-    getMaskedEmails: vi.fn<JmapClient['getMaskedEmails']>(() =>
-      Promise.reject(new Error('getMaskedEmails is not used by the create service')),
-    ),
-    createMaskedEmail: vi.fn<JmapClient['createMaskedEmail']>(() =>
-      Promise.resolve({ kind: 'created', fields: FIELDS }),
-    ),
-    updateMaskedEmail: vi.fn<JmapClient['updateMaskedEmail']>(() =>
-      Promise.reject(new Error('updateMaskedEmail is not used by the create service')),
-    ),
-  };
-}
+/** The create service only creates; the server answers FIELDS unless a test says otherwise. */
+const createClient = () =>
+  fakeClient({ createMaskedEmail: () => Promise.resolve({ kind: 'created', fields: FIELDS }) });
 
 const seed = (extra: Record<string, unknown> = {}) => ({
   [KEYS.token]: TOKEN,
@@ -64,7 +33,7 @@ const seed = (extra: Record<string, unknown> = {}) => ({
 
 function setup(initial: Record<string, unknown> = seed()) {
   const store = createMemoryStore(initial);
-  const client = fakeClient();
+  const client = createClient();
   const onFailure = vi.fn<() => Promise<void>>(() => Promise.resolve());
   const service = createCreateService({ store, client, onFailure, lock: createLock() });
   return { store, client, onFailure, service };
@@ -114,7 +83,7 @@ describe('create', () => {
         return memory.set(values);
       },
     };
-    const service = createCreateService({ store, client: fakeClient(), lock: createLock() });
+    const service = createCreateService({ store, client: createClient(), lock: createLock() });
     await service.create(ARGS);
     const aliasWrites = writes.filter((values) => KEYS.aliases in values);
     expect(aliasWrites).toHaveLength(1);
@@ -273,7 +242,7 @@ describe('create', () => {
 
   it('swallows an onFailure that throws synchronously', async () => {
     const store = createMemoryStore(seed());
-    const client = fakeClient();
+    const client = createClient();
     client.createMaskedEmail.mockRejectedValue(new JmapError('network'));
     const service = createCreateService({
       store,
@@ -288,7 +257,7 @@ describe('create', () => {
 
   it('works without onFailure', async () => {
     const store = createMemoryStore(seed());
-    const client = fakeClient();
+    const client = createClient();
     client.createMaskedEmail.mockRejectedValue(new JmapError('network'));
     const service = createCreateService({ store, client, lock: createLock() });
     expect(await service.create(ARGS)).toEqual({ ok: false });
@@ -300,7 +269,7 @@ describe('create', () => {
       ...memory,
       set: () => Promise.reject(new Error('quota')),
     };
-    const client = fakeClient();
+    const client = createClient();
     const onFailure = vi.fn<() => Promise<void>>(() => Promise.resolve());
     const service = createCreateService({ store: broken, client, onFailure, lock: createLock() });
     expect(await service.create(ARGS)).toEqual({ ok: false });
@@ -312,7 +281,7 @@ describe('create', () => {
     const broken: KeyValueStore = { ...memory, get: () => Promise.reject(new Error('gone')) };
     const service = createCreateService({
       store: broken,
-      client: fakeClient(),
+      client: createClient(),
       lock: createLock(),
     });
     expect(await service.create(ARGS)).toEqual({ ok: false });
@@ -366,7 +335,7 @@ describe('create interleaved with a sync (R115)', () => {
       },
     });
     const store = yieldingStore(memory);
-    const client = fakeClient();
+    const client = createClient();
     client.createMaskedEmail.mockImplementation(async () => {
       rows.push(created);
       await ticks(createLatency);
@@ -430,7 +399,7 @@ describe('create under the lock', () => {
   it('does not hold the lock during the request', async () => {
     const lock = createLock();
     const store = createMemoryStore(seed());
-    const client = fakeClient();
+    const client = createClient();
     let release: () => void = () => undefined;
     client.createMaskedEmail.mockImplementation(
       () =>

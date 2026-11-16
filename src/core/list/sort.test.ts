@@ -8,21 +8,7 @@ import {
   reverseSort,
   type SortPrefs,
 } from './sort';
-
-function alias(id: string, overrides: Partial<MaskedEmail> = {}): MaskedEmail {
-  return {
-    id,
-    email: `${id}@fastmail.com`,
-    state: 'enabled',
-    forDomain: '',
-    description: '',
-    lastMessageAt: null,
-    createdAt: '2025-01-01T00:00:00Z',
-    createdBy: 'test',
-    url: null,
-    ...overrides,
-  };
-}
+import { alias } from '../testing/fixtures';
 
 function order(list: MaskedEmail[], prefs: SortPrefs): string[] {
   return list.toSorted(compareAliases(prefs)).map((a) => a.id);

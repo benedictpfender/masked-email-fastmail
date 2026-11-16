@@ -2,21 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { MaskedEmail } from '../types';
 import { applyPatch, effectiveAliases, satisfies } from './display';
 import type { ChangePatch, ChangeRecord, ChangeRecords } from './types';
+import { alias as baseAlias } from '../testing/fixtures';
 
-function alias(id: string, overrides: Partial<MaskedEmail> = {}): MaskedEmail {
-  return {
-    id,
-    email: `${id}@fastmail.com`,
-    state: 'enabled',
-    forDomain: '',
-    description: 'note',
-    lastMessageAt: null,
-    createdAt: '2025-01-01T00:00:00Z',
-    createdBy: 'test',
-    url: null,
-    ...overrides,
-  };
-}
+const alias = (id: string, overrides: Partial<MaskedEmail> = {}): MaskedEmail =>
+  baseAlias(id, { description: 'note', ...overrides });
 
 function record(patch: ChangePatch, status: ChangeRecord['status'] = 'pending'): ChangeRecord {
   return { kind: 'note', patch, status, at: 1 };

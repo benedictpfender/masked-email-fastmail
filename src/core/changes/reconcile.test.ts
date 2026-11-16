@@ -1,22 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { MaskedEmail } from '../types';
 import { reconcileRecords } from './reconcile';
 import type { ChangeRecord, ChangeRecords } from './types';
-
-function alias(id: string, fields: Partial<MaskedEmail> = {}): MaskedEmail {
-  return {
-    id,
-    email: `${id}@fastmail.com`,
-    state: 'enabled',
-    forDomain: '',
-    description: '',
-    lastMessageAt: null,
-    createdAt: '2025-01-01T00:00:00Z',
-    createdBy: 'test',
-    url: null,
-    ...fields,
-  };
-}
+import { alias } from '../testing/fixtures';
 
 const failed = (patch: ChangeRecord['patch'], at = 5): ChangeRecord => ({
   kind: 'disable',

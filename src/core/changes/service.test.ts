@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createConnectionService } from '../connection/service';
-import { KEYS, type ConnectionState } from '../connection/state';
-import type { JmapClient, JmapSession } from '../jmap/client';
+import { KEYS } from '../connection/state';
 import { JmapError } from '../jmap/errors';
 import { createLock, type Lock } from '../lock';
 import type { KeyValueStore } from '../platform';
@@ -10,30 +9,17 @@ import { ticks, yieldingStore } from '../testing/yieldingStore';
 import type { MaskedEmail } from '../types';
 import { createChangeService, type ChangeService } from './service';
 import type { ChangeRecords, ChangeRequest } from './types';
+import {
+  FRESH_SESSION,
+  SESSION,
+  TOKEN,
+  alias,
+  connected,
+  deferred,
+  fakeClient,
+} from '../testing/fixtures';
 
 const NOW = 7_000;
-const TOKEN = 'fmu1-secret-token';
-const SESSION: JmapSession = {
-  apiUrl: 'https://ams.api.fastmail.com/jmap/api/',
-  accountId: 'u1',
-  username: 'me@example.com',
-};
-const FRESH_SESSION: JmapSession = { ...SESSION, accountId: 'u2' };
-
-function alias(id: string, fields: Partial<MaskedEmail> = {}): MaskedEmail {
-  return {
-    id,
-    email: `${id}@fastmail.com`,
-    state: 'enabled',
-    forDomain: '',
-    description: '',
-    lastMessageAt: null,
-    createdAt: '2025-01-01T00:00:00Z',
-    createdBy: 'test',
-    url: null,
-    ...fields,
-  };
-}
 
 const disable = (id: string): ChangeRequest => ({
   id,
@@ -41,18 +27,8 @@ const disable = (id: string): ChangeRequest => ({
   patch: { state: 'disabled' },
 });
 
-function fakeClient() {
-  return {
-    getSession: vi.fn<JmapClient['getSession']>(() => Promise.resolve(FRESH_SESSION)),
-    getMaskedEmails: vi.fn<JmapClient['getMaskedEmails']>(() =>
-      Promise.reject(new Error('getMaskedEmails is not used by the change service')),
-    ),
-    createMaskedEmail: vi.fn<JmapClient['createMaskedEmail']>(() =>
-      Promise.reject(new Error('createMaskedEmail is not used by the change service')),
-    ),
-    updateMaskedEmail: vi.fn<JmapClient['updateMaskedEmail']>(() => Promise.resolve('updated')),
-  };
-}
+/** The change service only updates; the update succeeds unless a test says otherwise. */
+const changeClient = () => fakeClient({ updateMaskedEmail: () => Promise.resolve('updated') });
 
 const seed = (extra: Record<string, unknown> = {}) => ({
   [KEYS.token]: TOKEN,
@@ -60,17 +36,6 @@ const seed = (extra: Record<string, unknown> = {}) => ({
   [KEYS.aliases]: [alias('a'), alias('b')],
   ...extra,
 });
-
-/** A promise settled from outside, to hold a request in flight. */
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (reason: unknown) => void;
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
 
 function setup(initial: Record<string, unknown> = seed()) {
   const store = createMemoryStore(initial);
@@ -82,7 +47,7 @@ function setup(initial: Record<string, unknown> = seed()) {
       return store.set(values);
     },
   };
-  const client = fakeClient();
+  const client = changeClient();
   const onFailure = vi.fn<() => Promise<void>>(() => Promise.resolve());
   const service = createChangeService({
     store: recording,
@@ -172,7 +137,7 @@ describe('apply: success', () => {
 });
 
 describe('apply: failure', () => {
-  const failureCases: [string, (client: ReturnType<typeof fakeClient>) => void][] = [
+  const failureCases: [string, (client: ReturnType<typeof changeClient>) => void][] = [
     ['notUpdated', (c) => c.updateMaskedEmail.mockResolvedValue('rejected')],
     ['a 500', (c) => c.updateMaskedEmail.mockRejectedValue(new JmapError('server', 500))],
     ['a timeout', (c) => c.updateMaskedEmail.mockRejectedValue(new JmapError('timeout'))],
@@ -198,7 +163,7 @@ describe('apply: failure', () => {
 
   it('stamps the failed record with the time of the failure', async () => {
     const store = createMemoryStore(seed());
-    const client = fakeClient();
+    const client = changeClient();
     let clock = 100;
     client.updateMaskedEmail.mockImplementation(() => {
       clock = 900;
@@ -211,7 +176,7 @@ describe('apply: failure', () => {
 
   it('calls onFailure after the failed record is written and outside the lock', async () => {
     const store = createMemoryStore(seed());
-    const client = fakeClient();
+    const client = changeClient();
     client.updateMaskedEmail.mockResolvedValue('rejected');
     const lock = createLock();
     let seenRecords: ChangeRecords | undefined;
@@ -503,7 +468,7 @@ describe('markSeen', () => {
     };
     const service = createChangeService({
       store: broken,
-      client: fakeClient(),
+      client: changeClient(),
       now: () => NOW,
       lock: createLock(),
     });
@@ -603,7 +568,7 @@ describe('the service never throws', () => {
           : inner.set(values);
       },
     };
-    const client = fakeClient();
+    const client = changeClient();
     const service = createChangeService({ store, client, now: () => NOW, lock: createLock() });
     return { service, client, calls: () => calls };
   }
@@ -656,7 +621,7 @@ describe('the service never throws', () => {
   it('when the lock callback is the only thing that throws', async () => {
     const store = createMemoryStore(seed());
     const lock: Lock = { run: () => Promise.reject(new Error('lock broke')) };
-    const service = createChangeService({ store, client: fakeClient(), now: () => NOW, lock });
+    const service = createChangeService({ store, client: changeClient(), now: () => NOW, lock });
     await expect(service.apply(disable('a'))).resolves.toBeUndefined();
     await expect(service.dismiss(['a'])).resolves.toBeUndefined();
     await expect(service.markSeen(['a'])).resolves.toBeUndefined();
@@ -669,13 +634,6 @@ const NO_LOCK: Lock = { run: (fn) => fn() };
 
 describe('a settle interleaved with a sync (R115, O37)', () => {
   const server = ['a', 'b', 'srv'].map((id) => alias(id));
-  const connected: ConnectionState = {
-    status: 'connected',
-    account: SESSION.username,
-    lastSyncedAt: 500,
-    syncingSince: null,
-    errorDetail: null,
-  };
 
   /**
    * A sync of the real connection service and a change of alias `a`. The change starts
@@ -689,10 +647,10 @@ describe('a settle interleaved with a sync (R115, O37)', () => {
       [KEYS.token]: TOKEN,
       [KEYS.session]: SESSION,
       [KEYS.aliases]: [alias('a'), alias('b')],
-      [KEYS.connection]: connected,
+      [KEYS.connection]: connected(),
     });
     const store = yieldingStore(memory);
-    const client = fakeClient();
+    const client = changeClient();
     client.getMaskedEmails.mockImplementation(async () => {
       const snapshot = structuredClone(rows);
       await ticks(fetchLatency);
@@ -751,7 +709,7 @@ describe('a settle interleaved with a sync (R115, O37)', () => {
 
 describe('lock use', () => {
   it('does not hold the lock during the request', async () => {
-    const client = fakeClient();
+    const client = changeClient();
     const lock = createLock();
     const store = createMemoryStore(seed());
     const held = deferred<'updated'>();
@@ -766,13 +724,6 @@ describe('lock use', () => {
 });
 
 describe('a settle interleaved with clearToken and saveToken (R115)', () => {
-  const connected: ConnectionState = {
-    status: 'connected',
-    account: SESSION.username,
-    lastSyncedAt: 500,
-    syncingSince: null,
-    errorDetail: null,
-  };
   const NEW_TOKEN = 'fmu1-new-account';
   const NEW_ALIASES = [alias('n1'), alias('n2')];
 
@@ -790,10 +741,10 @@ describe('a settle interleaved with clearToken and saveToken (R115)', () => {
       [KEYS.token]: TOKEN,
       [KEYS.session]: SESSION,
       [KEYS.aliases]: [alias('a'), alias('b')],
-      [KEYS.connection]: connected,
+      [KEYS.connection]: connected(),
     });
     const store = yieldingStore(memory);
-    const client = fakeClient();
+    const client = changeClient();
     client.updateMaskedEmail.mockResolvedValue(outcome === 'updated' ? 'updated' : 'rejected');
     client.getSession.mockResolvedValue(SESSION);
     client.getMaskedEmails.mockResolvedValue(NEW_ALIASES);

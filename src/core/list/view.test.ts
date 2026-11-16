@@ -4,21 +4,7 @@ import type { MaskedEmail, MaskedEmailState } from '../types';
 import { FILTERS, type Filter } from './filter';
 import { DEFAULT_SORT, type SortPrefs } from './sort';
 import { buildListView, type ListGroup, type ListViewInput } from './view';
-
-function alias(id: string, extra: Partial<MaskedEmail> = {}): MaskedEmail {
-  return {
-    id,
-    email: `${id}@fastmail.com`,
-    state: 'enabled',
-    forDomain: '',
-    description: '',
-    lastMessageAt: null,
-    createdAt: '2025-01-01T00:00:00Z',
-    createdBy: 'test',
-    url: null,
-    ...extra,
-  };
-}
+import { alias } from '../testing/fixtures';
 
 function input(extra: Partial<ListViewInput> = {}): ListViewInput {
   return {

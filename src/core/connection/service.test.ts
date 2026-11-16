@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { JmapClient, JmapSession } from '../jmap/client';
+import type { JmapSession } from '../jmap/client';
 import { REQUEST_TIMEOUT_MS } from '../jmap/client';
 import { JmapError } from '../jmap/errors';
 import { createLock, type Lock } from '../lock';
@@ -9,60 +9,33 @@ import { ticks, yieldingStore } from '../testing/yieldingStore';
 import type { MaskedEmail } from '../types';
 import { createConnectionService } from './service';
 import { INITIAL_CONNECTION, KEYS, SCHEMA_VERSION, isSyncing, type ConnectionState } from './state';
+import {
+  FRESH_SESSION,
+  SESSION,
+  TOKEN,
+  alias,
+  connected,
+  deferred,
+  fakeClient,
+} from '../testing/fixtures';
 
 const NOW = 1_000_000;
-const TOKEN = 'fmu1-secret-token';
-const SESSION: JmapSession = {
-  apiUrl: 'https://ams.api.fastmail.com/jmap/api/',
-  accountId: 'u1',
-  username: 'me@example.com',
-};
-const FRESH_SESSION: JmapSession = { ...SESSION, accountId: 'u2' };
 
-function alias(id: string): MaskedEmail {
-  return {
-    id,
-    email: `${id}@fastmail.com`,
-    state: 'enabled',
-    forDomain: '',
-    description: '',
-    lastMessageAt: null,
-    createdAt: '2025-01-01T00:00:00Z',
-    createdBy: 'test',
-    url: null,
-  };
-}
+/** The sync reads SESSION and NEW_ALIASES; the connection service never creates or updates. */
+const connectionClient = () =>
+  fakeClient({
+    getSession: () => Promise.resolve(SESSION),
+    getMaskedEmails: () => Promise.resolve(NEW_ALIASES),
+  });
 const OLD_ALIASES = [alias('old')];
 const NEW_ALIASES = [alias('new1'), alias('new2')];
 
-function fakeClient() {
-  return {
-    getSession: vi.fn<JmapClient['getSession']>(() => Promise.resolve(SESSION)),
-    getMaskedEmails: vi.fn<JmapClient['getMaskedEmails']>(() => Promise.resolve(NEW_ALIASES)),
-    createMaskedEmail: vi.fn<JmapClient['createMaskedEmail']>(() =>
-      Promise.reject(new Error('createMaskedEmail is not used by the connection service')),
-    ),
-    updateMaskedEmail: vi.fn<JmapClient['updateMaskedEmail']>(() =>
-      Promise.reject(new Error('updateMaskedEmail is not used by the connection service')),
-    ),
-  };
-}
-
 function setup(initial: Record<string, unknown> = {}, now: () => number = () => NOW) {
   const store = createMemoryStore(initial);
-  const client = fakeClient();
+  const client = connectionClient();
   const service = createConnectionService({ store, client, now, lock: createLock() });
   return { store, client, service };
 }
-
-const connected = (overrides: Partial<ConnectionState> = {}): ConnectionState => ({
-  status: 'connected',
-  account: SESSION.username,
-  lastSyncedAt: 500,
-  syncingSince: null,
-  errorDetail: null,
-  ...overrides,
-});
 
 describe('isSyncing', () => {
   it('is false when syncingSince is null', () => {
@@ -452,15 +425,6 @@ describe('sync', () => {
 });
 
 describe('sync racing with clearToken or saveToken', () => {
-  function deferred<T>() {
-    let resolve!: (value: T) => void;
-    let reject!: (reason: unknown) => void;
-    const promise = new Promise<T>((res, rej) => {
-      resolve = res;
-      reject = rej;
-    });
-    return { promise, resolve, reject };
-  }
   const seed = { [KEYS.token]: TOKEN, [KEYS.session]: SESSION, [KEYS.connection]: connected() };
 
   it('discards a successful result when the token was cleared mid-sync', async () => {
@@ -517,13 +481,6 @@ describe('sync racing with clearToken or saveToken', () => {
 });
 
 describe('sync merging aliases added during the sync (R79)', () => {
-  function deferred<T>() {
-    let resolve!: (value: T) => void;
-    const promise = new Promise<T>((res) => {
-      resolve = res;
-    });
-    return { promise, resolve };
-  }
   const seed = {
     [KEYS.token]: TOKEN,
     [KEYS.session]: SESSION,
@@ -692,7 +649,7 @@ describe('failures never escape', () => {
 const NO_LOCK: Lock = { run: (fn) => fn() };
 
 describe('sync interleaved with a settle-like write (R115)', () => {
-  const server = ['a', 'b', 'srv'].map(alias);
+  const server = ['a', 'b', 'srv'].map((id) => alias(id));
 
   /**
    * A sync and a change job that settles one alias, with the settle starting after
@@ -709,7 +666,7 @@ describe('sync interleaved with a settle-like write (R115)', () => {
       changes: { a: { kind: 'disable', patch: { state: 'disabled' }, status: 'pending', at: 1 } },
     });
     const store = yieldingStore(memory);
-    const client = fakeClient();
+    const client = connectionClient();
     client.getMaskedEmails.mockImplementation(async () => {
       const snapshot = structuredClone(rows);
       await ticks(latency);
@@ -769,7 +726,7 @@ describe('sync takes the lock only around its final read and write', () => {
       [KEYS.session]: SESSION,
       [KEYS.connection]: connected(),
     });
-    const client = fakeClient();
+    const client = connectionClient();
     const lock = createLock();
     const service = createConnectionService({ store, client, now: () => NOW, lock });
     let release: () => void = () => undefined;
@@ -793,7 +750,7 @@ describe('sync takes the lock only around its final read and write', () => {
       [KEYS.connection]: connected(),
     });
     const lock = createLock();
-    const client = fakeClient();
+    const client = connectionClient();
     const service = createConnectionService({ store: memory, client, now: () => NOW, lock });
     let release: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => (release = resolve));
@@ -812,7 +769,7 @@ describe('saveToken takes the lock only around its store writes', () => {
   it('does not hold the lock during the token check', async () => {
     const memory = createMemoryStore({ [KEYS.connection]: connected() });
     const lock = createLock();
-    const client = fakeClient();
+    const client = connectionClient();
     const service = createConnectionService({ store: memory, client, now: () => NOW, lock });
     let release: () => void = () => undefined;
     client.getSession.mockImplementation(

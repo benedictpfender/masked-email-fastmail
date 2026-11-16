@@ -1,22 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import type { MaskedEmail, MaskedEmailState } from '../types';
 import { createdOnSite, shouldSaveIcon } from './trigger';
+import { alias as baseAlias } from '../testing/fixtures';
 
 const ICON = 'data:image/png;base64,AAAA';
 
-function alias(forDomain: string, state: MaskedEmailState = 'enabled'): MaskedEmail {
-  return {
-    id: `${state}.${forDomain}`,
+const alias = (forDomain: string, state: MaskedEmailState = 'enabled'): MaskedEmail =>
+  baseAlias(`${state}.${forDomain}`, {
     email: 'x@fastmail.com',
     state,
     forDomain,
-    description: '',
-    lastMessageAt: null,
     createdAt: '2026-01-01T00:00:00Z',
-    createdBy: 'test',
-    url: null,
-  };
-}
+  });
 
 const NONE: ReadonlySet<string> = new Set();
 

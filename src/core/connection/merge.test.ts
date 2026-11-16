@@ -1,20 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MaskedEmail } from '../types';
 import { mergeSyncResult } from './merge';
-
-function alias(id: string): MaskedEmail {
-  return {
-    id,
-    email: `${id}@fastmail.com`,
-    state: 'enabled',
-    forDomain: '',
-    description: '',
-    lastMessageAt: null,
-    createdAt: '2025-01-01T00:00:00Z',
-    createdBy: 'test',
-    url: null,
-  };
-}
+import { alias } from '../testing/fixtures';
 
 const ids = (list: readonly MaskedEmail[]): string[] => list.map((item) => item.id);
 
