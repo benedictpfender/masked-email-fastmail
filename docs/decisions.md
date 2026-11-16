@@ -1,6 +1,6 @@
 # Decisions log
 
-One block per ID (`#### ID · Status`), never a table: oxfmt pads table columns, and the padding was 59 % of this file (R162).
+One block per ID (`#### ID · Status`; a status longer than 40 characters goes in a closing `- **Status:**` line instead), never a table: oxfmt pads table columns, and the padding was 59 % of this file (R162).
 
 Where a decision here conflicts with `design/handoff.md` or a plan in `docs/plans/`, this log wins until the handoff is updated. Add new decisions at the end of the relevant section, and never delete one: mark it superseded instead.
 
@@ -184,7 +184,7 @@ Settings CSS uses tokens only; the red field border keeps a constant width.
 - **Why:** `CLAUDE.md`: tokens, not magic numbers.
 - **Cost if wrong:** None significant.
 
-#### R15 · Ruling
+#### R15 · Superseded by O57
 
 The preview platform (sample data for screenshots) loads through a dynamic import, only outside the extension. It stays in the build as an inert 2.2 KB chunk.
 
@@ -513,7 +513,7 @@ The popup waits for the current site before the first list paint.
 - **Why:** Avoids painting "All aliases" and then switching to the site groups.
 - **Cost if wrong:** A few ms later first paint.
 
-#### R51 · Ruling
+#### R51 · Superseded by O57
 
 The preview platform gains `?site=`, `?aliases=` and `?justCreated=` (the last through a preview-only `initialJustCreatedId` prop on `App`, like `initialView`).
 
@@ -921,7 +921,7 @@ Mutation checks: mutate production code to check a test only when needed; never 
 
 ### UI test harness rulings
 
-#### R99 · Ruling
+#### R99 · Amended by R163
 
 The harness decides keyboard behaviour, focus, `aria-*` wiring, layout stability and the Create state machine. It decides nothing that depends on a real pointer sequence, the real toolbar popup or the real Esc; those stay in the Marionette e2e (`spikes/e2e_popup_*.py`) and the owner's hand checks (P10, P15). No test may be named or commented as if it guards a pointer-sequence behaviour of the funnel trigger (R98). Playwright's Firefox is a patched build. UI tests are `*.browser.test.tsx` beside the component or hook; the node project keeps `*.test.ts`. (2026-11-11)
 
@@ -932,7 +932,7 @@ The harness decides keyboard behaviour, focus, `aria-*` wiring, layout stability
 
 Plan: `docs/plans/step-4-simplify.md`. Implemented on `simplify-step4`; not yet merged.
 
-#### R100 · Ruling
+#### R100 · Amended by R164
 
 The Create bar's state lives in a pure function, `transition(state, event, context)` in `src/core/create/machine.ts`, with `initialMachine(origin)`, `MachineState`, `CreatePhase` and `CreateField`. Events: `originChanged`, `typePrefix`, `typeNote`, `typeDomain`, `commitDomain`, `clearDomain`, `toggleOpen`, `editing`, `press`, `createSucceeded`, `createFailed`, `doneElapsed`, `errorEnded`. `context` is `{ disabledReason, chevronDisabled }` from `createView`; the machine reads it and performs no effects (no `Date`, timers or promises). `useCreate` keeps the effects: `createAlias` and `onCreated` after a `press` that moved `idle` to `creating`, the 1500 ms timer that sends `doneElapsed`, and the mounted guard. The hook holds the machine state in `useState` and in a ref that every event updates synchronously, so two presses in one tick see the same in-flight state; this replaces the old `phaseRef`/`setPhase` pair. `MachineState` has a `pressOrigin` field: the reset after success uses the origin captured at the press, as the hook did before. `createSucceeded`, `createFailed` and `doneElapsed` are ignored outside `creating` and the copied/created phases. `CreateBar.tsx` re-exports `CreatePhase` and `CreateField` from the machine. The machine reaches `tldts` through `options.ts`; that is UI-only, because the background never imports the machine (R94). **Known limitation:** `useCreate` dispatches `originChanged` in the render body, which writes the ref during render (an `oxlint-disable react/refs` with a reason). No divergence is reachable today (no Suspense, transitions or error boundaries; `origin` changes once; StrictMode is safe), but it would be unsafe under concurrent rendering. The ref write is unsafe wherever a render can be discarded, not only under concurrent rendering: a Suspense boundary reproduces it (handlers from the committed render see a ref ahead of the committed state; after a retry it converges, and it stays divergent only if the discarded render is followed by the origin reverting). This app has no Suspense, `lazy`, transition, deferred value, error boundary or `useSyncExternalStore`, and `origin` changes once (null to the site). A StrictMode test now covers the double render. The alternative is an updater `setState` in render plus a layout-effect ref sync. The returned handlers now change identity when `status`, `addressDomain` or the tab host change, instead of on options or open; nothing depends on handler identity. (2026-11-11)
 
@@ -1383,7 +1383,7 @@ The no-site "@" tile never shows an icon (its key is null).
 - **Why:** Nothing to look up.
 - **Cost if wrong:** None.
 
-#### R143 · Amended by R154
+#### R143 · Amended by R154; superseded by O57
 
 Preview platform: `icons.save` does nothing; `?icons=1` seeds generated icons for the sample sites, for screenshots.
 
@@ -1570,11 +1570,11 @@ The preview platform (`src/shell/preview/`, the sample-data page used when the p
 
 #### R162 · Ruling
 
-`docs/decisions.md` holds one block per ID instead of tables (simplification D1). No word changed: a checker compared every ID's cells against the previous commit. 372 KB → 133 KB.
+`docs/decisions.md` holds one block per ID instead of tables (simplification D1). No word changed: a checker compared every ID's cells against the previous commit. 376 KB → 133 KB.
 
 #### R163 · Ruling
 
-Spike code deleted and the e2e scripts moved to `e2e/` (simplification A1, A2). `spikes/REPORT.md` stays as the evidence the rulings cite.
+Spike code deleted and the e2e scripts moved to `e2e/` (simplification A1, A2). `spikes/REPORT.md` stays as the evidence the rulings cite. The raw logs in `spikes/results/` were git-ignored, so deleting them lost the only copy; this report's results are the record. R99's real-popup checks now live in `e2e/e2e_popup_*.py`.
 
 #### R164 · Ruling
 

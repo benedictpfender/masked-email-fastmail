@@ -1,6 +1,6 @@
 # Spike report (2026-11-10, Firefox 159.0.1, macOS)
 
-The spike code and raw logs were deleted on 2026-11-16 (R163); `git show b8ce173:spikes/<path>` recovers them. The e2e scripts moved to `e2e/`.
+The spike code was deleted on 2026-11-16 (R163); `git show b8ce173:spikes/<path>` recovers it. The raw logs in `spikes/results/` were never committed (`*.log` is git-ignored) and are gone; the results below are the record. The e2e scripts moved to `e2e/`.
 
 ## 1. Event page: requests after the popup closes, and suspension mid-request
 

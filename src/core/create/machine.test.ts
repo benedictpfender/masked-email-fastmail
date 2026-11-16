@@ -369,7 +369,7 @@ describe('a failed create', () => {
     expect(state.error).toBe(true);
   });
 
-  it('a second failure after a new press is failing again', () => {
+  it('sets the error again when a retry fails', () => {
     const failed = run(initialMachine(ORIGIN), [{ type: 'press' }, { type: 'createFailed' }]);
     expect(failed.error).toBe(true);
     const retrying = run(failed, [{ type: 'press' }]);
