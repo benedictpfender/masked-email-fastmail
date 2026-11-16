@@ -25,8 +25,6 @@
 }
 
 .search-field__icon {
-  display: flex;
-  flex: none;
   color: var(--muted);
 }
 
@@ -52,7 +50,7 @@
   flex: none;
   gap: 5px;
   align-items: center;
-  height: var(--search-chip-height);
+  height: 24px;
   padding: 0 3px 0 8px;
   border-radius: var(--radius-chip);
   background: var(--accent-tint);
@@ -66,10 +64,6 @@
 }
 
 .search-field__chip-clear {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
   width: var(--search-chip-x);
   height: var(--search-chip-x);
   border-radius: 50%;
@@ -81,13 +75,8 @@
 }
 
 .search-field__clear {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
   width: var(--search-button);
   height: var(--search-button);
-  border-radius: var(--radius-quiet);
   color: var(--muted);
 }
 
@@ -118,7 +107,7 @@
 .search-field__divider {
   flex: none;
   width: 1px;
-  height: var(--divider-height);
+  height: 18px;
   margin: 0 -3px 0 3px;
   background: var(--border);
 }
@@ -140,7 +129,7 @@
   display: flex;
   gap: 8px;
   align-items: center;
-  height: var(--command-height);
+  height: 30px;
   padding: 0 10px 0 8px;
   border-radius: var(--radius-quiet);
   font-size: var(--text-body);
@@ -172,11 +161,8 @@
 .command-list__description {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
   color: var(--muted);
   font-size: var(--text-small);
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .command-list__count {

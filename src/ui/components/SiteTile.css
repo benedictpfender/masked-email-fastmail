@@ -11,15 +11,15 @@
 .site-tile[data-size='row'] {
   width: var(--tile);
   height: var(--tile);
-  border-radius: var(--radius-tile);
+  border-radius: 7px;
   font-size: var(--text-body);
 }
 
 .site-tile[data-size='header'] {
   width: var(--tile-small);
   height: var(--tile-small);
-  border-radius: var(--radius-tile-small);
-  font-size: var(--text-tile-small);
+  border-radius: 5px;
+  font-size: 10px;
 }
 
 /* Hash-coloured tile; --tile-bg is set inline from the palette. */

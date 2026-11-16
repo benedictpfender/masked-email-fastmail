@@ -44,11 +44,8 @@
 
 .section-header__label {
   min-width: 0;
-  overflow: hidden;
   color: var(--ink);
   font-weight: 600;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .section-header__count {
@@ -83,8 +80,8 @@
   display: flex;
   gap: 4px;
   align-items: center;
-  height: var(--sort-chip-height);
-  padding: 0 var(--sort-chip-padding);
+  height: 20px;
+  padding: 0 6px;
   border-radius: var(--radius-quiet);
   background: var(--chip-tint);
   color: var(--ink-2);

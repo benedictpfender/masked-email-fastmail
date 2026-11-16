@@ -48,7 +48,7 @@ export function Settings({ connection, now, onBack }: SettingsProps) {
         <button
           ref={backRef}
           type="button"
-          className="settings__icon-button"
+          className="settings__icon-button icon-button"
           aria-label="Back to aliases"
           onClick={onBack}
         >
@@ -64,7 +64,7 @@ export function Settings({ connection, now, onBack }: SettingsProps) {
               {connection.account === null ? (
                 <span className="settings__muted">Not verified</span>
               ) : (
-                <span className="settings__account" title={connection.account}>
+                <span className="settings__account truncate" title={connection.account}>
                   {connection.account}
                 </span>
               )}
@@ -122,7 +122,11 @@ export function Settings({ connection, now, onBack }: SettingsProps) {
 function RetryButton() {
   const { commands } = usePlatform();
   return (
-    <button type="button" className="settings__retry" onClick={() => void commands.sync()}>
+    <button
+      type="button"
+      className="settings__retry quiet-button"
+      onClick={() => void commands.sync()}
+    >
       Retry
     </button>
   );
@@ -228,7 +232,7 @@ function TokenRow({ connection, open }: { connection: ConnectionState; open: boo
             <button
               ref={clearRef}
               type="button"
-              className="settings__icon-button settings__icon-button--small"
+              className="settings__icon-button icon-button settings__icon-button--small"
               aria-label="Clear token"
               title="Clear token"
               onClick={clear}
@@ -255,7 +259,7 @@ function TokenRow({ connection, open }: { connection: ConnectionState; open: boo
               {draft !== '' ? (
                 <button
                   type="button"
-                  className="settings__icon-button settings__icon-button--small"
+                  className="settings__icon-button icon-button settings__icon-button--small"
                   aria-label="Clear typed token"
                   title="Clear typed token"
                   onMouseDown={keepFocus}
@@ -269,7 +273,7 @@ function TokenRow({ connection, open }: { connection: ConnectionState; open: boo
               ) : null}
               <button
                 type="button"
-                className="settings__icon-button settings__icon-button--small"
+                className="settings__icon-button icon-button settings__icon-button--small"
                 aria-label={revealed ? 'Hide token' : 'Show token'}
                 title={revealed ? 'Hide token' : 'Show token'}
                 onMouseDown={keepFocus}

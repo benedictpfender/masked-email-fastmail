@@ -241,14 +241,14 @@ export const AliasRow = memo(function AliasRow({
           muted={muted}
         />
         <span className="alias-row__text">
-          <span className="alias-row__address mono">{alias.email}</span>
+          <span className="alias-row__address truncate mono">{alias.email}</span>
           <span className="alias-row__meta">
             {feedback === null ? (
-              <span className="alias-row__note">
+              <span className="alias-row__note truncate">
                 <Highlighted text={alias.description} query={query} />
               </span>
             ) : (
-              <span className="alias-row__note" data-feedback={feedback}>
+              <span className="alias-row__note truncate" data-feedback={feedback}>
                 {feedbackText}
               </span>
             )}
@@ -363,7 +363,7 @@ export const AliasRow = memo(function AliasRow({
               </span>
               <button
                 type="button"
-                className="alias-row__action alias-row__action--cancel"
+                className="alias-row__action quiet-button alias-row__action--cancel"
                 onClick={() => {
                   focusAfter.current = 'delete';
                   actions.onCancelDelete();
@@ -373,7 +373,7 @@ export const AliasRow = memo(function AliasRow({
               </button>
               <button
                 type="button"
-                className="alias-row__action alias-row__action--danger"
+                className="alias-row__action quiet-button alias-row__action--danger"
                 onClick={() => {
                   focusAfter.current = 'undo';
                   actions.onDeleteAnyway(alias);
@@ -391,7 +391,7 @@ export const AliasRow = memo(function AliasRow({
               {deleted ? (
                 <button
                   type="button"
-                  className="alias-row__action alias-row__action--restore"
+                  className="alias-row__action quiet-button alias-row__action--restore"
                   onClick={() => {
                     focusAfter.current = 'copy';
                     actions.onRestore(alias);
@@ -404,7 +404,7 @@ export const AliasRow = memo(function AliasRow({
                 <button
                   ref={deleteRef}
                   type="button"
-                  className="alias-row__action alias-row__action--danger"
+                  className="alias-row__action quiet-button alias-row__action--danger"
                   aria-label="Delete alias"
                   title="Delete alias (you can undo)"
                   onClick={() => {

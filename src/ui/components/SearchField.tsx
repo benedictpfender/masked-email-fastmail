@@ -175,7 +175,7 @@ export function SearchField({
       {/* React's onBlur bubbles (focusout), so this sees blur from the input and from Clear search. */}
       {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- the div only observes focus leaving its controls; it is not interactive */}
       <div className="search-field__box" onBlur={onFieldBlur}>
-        <span className="search-field__icon" aria-hidden="true">
+        <span className="search-field__icon icon-cell" aria-hidden="true">
           <SearchIcon />
         </span>
         {filter !== 'all' && (
@@ -186,7 +186,7 @@ export function SearchField({
             {value === '' && <span>{FILTER_LABEL[filter]}</span>}
             <button
               type="button"
-              className="search-field__chip-clear"
+              className="search-field__chip-clear icon-button"
               aria-label={`Clear ${FILTER_LABEL[filter]} filter`}
               title={`Clear ${FILTER_LABEL[filter]} filter`}
               // Keeps focus in the input, so command text is not dropped by the blur.
@@ -228,7 +228,7 @@ export function SearchField({
           <button
             ref={clearRef}
             type="button"
-            className="search-field__clear"
+            className="search-field__clear icon-button"
             aria-label="Clear search"
             // Keeps focus in the input: a blur would drop command text and unmount this button.
             onMouseDown={(event) => {

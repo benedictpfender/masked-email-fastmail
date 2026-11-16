@@ -92,7 +92,7 @@ export function RowNote({ value, children, onStart, onSave }: RowNoteProps) {
             setDraft(value);
           }}
         >
-          <span className="row-note__text" data-empty={value === ''}>
+          <span className="row-note__text truncate" data-empty={value === ''}>
             {value === '' ? NOTE_PLACEHOLDER : (children ?? value)}
           </span>
         </button>

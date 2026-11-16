@@ -53,7 +53,7 @@ export function CommandList({ id, label, options, highlighted, onAccept }: Comma
             {OPTION_ICON[option.id]}
           </span>
           <span className="command-list__name">{option.name}</span>
-          <span className="command-list__description">{option.description}</span>
+          <span className="command-list__description truncate">{option.description}</span>
           <span className="command-list__count">{option.count}</span>
         </div>
       ))}

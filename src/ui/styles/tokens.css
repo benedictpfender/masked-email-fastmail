@@ -72,15 +72,12 @@
   --text-button: 12.5px;
   --text-address: 12.5px;
   --text-body: 13px;
-  --text-tile-small: 10px;
 
   /* Shape */
   --radius-row: 10px;
   --radius-field: 8px;
   --radius-field-small: 6px;
   --radius-chip: 999px;
-  --radius-tile: 7px;
-  --radius-tile-small: 5px;
   --radius-quiet: 6px;
   --radius-mark: 2px;
 
@@ -92,9 +89,6 @@
   --row-height: 50px;
   --tile: 28px;
   --tile-small: 18px;
-  --badge-height: 20px;
-  --details-padding: 10px 12px 8px;
-  --details-gap: 6px;
   --details-icon: 14px;
   --create-height: 40px;
   --create-panel-padding: 8px 10px 10px; /* options panel under the Create button */
@@ -102,47 +96,28 @@
   --create-note-gap: 4px; /* between a panel line and the validation line under it */
   --create-line-inset: 10px; /* left padding of a panel field; text lines use it too so nothing shifts */
   --create-line-icon-gap: 8px; /* between a panel line's icon and its text */
-  --create-failure-height: 30px;
   --footer-height: 36px;
   --failure-bar-height: 30px; /* the least height of the failure bar above the footer (§7) */
   --row-field-height: 30px; /* the row note field, and the least height of an expanded row's footer (§5.1) */
   --undo-line-height: 2px; /* the line along the bottom of the Undo bar (§5.1) */
   --highlight-pad-y: 3px; /* padding of a highlighted detail line; a negative margin of the same size keeps it in place */
   --highlight-pad-x: 6px;
-  --menu-item-height: 30px;
   --quiet-height: 24px;
   --section-height: 28px;
-  --sort-chip-height: 20px;
-  --sort-chip-padding: 6px;
   --quiet-padding: 8px;
-  --settings-header-height: 44px;
-  --settings-label-width: 92px;
-  --settings-row-height: 46px;
   --field-height: 34px;
   --status-dot: 8px;
   --icon-button: 28px;
   --settings-header-inset: 10px; /* gutter minus the icon button's own padding */
-  --settings-row-padding-y: 6px;
-  --settings-row-padding-x: 12px;
   --field-actions-inset: 4px;
   --field-actions-width: 56px; /* room for two 24px icon buttons */
-  --list-indent: 18px;
-  --section-gap: 16px;
   --group-gap: 10px; /* between list groups */
   --list-pad: 12px; /* above the search field, and below the last row */
-  --heading-gap: 6px;
-  --dots-spacing: 2px;
   --search-height: 36px;
   --search-button: 26px;
-  --search-chip-height: 24px;
   --search-chip-x: 18px;
   --kbd-size: 18px;
-  --divider-height: 18px;
-  --command-height: 30px;
-  --menu-width: 256px;
   --menu-padding: 6px;
-  --menu-check-column: 14px;
-  --menu-icon-column: 15px;
 
   /* Stacking: the header sits above the list so the command list can overlay it */
   --z-header: 10;
@@ -166,10 +141,8 @@
   --t-undo: 6s;
   --t-failure-bar: 9s;
   --t-failure-bar-reduced: 0.01s; /* reduced motion: the bar's fade is a blink... */
-  --t-create-failure: 6s;
   --t-create-failure-reduced: 0.01s; /* reduced motion: no fade, the bar just goes... */
   --t-create-failure-delay: 5s; /* ...after this delay */
-  --t-spin: 0.8s;
   --hover-brightness: 1.08; /* hover on the blue Create button */
 }
 

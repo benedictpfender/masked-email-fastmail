@@ -10,7 +10,7 @@
   flex: none;
   align-items: center;
   gap: 4px;
-  height: var(--settings-header-height);
+  height: 44px;
   padding: 0 var(--settings-header-inset);
 }
 
@@ -28,13 +28,8 @@
 }
 
 .settings__icon-button {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
   width: var(--icon-button);
   height: var(--icon-button);
-  border-radius: var(--radius-quiet);
   color: var(--muted);
 }
 
@@ -56,10 +51,10 @@
 
 .settings__row {
   display: grid;
-  grid-template-columns: var(--settings-label-width) minmax(0, 1fr);
+  grid-template-columns: 92px minmax(0, 1fr);
   align-items: center;
-  min-height: var(--settings-row-height);
-  padding: var(--settings-row-padding-y) var(--settings-row-padding-x);
+  min-height: 46px;
+  padding: 6px 12px;
   column-gap: 8px;
 }
 
@@ -85,16 +80,10 @@
   color: var(--muted);
 }
 
-.settings__account {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .settings__dots {
   flex: 1;
   color: var(--ink-2);
-  letter-spacing: var(--dots-spacing);
+  letter-spacing: 2px;
 }
 
 /* A rejected token stays as dots until cleared; the red marks the token as the problem (§9). */
@@ -186,9 +175,6 @@
 }
 
 .settings__retry {
-  height: var(--quiet-height);
-  padding: 0 var(--quiet-padding);
-  border-radius: var(--radius-quiet);
   color: var(--warning-text);
   font-size: var(--text-small);
   font-weight: 500;
@@ -206,7 +192,7 @@
 }
 
 .settings__howto-title {
-  margin: var(--section-gap) 0 var(--heading-gap);
+  margin: 16px 0 6px;
   color: var(--ink-2);
   font-size: var(--text-small);
   font-weight: 600;
@@ -214,7 +200,7 @@
 
 .settings__howto {
   margin: 0;
-  padding-left: var(--list-indent);
+  padding-left: 18px;
   color: var(--ink-2);
   font-size: var(--text-small);
   line-height: 1.5;

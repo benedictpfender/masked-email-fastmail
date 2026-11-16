@@ -1,11 +1,6 @@
 .funnel-menu__trigger {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
   width: var(--search-button);
   height: var(--search-button);
-  border-radius: var(--radius-quiet);
   color: var(--muted);
 }
 
@@ -30,7 +25,7 @@
 .funnel-menu {
   z-index: var(--z-menu);
   box-sizing: border-box;
-  width: var(--menu-width);
+  width: 256px;
   padding: var(--menu-padding);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-row);
@@ -57,7 +52,7 @@
   display: flex;
   gap: 6px;
   align-items: center;
-  height: var(--menu-item-height);
+  height: 30px;
   padding: 0 8px 0 6px;
   border-radius: var(--radius-quiet);
   cursor: pointer;
@@ -83,12 +78,12 @@
 }
 
 .funnel-menu__check {
-  width: var(--menu-check-column);
+  width: 14px;
   color: var(--accent);
 }
 
 .funnel-menu__icon {
-  width: var(--menu-icon-column);
+  width: 15px;
   color: var(--muted);
 }
 
