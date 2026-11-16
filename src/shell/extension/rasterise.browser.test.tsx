@@ -101,7 +101,7 @@ describe('rasteriseIcon', () => {
 
   it('an ICO holding a PNG frame gives a PNG', async () => {
     const out = await rasteriseIcon(icoSource(pngSource(16, 16)));
-    expect(out).not.toBeNull();
+    expect(out?.startsWith(PNG_PREFIX)).toBe(true);
     const image = await decoded(out ?? '');
     expect([image.naturalWidth, image.naturalHeight]).toEqual([16, 16]);
   });
@@ -110,9 +110,48 @@ describe('rasteriseIcon', () => {
     const source = svgSource(
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><script>globalThis.rasteriseScriptRan = true; window.parent.rasteriseScriptRan = true;</script><rect width="10" height="10" fill="#369"/></svg>',
     );
+    const added: Node[] = [];
+    const observer = new MutationObserver((records) => {
+      for (const record of records) added.push(...record.addedNodes);
+    });
+    observer.observe(document, { subtree: true, childList: true });
     const out = await rasteriseIcon(source);
+    for (const record of observer.takeRecords()) added.push(...record.addedNodes);
+    observer.disconnect();
     expect(out).not.toBeNull();
+    expect(added).toEqual([]);
     expect(Reflect.get(globalThis, 'rasteriseScriptRan')).toBeUndefined();
+    expect(Reflect.get(window.parent, 'rasteriseScriptRan')).toBeUndefined();
+  });
+
+  it('a non-square SVG with no natural size gives 64 × 64', async () => {
+    const source = svgSource(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10"><rect width="20" height="10" fill="#369"/></svg>',
+    );
+    const out = await rasteriseIcon(source);
+    const image = await pixels(out ?? '');
+    expect([image.width, image.height]).toEqual([64, 64]);
+    expect(alphaAt(image, 32, 2)).toBe(0);
+    expect(alphaAt(image, 32, 61)).toBe(0);
+    expect(alphaAt(image, 32, 32)).toBe(255);
+  });
+
+  it('a source that is not a data: URL gives null and is never assigned to an image', async () => {
+    const assigned: string[] = [];
+    const original = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+    if (original?.set === undefined) throw new Error('No src setter');
+    Object.defineProperty(HTMLImageElement.prototype, 'src', {
+      ...original,
+      set(value: string) {
+        assigned.push(value);
+      },
+    });
+    try {
+      expect(await rasteriseIcon('https://example.invalid/x.png')).toBeNull();
+    } finally {
+      Object.defineProperty(HTMLImageElement.prototype, 'src', original);
+    }
+    expect(assigned).toEqual([]);
   });
 
   it('corrupt base64 gives null', async () => {

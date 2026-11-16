@@ -1,18 +1,18 @@
 import { rasterSize } from '../../core/icons/size';
 import { DECODE_TIMEOUT_MS } from '../../core/icons/types';
-import { iconMime, isStoredIcon } from '../../core/icons/validate';
+import { iconMime, isIconSource, isStoredIcon } from '../../core/icons/validate';
 
 /** The source decodes as an `Image` only; it is never parsed or inserted as markup (R137). */
 async function decode(image: HTMLImageElement, timeoutMs: number): Promise<boolean> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<false>((resolve) => {
-    timer = setTimeout(() => resolve(false), timeoutMs);
-  });
-  const decoding = image.decode().then(
-    () => true,
-    () => false,
-  );
   try {
+    const timeout = new Promise<false>((resolve) => {
+      timer = setTimeout(() => resolve(false), timeoutMs);
+    });
+    const decoding = image.decode().then(
+      () => true,
+      () => false,
+    );
     return await Promise.race([decoding, timeout]);
   } finally {
     clearTimeout(timer);
@@ -35,6 +35,7 @@ export async function rasteriseIcon(
   source: string,
   options: { timeoutMs?: number } = {},
 ): Promise<string | null> {
+  if (!isIconSource(source)) return null;
   try {
     const image = new Image();
     image.src = source;
