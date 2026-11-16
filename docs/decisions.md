@@ -4,6 +4,8 @@ One block per ID (`#### ID · Status`; a status longer than 40 characters goes i
 
 Where a decision here conflicts with `design/handoff.md` or a plan in `docs/plans/`, this log wins until the handoff is updated. Add new decisions at the end of the relevant section, and never delete one: mark it superseded instead.
 
+Each new block is at most three sentences and states behaviour: no function or event names, file paths, sizes or commit hashes (those go in the commit message or the plan). Amend or supersede by changing the old block's heading (O58).
+
 Status values: **Owner** (decided by the project owner), **Ruling** (decided by Claude while building, awaiting owner review), **Parked** (a known gap, deliberately deferred), **Open** (needs a decision).
 
 ## Owner decisions (2026-11-10)
@@ -1583,3 +1585,7 @@ The create failure is a boolean; `errorSeq` and `error.seq` are gone (simplifica
 #### R165 · Ruling
 
 The preview platform is deleted (O57, simplification A5): `src/shell/preview/`, the plain-page branch in `main.tsx` and App's preview-only props. The popup opened as a plain page now fails on `browser.*`; nothing ships that opens it.
+
+#### O58 · Owner
+
+Rulings are short: at most three sentences of behaviour, with implementation detail in the commit message or the plan. A step plan stays under about 150 lines and moves to `docs/archive/plans/` on merge. Applies from batch 4 of the simplification; older blocks are condensed in batch 14 (simplification D5, 2026-11-16).
