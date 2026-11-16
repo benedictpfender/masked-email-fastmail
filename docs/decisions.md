@@ -1641,3 +1641,11 @@ Three e2e checks are gone with no end-to-end replacement: the note-edit request 
 #### P33 · Open
 
 The e2e `create` group once raised a 30 s WebDriver timeout and passed on rerun (2026-11-16). It was seen again once in the actions bar-close group during a probe run.
+
+#### R172 · Ruling
+
+Messages are checked only for their type and the fields each handler reads, because only this extension's pages can send them; the create message keeps its domain check (O62) and the icon message its strict check, because its data comes from a web page (R136). Contents are otherwise trusted from core and the UI (the note's 200-character limit is the field's maxLength). Amends R105's strict guards, R81's reply parsing, R94's and R101's import notes.
+
+#### O62 · Owner
+
+A create whose linked domain is the tab's own host but not a legal host name (R89) still fails locally with no request; the background keeps that one check. Claude recommended sending it to Fastmail; owner: keep failing locally (2026-11-16).

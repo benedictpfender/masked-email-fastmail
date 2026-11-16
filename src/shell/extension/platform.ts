@@ -7,14 +7,7 @@ import type {
   IconCommands,
   Platform,
 } from '../../core/platform';
-import {
-  sendChangeMessage,
-  sendConnectionMessage,
-  sendCreateMessage,
-  sendDismissMessage,
-  sendIconMessage,
-  sendSeenMessage,
-} from './messages';
+import { send, sendCreateMessage } from './messages';
 import { createExtensionStore } from './storage';
 
 const clipboard: Clipboard = {
@@ -39,9 +32,9 @@ const currentSite: CurrentSite = {
 
 /** The popup never talks to Fastmail: it asks the background, then reads the outcome from storage. */
 const commands: ConnectionCommands = {
-  saveToken: (token) => sendConnectionMessage({ type: 'connection/saveToken', token }),
-  clearToken: () => sendConnectionMessage({ type: 'connection/clearToken' }),
-  sync: () => sendConnectionMessage({ type: 'connection/sync' }),
+  saveToken: async (token) => void (await send({ type: 'connection/saveToken', token })),
+  clearToken: async () => void (await send({ type: 'connection/clearToken' })),
+  sync: async () => void (await send({ type: 'connection/sync' })),
 };
 
 const aliases: AliasCommands = {
@@ -49,13 +42,13 @@ const aliases: AliasCommands = {
 };
 
 const changes: ChangeCommands = {
-  apply: (request) => sendChangeMessage(request),
-  dismiss: (ids) => sendDismissMessage(ids),
-  markSeen: (ids) => sendSeenMessage(ids),
+  apply: async (request) => void (await send({ type: 'alias/change', request })),
+  dismiss: async (ids) => void (await send({ type: 'changes/dismiss', ids: [...ids] })),
+  markSeen: async (ids) => void (await send({ type: 'changes/seen', ids: [...ids] })),
 };
 
 const icons: IconCommands = {
-  save: (key, favIconUrl) => sendIconMessage(key, favIconUrl),
+  save: async (key, favIconUrl) => void (await send({ type: 'icons/save', key, favIconUrl })),
 };
 
 export const extensionPlatform: Platform = {

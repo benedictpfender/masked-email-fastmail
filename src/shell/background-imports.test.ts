@@ -65,7 +65,7 @@ describe('the background import graph (R94)', () => {
     expect(violation === null ? '' : `reaches ${violation.join(' -> ')}`).toBe('');
   });
 
-  it('actually walks the graph: it finds the connection and create services', () => {
+  it('actually walks the graph: it reaches the create service, a second-level import and the messages', () => {
     const seen = new Set<string>();
     const walk = (file: string): void => {
       if (seen.has(file)) return;
@@ -78,7 +78,7 @@ describe('the background import graph (R94)', () => {
     walk(ENTRY);
     const files = [...seen].map((f) => relative(ROOT, f));
     expect(files).toContain('src/core/create/service.ts');
-    expect(files).toContain('src/core/create/host.ts');
+    expect(files).toContain('src/core/icons/validate.ts');
     expect(files).toContain('src/shell/extension/messages.ts');
   });
 

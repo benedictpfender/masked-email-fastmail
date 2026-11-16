@@ -1,4 +1,4 @@
-/** What a row action asks for; it picks the failure text and the message guard (R105, R113). */
+/** What a row action asks for; it picks the failure text (R105, R113). */
 export type ChangeKind = 'enable' | 'disable' | 'delete' | 'restore' | 'undo' | 'note';
 
 /** The states a row action can ask for. `pending` is never requested. */

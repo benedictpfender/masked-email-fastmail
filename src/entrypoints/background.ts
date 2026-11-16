@@ -4,18 +4,17 @@ import { createCreateService } from '../core/create/service';
 import { createIconService } from '../core/icons/service';
 import { createJmapClient } from '../core/jmap/client';
 import { createLock } from '../core/lock';
-import {
-  isChangeMessage,
-  isConnectionMessage,
-  isCreateMessage,
-  isDismissMessage,
-  isIconMessage,
-  isSeenMessage,
-  type ConnectionMessage,
-} from '../shell/extension/messages';
+import { readMessage } from '../shell/extension/messages';
 import { failureSync } from '../shell/extension/failure-sync';
 import { rasteriseIcon } from '../shell/extension/rasterise';
 import { createExtensionStore } from '../shell/extension/storage';
+
+// The reply is `undefined` once the job has ended; the popup reads the outcome from storage.
+const quiet = (job: Promise<unknown>): Promise<undefined> =>
+  job.then(
+    () => undefined,
+    () => undefined,
+  );
 
 // Event page (MV3, non-persistent). Treat as stateless: it is suspended when idle and
 // loses memory, so everything that matters lives in storage (handoff §19).
@@ -73,66 +72,36 @@ export default defineBackground({
       }
     })();
 
-    const dispatch = (message: ConnectionMessage): Promise<void> => {
-      switch (message.type) {
-        case 'connection/saveToken':
-          return service.saveToken(message.token);
-        case 'connection/clearToken':
-          return service.clearToken();
-        case 'connection/sync':
-          return syncThenReconcile();
-      }
-    };
-
     // Returning a promise from onMessage is the WebExtension way to reply asynchronously.
     // oxlint-disable-next-line typescript/no-misused-promises
-    browser.runtime.onMessage.addListener((message: unknown) => {
-      if (isCreateMessage(message)) {
-        return started
-          .then(() => createService.create(message.options))
-          .catch(() => ({ ok: false }) as const);
+    browser.runtime.onMessage.addListener((raw: unknown) => {
+      const message = readMessage(raw);
+      if (message === null) return undefined;
+      switch (message.type) {
+        case 'alias/create':
+          return started
+            .then(() => createService.create(message.options))
+            .catch(() => ({ ok: false }) as const);
+        case 'alias/change':
+          return quiet(ready.then(() => changes.apply(message.request)));
+        case 'changes/dismiss':
+          return quiet(ready.then(() => changes.dismiss(message.ids)));
+        case 'changes/seen':
+          return quiet(ready.then(() => changes.markSeen(message.ids)));
+        // An icon needs no reconcile, so it waits only for startup.
+        case 'icons/save':
+          return quiet(started.then(() => icons.save(message.key, message.favIconUrl)));
+        case 'connection/saveToken':
+          return quiet(ready.then(() => service.saveToken(message.token)));
+        case 'connection/clearToken':
+          return quiet(ready.then(() => service.clearToken()));
+        case 'connection/sync':
+          return quiet(ready.then(() => syncThenReconcile()));
+        default: {
+          const unhandled: never = message;
+          return unhandled;
+        }
       }
-      // The reply is `undefined` once the job has ended; the popup reads the outcome from storage.
-      if (isChangeMessage(message)) {
-        return ready
-          .then(() => changes.apply(message.request))
-          .then(
-            () => undefined,
-            () => undefined,
-          );
-      }
-      if (isDismissMessage(message)) {
-        return ready
-          .then(() => changes.dismiss(message.ids))
-          .then(
-            () => undefined,
-            () => undefined,
-          );
-      }
-      if (isSeenMessage(message)) {
-        return ready
-          .then(() => changes.markSeen(message.ids))
-          .then(
-            () => undefined,
-            () => undefined,
-          );
-      }
-      // An icon needs no reconcile, so it waits only for startup.
-      if (isIconMessage(message)) {
-        return started
-          .then(() => icons.save(message.key, message.favIconUrl))
-          .then(
-            () => undefined,
-            () => undefined,
-          );
-      }
-      if (!isConnectionMessage(message)) return undefined;
-      return ready
-        .then(() => dispatch(message))
-        .then(
-          () => undefined,
-          () => undefined,
-        );
     });
   },
 });
