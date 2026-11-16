@@ -170,7 +170,7 @@ describe('CreateBar main button', () => {
     expect(container.contains(reason)).toBe(true);
   });
 
-  it('calls onCreate when pressed in idle', async () => {
+  it('forwards a press to onCreate', async () => {
     const spies = makeSpies();
     await render(<Harness spies={spies} />);
 
@@ -179,7 +179,7 @@ describe('CreateBar main button', () => {
     expect(spies.onCreate).toHaveBeenCalledTimes(1);
   });
 
-  it('calls onCreate when pressed in idle even though it is aria-disabled', async () => {
+  it('forwards a press to onCreate even though it is aria-disabled', async () => {
     const spies = makeSpies();
     await render(<Harness spies={spies} status="not-set-up" />);
 
@@ -221,6 +221,16 @@ describe('CreateBar chevron', () => {
     await userEvent.click(chevron());
 
     await expect.element(chevron()).not.toHaveAttribute('aria-controls');
+  });
+
+  it('is aria-disabled, titled and described by the reason when the connection forbids creating', async () => {
+    await render(<Harness spies={makeSpies()} status="not-set-up" />);
+
+    const button = chevron();
+    await expect.element(button).toHaveAttribute('aria-disabled', 'true');
+    await expect.element(button).toHaveAttribute('title', REASON_NOT_SET_UP);
+    const describedBy = button.element().getAttribute('aria-describedby');
+    expect(document.getElementById(describedBy ?? '')?.textContent).toBe(REASON_NOT_SET_UP);
   });
 
   it('leaves the chevron enabled when only the form is invalid', async () => {
