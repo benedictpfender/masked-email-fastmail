@@ -1548,7 +1548,7 @@ Two step 6 UI tests that wait on the wall clock failed once each under load whil
 
 The e2e limits of step 7: the groups `icons-create`, `icons-clear`, `icons-same-account` and `icons-account` in `spikes/e2e_popup_create.py` are order-coupled (`icons-same-account` reads the state `icons-clear` leaves, so the `ONLY` filter gives a false FAIL); `icons-no-alias` proves absence with an awaited witness save for another key, which orders the popup's own save before the check in practice but not strictly; `icons-create`'s "nothing saved on open" is a read at one moment; and `make_png`, `png_url` and the favicon PNG are copied into both scripts (`python3 -I` cannot import a shared module). Storage is read from the popup's own page, not an extension-page tab.
 
-- **Status:** Open: accepted; run the create script whole
+- **Status:** Closed by R170: each icons group writes its own state.
 
 ## Simplification analysis decisions (2026-11-16)
 
