@@ -2,11 +2,10 @@ import type { CSSProperties } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { ignore } from '../testing/fixtures';
 import { UndoBar } from './UndoBar';
 
 const ADDRESS = 'github.x7p2q@fastmail.com';
-
-const ignore = (): void => undefined;
 
 type UndoStyle = CSSProperties & { '--t-undo'?: string };
 

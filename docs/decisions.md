@@ -1601,3 +1601,19 @@ A failed change counts as seen once it is shown: a failure recorded while the po
 #### P30 · Parked
 
 The small behaviour changes B2 (drop `pressOrigin`), B3 (one done phase), B4 (pin from the unseen marker only, P16 candidate 1) and B6 (drop the current-site timeout) from the simplification analysis are parked by the owner for a later decision; none is in the work order (2026-11-16).
+
+#### R166 · Ruling
+
+Browser tests that repeated a core test, or pinned CSS classes, computed styles, pixels or animation internals, are deleted (simplification §5.2, O56, O61). Tests of hook logic no core test reaches stay: the confirm question and Undo bar wiring, the same-tick press guard, the domain gate, the edited-domain icon guard and CreateBar's hidden panel when the chevron is disabled.
+
+#### O61 · Owner
+
+A test stays only if it checks something the user notices or a named guarantee, no other layer checks it, a likely change could break it, and it is cheap and not timing-sensitive. O56 has no exceptions: the fade restart, the yellow Last mail line and the create line height lose their pinned tests, and the batch 10 screenshot check covers the create line in both modes (2026-11-16).
+
+#### R167 · Ruling
+
+The three deleted confirm tests (recent mail asks first, Delete anyway and Cancel, a switch closes the question) are covered by rows.test and by kept list and focus tests in useRowActions. The useRowActions test named "closes the question when the row is used or its note is edited" exercises only the use path; the note-save, restore and retry paths have no test until batch 12.
+
+#### P31 · Open
+
+The App test "Show scrolls the row into view and focuses its Retry" fails under load about one run in five and passes on rerun, like the P28 tests (2026-11-16).

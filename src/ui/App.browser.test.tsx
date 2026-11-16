@@ -2,31 +2,13 @@ import type { CSSProperties } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import type { ChangeRecords, ChangeRequest } from '../core/changes/types';
-import { INITIAL_CONNECTION, KEYS } from '../core/connection/state';
-import type { IconCommands, Platform } from '../core/platform';
-import { createMemoryStore } from '../core/testing/memoryStore';
+import type { ChangeRecords } from '../core/changes/types';
+import { KEYS } from '../core/connection/state';
 import type { MaskedEmail } from '../core/types';
 import { App } from './App';
 import { PlatformProvider } from './platform';
+import { inRow, makeAlias, makePlatform, rowOf } from './testing/fixtures';
 import { makePng } from './testing/makePng';
-
-const DAY = 24 * 3_600_000;
-
-function makeAlias(id: string, overrides: Partial<MaskedEmail> = {}): MaskedEmail {
-  return {
-    id,
-    email: `${id}@fastmail.com`,
-    state: 'enabled',
-    forDomain: 'https://github.com',
-    description: '',
-    lastMessageAt: new Date(Date.now() - 30 * DAY).toISOString(),
-    createdAt: '2026-01-02T09:00:00Z',
-    createdBy: 'Masked Email',
-    url: null,
-    ...overrides,
-  };
-}
 
 const FIRST = 'github.x7p2q';
 const SECOND = 'github.k3m9z';
@@ -34,108 +16,6 @@ const SECOND = 'github.k3m9z';
 function failed(kind: 'disable' | 'restore', at: number) {
   const state = kind === 'restore' ? 'enabled' : 'disabled';
   return { kind, patch: { state }, status: 'failed', at } as const;
-}
-
-interface Call {
-  request: ChangeRequest;
-  resolve: () => void;
-}
-
-/**
- * `background` makes `markSeen` and `dismiss` write the store the way the real background does
- * (R121): a seen flag on a failed record, and the record removed.
- */
-function makePlatform(
-  aliases: readonly MaskedEmail[],
-  records: ChangeRecords,
-  origin: string | null,
-  background = false,
-  tab: { favIconUrl?: string | null; icons?: unknown; iconsRead?: Promise<void> } = {},
-) {
-  const memory = createMemoryStore({
-    [KEYS.connection]: { ...INITIAL_CONNECTION, status: 'connected', lastSyncedAt: Date.now() },
-    [KEYS.aliases]: aliases,
-    [KEYS.changes]: records,
-    ...(tab.icons === undefined ? {} : { [KEYS.icons]: tab.icons }),
-  });
-  // With `iconsRead`, the read of the icons key resolves only after that promise does, and the
-  // other keys' reads are listed in `settledReads` as they resolve.
-  const settledReads: string[] = [];
-  const requestedReads: string[] = [];
-  const storage: typeof memory = {
-    ...memory,
-    get: async <T,>(key: string): Promise<T | undefined> => {
-      requestedReads.push(key);
-      if (key === KEYS.icons && tab.iconsRead !== undefined) await tab.iconsRead;
-      const value = await memory.get<T>(key);
-      if (key !== KEYS.icons) settledReads.push(key);
-      return value;
-    },
-  };
-  const saveIcon = vi.fn<IconCommands['save']>(() => Promise.resolve());
-  const calls: Call[] = [];
-  const markedAt: { ids: readonly string[]; at: number }[] = [];
-  async function storedRecords(): Promise<ChangeRecords> {
-    return (await storage.get<ChangeRecords>(KEYS.changes)) ?? {};
-  }
-  const dismiss = vi.fn<(ids: readonly string[]) => Promise<void>>(async (ids) => {
-    if (!background) return;
-    const next = { ...(await storedRecords()) };
-    for (const id of ids) {
-      if (next[id]?.status === 'failed') delete next[id];
-    }
-    await storage.set({ [KEYS.changes]: next });
-  });
-  const markSeen = vi.fn<(ids: readonly string[]) => Promise<void>>(async (ids) => {
-    markedAt.push({ ids, at: performance.now() });
-    if (!background) return;
-    const next = { ...(await storedRecords()) };
-    for (const id of ids) {
-      const record = next[id];
-      if (record?.status === 'failed') next[id] = { ...record, seen: true };
-    }
-    await storage.set({ [KEYS.changes]: next });
-  });
-  const platform: Platform = {
-    storage,
-    clipboard: { writeText: () => Promise.resolve() },
-    currentSite: {
-      get: () =>
-        Promise.resolve(origin === null ? null : { origin, favIconUrl: tab.favIconUrl ?? null }),
-    },
-    commands: {
-      saveToken: () => Promise.resolve(),
-      clearToken: () => Promise.resolve(),
-      sync: () => Promise.resolve(),
-    },
-    aliases: {
-      create: (args) =>
-        Promise.resolve({
-          ok: true,
-          alias: makeAlias('created.q1w2e', { forDomain: args.forDomain ?? '' }),
-        }),
-    },
-    changes: {
-      apply: (request) =>
-        new Promise<void>((resolve) => {
-          calls.push({ request, resolve });
-        }),
-      dismiss,
-      markSeen,
-    },
-    icons: { save: saveIcon },
-  };
-  return {
-    platform,
-    storage,
-    calls,
-    markSeen,
-    markedAt,
-    dismiss,
-    saveIcon,
-    settledReads,
-    requestedReads,
-  };
 }
 
 type PopupStyle = CSSProperties & { '--t-failure-bar'?: string; '--t-row-fade'?: string };
@@ -150,7 +30,7 @@ type AppOptions = {
   seenAfterMs?: number;
   barWindow?: string;
   fade?: string;
-  /** The mocks write the store like the background (see makePlatform). */
+  /** The mocks write the store like the background (see makePlatform in testing/fixtures). */
   background?: boolean;
   /** The current tab's icon (a `data:` URL, or any other string the tab reports). */
   favIconUrl?: string;
@@ -169,10 +49,14 @@ type AppOptions = {
 async function mountApp(options: AppOptions) {
   const fake =
     options.reuse ??
-    makePlatform(options.aliases, options.records, options.origin ?? null, options.background, {
+    makePlatform({
+      aliases: options.aliases,
+      records: options.records,
+      origin: options.origin ?? null,
+      background: options.background,
       favIconUrl: options.favIconUrl ?? null,
       icons: options.icons,
-      ...(options.iconsRead === undefined ? {} : { iconsRead: options.iconsRead }),
+      iconsRead: options.iconsRead,
     });
   const style: PopupStyle = { width: 380, height: options.height ?? 420 };
   if (options.barWindow !== undefined) style['--t-failure-bar'] = options.barWindow;
@@ -205,18 +89,6 @@ function stripOf(id: string): HTMLElement | null {
   return document.querySelector<HTMLElement>(`[data-alias-id="${id}"] .failure-strip`);
 }
 
-function rowOf(id: string): HTMLElement {
-  const row = document.querySelector<HTMLElement>(`li.alias-row[data-alias-id="${id}"]`);
-  if (row === null) throw new Error(`No row ${id}`);
-  return row;
-}
-
-function inRow(id: string, selector: string): HTMLElement {
-  const element = rowOf(id).querySelector<HTMLElement>(selector);
-  if (element === null) throw new Error(`No ${selector} in row ${id}`);
-  return element;
-}
-
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -228,15 +100,15 @@ function collapseAll() {
 /** Two github rows, as Deleted ones, so no strip is rendered for them under the All filter. */
 function twoDeleted() {
   return [
-    makeAlias('github.x7p2q', { state: 'deleted' }),
-    makeAlias('github.k3m9z', { state: 'deleted' }),
+    makeAlias({ id: 'github.x7p2q', state: 'deleted' }),
+    makeAlias({ id: 'github.k3m9z', state: 'deleted' }),
   ];
 }
 
 describe('the failure bar in the popup (R121 to R123)', () => {
   it('a failed record for a row under a collapsed group gives the bar', async () => {
     await renderApp({
-      aliases: [makeAlias('github.x7p2q'), makeAlias('github.k3m9z')],
+      aliases: [makeAlias({ id: 'github.x7p2q' }), makeAlias({ id: 'github.k3m9z' })],
       records: { 'github.x7p2q': failed('disable', 1) },
       seenAfterMs: 60_000,
     });
@@ -253,7 +125,7 @@ describe('the failure bar in the popup (R121 to R123)', () => {
   it('a failed record for a row on screen gives no bar and is marked seen only after seenAfterMs', async () => {
     const started = performance.now();
     const { markSeen, markedAt } = await renderApp({
-      aliases: [makeAlias('github.x7p2q'), makeAlias('github.k3m9z')],
+      aliases: [makeAlias({ id: 'github.x7p2q' }), makeAlias({ id: 'github.k3m9z' })],
       records: { 'github.x7p2q': failed('disable', 1) },
       seenAfterMs: 600,
     });
@@ -273,7 +145,7 @@ describe('the failure bar in the popup (R121 to R123)', () => {
 
   it('a strip that leaves the screen before seenAfterMs is not marked seen', async () => {
     const { markSeen } = await renderApp({
-      aliases: [makeAlias('github.x7p2q'), makeAlias('github.k3m9z')],
+      aliases: [makeAlias({ id: 'github.x7p2q' }), makeAlias({ id: 'github.k3m9z' })],
       records: { 'github.x7p2q': failed('disable', 1) },
       seenAfterMs: 1_500,
     });
@@ -291,7 +163,7 @@ describe('the failure bar in the popup (R121 to R123)', () => {
 
   it('a failed record for a row scrolled out of the list gives a bar and no dwell timer until it is scrolled into view', async () => {
     const aliases = Array.from({ length: 40 }, (_, index) =>
-      makeAlias(`github.a${String(index).padStart(2, '0')}`),
+      makeAlias({ id: `github.a${String(index).padStart(2, '0')}` }),
     );
     const { markSeen, markedAt, storage } = await renderApp({
       aliases,
@@ -327,24 +199,15 @@ describe('the failure bar in the popup (R121 to R123)', () => {
 
   it('a failed Restore for a Deleted row under All gives the bar', async () => {
     await renderApp({
-      aliases: [makeAlias('github.x7p2q', { state: 'deleted' }), makeAlias('github.k3m9z')],
+      aliases: [
+        makeAlias({ id: 'github.x7p2q', state: 'deleted' }),
+        makeAlias({ id: 'github.k3m9z' }),
+      ],
       records: { 'github.x7p2q': failed('restore', 1) },
     });
 
     await expect.poll(barText).toContain(`Couldn’t restore ${FIRST}`);
     expect(stripOf('github.x7p2q')).toBeNull();
-  });
-
-  it('two off-screen failures read "2 changes didn’t save"', async () => {
-    await renderApp({
-      aliases: twoDeleted(),
-      records: {
-        'github.x7p2q': failed('restore', 1),
-        'github.k3m9z': failed('restore', 2),
-      },
-    });
-
-    await expect.poll(barText).toContain('2 changes didn’t save');
   });
 
   it('closing the bar with × marks its ids seen and hides it', async () => {
@@ -398,7 +261,10 @@ describe('the failure bar in the popup (R121 to R123)', () => {
 
   it('a view change dismisses the failures on screen but keeps the ones the bar owes (R128)', async () => {
     const { dismiss } = await renderApp({
-      aliases: [makeAlias('github.x7p2q', { state: 'deleted' }), makeAlias('github.k3m9z')],
+      aliases: [
+        makeAlias({ id: 'github.x7p2q', state: 'deleted' }),
+        makeAlias({ id: 'github.k3m9z' }),
+      ],
       records: {
         'github.x7p2q': failed('restore', 1),
         'github.k3m9z': failed('disable', 2),
@@ -418,10 +284,10 @@ describe('the failure bar in the popup (R121 to R123)', () => {
 
   it('a strip appearing elsewhere leaves the bar and the on-screen dwell timer alone', async () => {
     const SEEN_AFTER = 1_500;
-    const elsewhere = (id: string) => makeAlias(id, { forDomain: 'https://example.org' });
+    const elsewhere = (id: string) => makeAlias({ id, forDomain: 'https://example.org' });
     const { storage, markSeen, markedAt } = await renderApp({
       aliases: [
-        makeAlias('github.x7p2q'),
+        makeAlias({ id: 'github.x7p2q' }),
         elsewhere('example.y1'),
         elsewhere('example.z2'),
         elsewhere('example.w3'),
@@ -510,7 +376,7 @@ function watchForStrip() {
 }
 
 describe('opening the popup (R121, O41)', () => {
-  const twoRows = () => [makeAlias('github.x7p2q'), makeAlias('github.k3m9z')];
+  const twoRows = () => [makeAlias({ id: 'github.x7p2q' }), makeAlias({ id: 'github.k3m9z' })];
 
   it('a failed and seen record hides its strip at once and dismisses it', async () => {
     const watch = watchForStrip();
@@ -549,7 +415,10 @@ describe('opening the popup (R121, O41)', () => {
   it('a record that is unseen and off screen gives the bar on open with a fresh timer', async () => {
     const started = performance.now();
     const { dismiss, markSeen, markedAt } = await renderApp({
-      aliases: [makeAlias('github.x7p2q', { state: 'deleted' }), makeAlias('github.k3m9z')],
+      aliases: [
+        makeAlias({ id: 'github.x7p2q', state: 'deleted' }),
+        makeAlias({ id: 'github.k3m9z' }),
+      ],
       records: {
         'github.x7p2q': failed('restore', 1),
         'github.k3m9z': { ...failed('disable', 2), seen: true },
@@ -642,7 +511,7 @@ describe('opening the popup (R121, O41)', () => {
 describe('a held row that still fails (Task 5 review)', () => {
   it('keeps its strip and does not fade while the record is failed, although it does not match the filter', async () => {
     const { storage, calls } = await renderApp({
-      aliases: [makeAlias('github.x7p2q'), makeAlias('github.k3m9z')],
+      aliases: [makeAlias({ id: 'github.x7p2q' }), makeAlias({ id: 'github.k3m9z' })],
       records: {},
       seenAfterMs: 60_000,
       fade: '80ms',
@@ -685,9 +554,9 @@ function showButton() {
 async function showSetup(options: { records?: ChangeRecords; seenAfterMs?: number } = {}) {
   const view = await renderApp({
     aliases: [
-      makeAlias('github.x7p2q', { state: 'deleted' }),
-      makeAlias('github.k3m9z', { state: 'deleted' }),
-      makeAlias('example.y1', { forDomain: 'https://example.org' }),
+      makeAlias({ id: 'github.x7p2q', state: 'deleted' }),
+      makeAlias({ id: 'github.k3m9z', state: 'deleted' }),
+      makeAlias({ id: 'example.y1', forDomain: 'https://example.org' }),
     ],
     records: options.records ?? { 'github.x7p2q': failed('restore', 1) },
     origin: 'https://github.com',
@@ -751,9 +620,9 @@ describe('Show on the failure bar (R124)', () => {
   it('Show scrolls the row into view and focuses its Retry', async () => {
     const aliases = [
       ...Array.from({ length: 30 }, (_, index) =>
-        makeAlias(`github.a${String(index).padStart(2, '0')}`),
+        makeAlias({ id: `github.a${String(index).padStart(2, '0')}` }),
       ),
-      makeAlias('github.zz', { state: 'deleted' }),
+      makeAlias({ id: 'github.zz', state: 'deleted' }),
     ];
     await renderApp({
       aliases,
@@ -778,9 +647,9 @@ describe('Show on the failure bar (R124)', () => {
   it('a second Show for the same row scrolls and focuses again', async () => {
     const aliases = [
       ...Array.from({ length: 30 }, (_, index) =>
-        makeAlias(`github.a${String(index).padStart(2, '0')}`),
+        makeAlias({ id: `github.a${String(index).padStart(2, '0')}` }),
       ),
-      makeAlias('github.zz', { state: 'deleted' }),
+      makeAlias({ id: 'github.zz', state: 'deleted' }),
     ];
     await renderApp({
       aliases,
@@ -890,9 +759,9 @@ describe('saved site icons in the popup (O46, O47, O52, R140 to R142)', () => {
   const GITHUB_OFF = 'github.k3m9z';
   const OTHER = 'example.q1w2e';
   const aliases = [
-    makeAlias(GITHUB),
-    makeAlias(GITHUB_OFF, { state: 'disabled' }),
-    makeAlias(OTHER, { forDomain: 'https://example.org' }),
+    makeAlias({ id: GITHUB }),
+    makeAlias({ id: GITHUB_OFF, state: 'disabled' }),
+    makeAlias({ id: OTHER, forDomain: 'https://example.org' }),
   ];
   const TAB = 'https://login.github.com';
 
@@ -933,6 +802,7 @@ describe('saved site icons in the popup (O46, O47, O52, R140 to R142)', () => {
     expect(rowOf(OTHER).querySelector('.site-tile')?.textContent).toBe('E');
   });
 
+  // Guarantee: first-paint gate
   it('the first paint already has the icon', async () => {
     const icon = makePng(16, 'rgb(30, 30, 200)');
     const release = Promise.withResolvers<void>();
@@ -977,6 +847,7 @@ describe('saved site icons in the popup (O46, O47, O52, R140 to R142)', () => {
     expect(violations).toEqual([]);
   });
 
+  // Guarantee: first-paint gate
   it('the stored icons are the first read the popup asks for', async () => {
     const { requestedReads } = await renderApp({ aliases, records: {}, origin: TAB });
 
@@ -1004,21 +875,6 @@ describe('saved site icons in the popup (O46, O47, O52, R140 to R142)', () => {
     await expect.poll(() => saveIcon.mock.calls).toEqual([['github.com', favIconUrl]]);
     await settle();
     expect(saveIcon).toHaveBeenCalledTimes(1);
-  });
-
-  it('opening on a site whose icon is already stored sends nothing (O53)', async () => {
-    const favIconUrl = makePng(16, 'rgb(1, 2, 3)');
-    const { saveIcon } = await renderApp({
-      aliases,
-      records: {},
-      origin: TAB,
-      favIconUrl,
-      icons: stored({ 'github.com': makePng(16, 'rgb(200, 30, 30)') }),
-    });
-    await expect.poll(() => tileImage(GITHUB)).not.toBeNull();
-    await settle();
-
-    expect(saveIcon).not.toHaveBeenCalled();
   });
 
   it('a create on a site whose icon is already stored sends nothing (O53)', async () => {
@@ -1061,7 +917,7 @@ describe('saved site icons in the popup (O46, O47, O52, R140 to R142)', () => {
     await settle();
     expect(saveIcon).not.toHaveBeenCalled();
 
-    const arrived = makeAlias('newsite.a1b2c', { forDomain: 'https://newsite.org' });
+    const arrived = makeAlias({ id: 'newsite.a1b2c', forDomain: 'https://newsite.org' });
     await storage.set({ [KEYS.aliases]: [...aliases, arrived] });
     await expect.poll(() => saveIcon.mock.calls).toEqual([['newsite.org', favIconUrl]]);
 
@@ -1069,36 +925,11 @@ describe('saved site icons in the popup (O46, O47, O52, R140 to R142)', () => {
       [KEYS.aliases]: [
         ...aliases,
         arrived,
-        makeAlias('newsite.d3e4f', { forDomain: 'https://newsite.org' }),
+        makeAlias({ id: 'newsite.d3e4f', forDomain: 'https://newsite.org' }),
       ],
     });
     await settle();
     expect(saveIcon).toHaveBeenCalledTimes(1);
-  });
-
-  it('opening on a site with no alias sends nothing', async () => {
-    const favIconUrl = makePng(16, 'rgb(1, 2, 3)');
-    const { saveIcon } = await renderApp({
-      aliases,
-      records: {},
-      origin: 'https://newsite.org',
-      favIconUrl,
-    });
-    await settle();
-
-    expect(saveIcon).not.toHaveBeenCalled();
-  });
-
-  it('opening with an https favIconUrl sends nothing', async () => {
-    const { saveIcon } = await renderApp({
-      aliases,
-      records: {},
-      origin: TAB,
-      favIconUrl: 'https://github.com/favicon.ico',
-    });
-    await settle();
-
-    expect(saveIcon).not.toHaveBeenCalled();
   });
 
   it('a create on a new site sends icons.save once for that site', async () => {

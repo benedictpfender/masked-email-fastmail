@@ -2,12 +2,11 @@ import type { CSSProperties } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { ignore } from '../testing/fixtures';
 import { FailureBar } from './FailureBar';
 
 const TEXT = 'Couldn’t disable github.x7p2q';
 const TITLE = 'Couldn’t disable github.x7p2q@fastmail.com: network error';
-
-const ignore = (): void => undefined;
 
 type BarStyle = CSSProperties & { '--t-failure-bar'?: string };
 

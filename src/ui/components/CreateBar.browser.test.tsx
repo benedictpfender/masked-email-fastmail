@@ -30,6 +30,7 @@ import {
   REASON_PREFIX,
   TRIMMED,
 } from '../../core/create/wording';
+import { domClick, ignore } from '../testing/fixtures';
 import { CreateBar, type CreateField, type CreatePhase } from './CreateBar';
 
 const ADDRESS_DOMAIN = 'fastmail.com';
@@ -51,8 +52,6 @@ function makeSpies() {
   };
 }
 type Spies = ReturnType<typeof makeSpies>;
-
-const ignore = (): void => undefined;
 
 interface HarnessProps {
   spies: Spies;
@@ -129,11 +128,6 @@ function noteButton(options: CreateOptions) {
 }
 function domainButton(options: CreateOptions) {
   return lineButton(LABEL_EDIT_DOMAIN, options.domain === '' ? DOMAIN_PLACEHOLDER : options.domain);
-}
-
-function domClick(element: Element): void {
-  if (!(element instanceof HTMLElement)) throw new Error('Not an HTML element');
-  element.click();
 }
 
 function find(container: HTMLElement, selector: string): HTMLElement | null {
@@ -578,46 +572,5 @@ describe('CreateBar failure footer', () => {
     );
 
     expect(spies.onErrorEnd).not.toHaveBeenCalled();
-  });
-});
-
-describe('CreateBar root classes', () => {
-  it.each([
-    {
-      name: 'neither the panel nor the failure shows',
-      open: false,
-      error: false,
-      attached: false,
-      failing: false,
-    },
-    { name: 'only the panel shows', open: true, error: false, attached: true, failing: false },
-    { name: 'only the failure shows', open: false, error: true, attached: true, failing: false },
-    {
-      name: 'the panel and the failure both show',
-      open: true,
-      error: true,
-      attached: true,
-      failing: true,
-    },
-  ])('has attached=$attached and failing=$failing when $name', async (c) => {
-    const { container } = await render(
-      <Harness spies={makeSpies()} initialOpen={c.open} error={c.error} />,
-    );
-
-    await expect.element(mainButton()).toBeVisible();
-    const root = need(container, '.create');
-    expect(root.classList.contains('create--attached')).toBe(c.attached);
-    expect(root.classList.contains('create--failing')).toBe(c.failing);
-  });
-
-  it('is not attached when open is true but the chevron is disabled', async () => {
-    const { container } = await render(
-      <Harness spies={makeSpies()} status="not-set-up" initialOpen />,
-    );
-
-    await expect.element(chevron()).toBeVisible();
-    const root = need(container, '.create');
-    expect(root.classList.contains('create--attached')).toBe(false);
-    expect(root.classList.contains('create--failing')).toBe(false);
   });
 });

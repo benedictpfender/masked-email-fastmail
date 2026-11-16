@@ -5,10 +5,17 @@ import { render } from 'vitest-browser-react';
 import { CONFIRM_TEXT } from '../../core/changes/wording';
 import { siteKey } from '../../core/site';
 import type { MaskedEmail } from '../../core/types';
+import { ignore, makeAlias } from '../testing/fixtures';
 import { makePng } from '../testing/makePng';
 import { AliasRow, type RowActions, type RowState } from './AliasRow';
 
 const NOW = new Date('2026-11-12T12:00:00Z');
+/** The alias of these tests: github.x7p2q, noted Receipts, last used a week before NOW. */
+const ALIAS = makeAlias({
+  email: 'github.x7p2q@fastmail.com',
+  description: 'Receipts',
+  lastMessageAt: '2026-11-05T12:00:00Z',
+});
 const IDLE: RowState = {
   undo: false,
   confirming: false,
@@ -16,21 +23,6 @@ const IDLE: RowState = {
   outlined: false,
   showSeq: 0,
 };
-
-function makeAlias(overrides: Partial<MaskedEmail> = {}): MaskedEmail {
-  return {
-    id: 'a1',
-    email: 'github.x7p2q@fastmail.com',
-    state: 'enabled',
-    forDomain: 'https://github.com',
-    description: 'Receipts',
-    lastMessageAt: '2026-11-05T12:00:00Z',
-    createdAt: '2026-01-02T09:00:00Z',
-    createdBy: 'Masked Email',
-    url: null,
-    ...overrides,
-  };
-}
 
 function makeActions() {
   return {
@@ -50,8 +42,6 @@ function makeActions() {
 }
 type Actions = ReturnType<typeof makeActions>;
 
-const ignore = (): void => undefined;
-
 interface RowProps {
   alias?: MaskedEmail;
   row?: RowState;
@@ -64,7 +54,7 @@ interface RowProps {
 }
 
 function Row({
-  alias = makeAlias(),
+  alias = ALIAS,
   row = IDLE,
   leaving = false,
   actions,
@@ -96,7 +86,7 @@ function Row({
 
 /** A row whose switch applies the change at once, like the optimistic overlay does. */
 function SwitchingRow({ actions }: { actions: Actions }) {
-  const [alias, setAlias] = useState(makeAlias());
+  const [alias, setAlias] = useState(ALIAS);
   return (
     <Row
       alias={alias}
@@ -155,7 +145,7 @@ describe('AliasRow site icon', () => {
 
   it('shows the letter when it has no icon', async () => {
     const { container } = await render(
-      <Row alias={makeAlias({ forDomain: 'https://example.org' })} actions={makeActions()} />,
+      <Row alias={{ ...ALIAS, forDomain: 'https://example.org' }} actions={makeActions()} />,
     );
     const tile = tileIn(container);
     expect(tile.querySelector('img')).toBeNull();
@@ -164,7 +154,7 @@ describe('AliasRow site icon', () => {
 
   it('shows the at sign for a row with no site', async () => {
     const { container } = await render(
-      <Row alias={makeAlias({ forDomain: '' })} actions={makeActions()} />,
+      <Row alias={{ ...ALIAS, forDomain: '' }} actions={makeActions()} />,
     );
     const tile = tileIn(container);
     expect(tile.querySelector('img')).toBeNull();
@@ -181,7 +171,7 @@ describe('AliasRow switch', () => {
     await expect.element(switchButton()).toHaveAttribute('title', 'Active · click to disable');
     await expect.element(switchButton()).toHaveAccessibleName('Disable alias');
 
-    await rerender(<Row alias={makeAlias({ state: 'disabled' })} actions={actions} />);
+    await rerender(<Row alias={{ ...ALIAS, state: 'disabled' }} actions={actions} />);
 
     await expect.element(switchButton()).toHaveAttribute('aria-checked', 'false');
     await expect.element(switchButton()).toHaveAttribute('title', 'Disabled · click to enable');
@@ -190,7 +180,7 @@ describe('AliasRow switch', () => {
 
   it('calls onSwitch once with the alias on a click', async () => {
     const actions = makeActions();
-    const alias = makeAlias();
+    const alias = ALIAS;
     await render(<Row alias={alias} actions={actions} />);
 
     await userEvent.click(switchButton());
@@ -215,7 +205,7 @@ describe('AliasRow switch', () => {
 
   it('has no switch on a deleted row, which shows the Deleted badge instead', async () => {
     const actions = makeActions();
-    await render(<Row alias={makeAlias({ state: 'deleted' })} actions={actions} />);
+    await render(<Row alias={{ ...ALIAS, state: 'deleted' }} actions={actions} />);
 
     expect(page.getByRole('switch').elements()).toEqual([]);
     await expect.element(page.getByText('Deleted', { exact: true })).toBeVisible();
@@ -282,22 +272,6 @@ describe('AliasRow Undo bar', () => {
 });
 
 describe('AliasRow focus after the Undo bar goes (R127)', () => {
-  it('a delete that fails while focus is on Undo moves focus to the row’s copy target', async () => {
-    const actions = makeActions();
-    const { rerender } = await render(<Row row={{ ...IDLE, undo: true }} actions={actions} />);
-    const undo = page.getByRole('button', { name: 'Undo' }).element();
-    undo.focus();
-    expect(document.activeElement).toBe(undo);
-
-    await rerender(<Row row={{ ...IDLE, failure: 'Couldn’t delete' }} actions={actions} />);
-
-    await vi.waitFor(() => {
-      expect(document.activeElement).toBe(
-        page.getByRole('button', { name: 'Copy github.x7p2q@fastmail.com' }).element(),
-      );
-    });
-  });
-
   it('leaves focus on another element alone when the bar goes', async () => {
     const actions = makeActions();
     const { rerender } = await render(
@@ -377,29 +351,10 @@ describe('AliasRow failure strip', () => {
   });
 });
 
-/** The computed value a CSS declaration gives, resolved through a probe element. */
-function resolved(property: 'backgroundColor' | 'color', token: string): string {
-  const probe = document.createElement('span');
-  probe.style[property] = `var(${token})`;
-  document.body.append(probe);
-  const value = getComputedStyle(probe)[property];
-  probe.remove();
-  return value;
-}
-
-function lastMailLine(): HTMLElement {
-  const line = page
-    .getByText(/^Last mail /)
-    .element()
-    .closest<HTMLElement>('.alias-row__line');
-  if (!line) throw new Error('No Last mail line rendered');
-  return line;
-}
-
 describe('AliasRow footer', () => {
   it('shows Created on the left and Delete on the right of the expanded row', async () => {
     const actions = makeActions();
-    const alias = makeAlias();
+    const alias = ALIAS;
     await render(<Row alias={alias} actions={actions} expanded />);
 
     const created = page.getByText(/^Created /);
@@ -424,7 +379,7 @@ describe('AliasRow footer', () => {
 
   it('offers Restore instead of Delete on a deleted row', async () => {
     const actions = makeActions();
-    const alias = makeAlias({ state: 'deleted' });
+    const alias: MaskedEmail = { ...ALIAS, state: 'deleted' };
     await render(<Row alias={alias} actions={actions} expanded />);
 
     expect(page.getByRole('button', { name: 'Delete alias' }).elements()).toEqual([]);
@@ -439,7 +394,7 @@ describe('AliasRow footer', () => {
 
     it('announces the question and offers Cancel and Delete anyway instead of Delete', async () => {
       const actions = makeActions();
-      const alias = makeAlias();
+      const alias = ALIAS;
       await render(<Row alias={alias} row={CONFIRMING} actions={actions} expanded />);
 
       expect(page.getByRole('alert').element().textContent).toBe(CONFIRM_TEXT);
@@ -461,21 +416,6 @@ describe('AliasRow footer', () => {
       expect(box(alert).width).toBeLessThanOrEqual(1);
     });
 
-    it('highlights the Last mail line in yellow and semibold, and only then', async () => {
-      const actions = makeActions();
-      const { rerender } = await render(<Row actions={actions} expanded />);
-      const quiet = getComputedStyle(lastMailLine());
-      expect(quiet.backgroundColor).not.toBe(resolved('backgroundColor', '--warning-highlight'));
-      expect(quiet.fontWeight).toBe('400');
-
-      await rerender(<Row row={CONFIRMING} actions={actions} expanded />);
-
-      const warned = getComputedStyle(lastMailLine());
-      expect(warned.backgroundColor).toBe(resolved('backgroundColor', '--warning-highlight'));
-      expect(warned.color).toBe(resolved('color', '--warning-text'));
-      expect(warned.fontWeight).toBe('600');
-    });
-
     it('does not change the card height', async () => {
       const actions = makeActions();
       const { container, rerender } = await render(<Row actions={actions} expanded />);
@@ -492,7 +432,7 @@ describe('AliasRow footer', () => {
 describe('AliasRow note', () => {
   it('edits the note in the expanded row, reports the use and saves with the alias', async () => {
     const actions = makeActions();
-    const alias = makeAlias();
+    const alias = ALIAS;
     await render(<Row alias={alias} actions={actions} expanded />);
 
     await userEvent.click(page.getByRole('button', { name: 'Edit note: Receipts' }));
@@ -506,7 +446,7 @@ describe('AliasRow note', () => {
 
   it('shows a deleted row note as plain text, without an editor', async () => {
     const actions = makeActions();
-    await render(<Row alias={makeAlias({ state: 'deleted' })} actions={actions} expanded />);
+    await render(<Row alias={{ ...ALIAS, state: 'deleted' }} actions={actions} expanded />);
 
     expect(page.getByRole('button', { name: /^Edit note/ }).elements()).toEqual([]);
     await expect.element(page.getByText('Receipts', { exact: true }).first()).toBeVisible();
