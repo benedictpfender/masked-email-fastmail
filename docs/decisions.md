@@ -1579,3 +1579,7 @@ Spike code deleted and the e2e scripts moved to `e2e/` (simplification A1, A2). 
 #### R164 · Ruling
 
 The create failure is a boolean; `errorSeq` and `error.seq` are gone (simplification A4). The footer unmounts while creating, so a new failure always mounts a fresh alert and its fade restarts without a key. Amends R100's state shape.
+
+#### R165 · Ruling
+
+The preview platform is deleted (O57, simplification A5): `src/shell/preview/`, the plain-page branch in `main.tsx` and App's preview-only props. The popup opened as a plain page now fails on `browser.*`; nothing ships that opens it.
