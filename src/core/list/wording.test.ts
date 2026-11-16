@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SortPrefs } from './sort';
-import {
-  COMMAND_DESCRIPTION,
-  FILTER_LABEL,
-  SORT_LABEL,
-  directionLabel,
-  sortChipText,
-  sortChipTooltip,
-} from './wording';
+import { directionLabel, sortChipText, sortChipTooltip } from './wording';
 
 const CASES: ReadonlyArray<{
   prefs: SortPrefs;
@@ -60,36 +53,8 @@ describe('sort wording', () => {
     expect(sortChipTooltip(prefs)).toBe(tooltip);
   });
 
-  it('labels the sort keys', () => {
-    expect(SORT_LABEL).toEqual({
-      'last-mail': 'Last mail',
-      created: 'Created',
-      address: 'Address',
-    });
-  });
-
   it('uses an en dash and a spaced middle dot', () => {
     expect(directionLabel({ key: 'address', reversed: false })).toContain('–');
     expect(sortChipText({ key: 'created', reversed: false })).toContain(' · ');
-  });
-});
-
-describe('filter wording', () => {
-  it('labels the filters', () => {
-    expect(FILTER_LABEL).toEqual({
-      all: 'All',
-      active: 'Active',
-      disabled: 'Disabled',
-      deleted: 'Deleted',
-    });
-  });
-
-  it('describes the commands', () => {
-    expect(COMMAND_DESCRIPTION).toEqual({
-      active: 'Active aliases',
-      disabled: 'Disabled aliases',
-      deleted: 'Deleted aliases · mail bounces',
-      all: 'Clear the filter',
-    });
   });
 });

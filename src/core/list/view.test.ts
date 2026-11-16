@@ -385,28 +385,6 @@ describe('buildListView: placeholder and search label (R29)', () => {
   });
 });
 
-describe('buildListView: performance', () => {
-  it('builds 500 aliases in under 50 ms (median of 5 after a warm-up)', () => {
-    const aliases = Array.from({ length: 500 }, (_, i) =>
-      alias(`id${i}`, {
-        email: `m${i}.${(i * 7919) % 1000}@fastmail.com`,
-        forDomain: i % 2 === 0 ? `https://sub${i % 10}.github.com` : `https://site${i}.example.com`,
-        lastMessageAt: i % 3 === 0 ? null : new Date(1_700_000_000_000 + i * 60_000).toISOString(),
-        state: i % 10 === 0 ? 'disabled' : 'enabled',
-      }),
-    );
-    const run = (): number => {
-      const start = performance.now();
-      buildListView(input({ aliases, currentSite: GH, justCreatedId: 'id1' }));
-      return performance.now() - start;
-    };
-    run();
-    const times = Array.from({ length: 5 }, run).toSorted((a, b) => a - b);
-    const median = times[2] ?? Infinity;
-    expect(median).toBeLessThan(50);
-  });
-});
-
 describe('buildListView: held rows (R108)', () => {
   const held = (...heldIds: string[]) => ({ heldIds: new Set(heldIds) });
 

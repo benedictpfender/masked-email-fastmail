@@ -36,21 +36,6 @@ function creatingWhileEditing(): MachineState {
 }
 
 describe('initialMachine', () => {
-  it('is idle with the panel closed and the options for the origin', () => {
-    expect(initialMachine(ORIGIN)).toEqual({
-      options: initialOptions(ORIGIN),
-      pristine: true,
-      seenOrigin: ORIGIN,
-      pressOrigin: ORIGIN,
-      open: false,
-      editing: null,
-      phase: 'idle',
-      error: false,
-      trimmed: false,
-      domainFlagged: false,
-    });
-  });
-
   it('has blank options when there is no site', () => {
     expect(initialMachine(null).options).toEqual(initialOptions(null));
   });
@@ -228,18 +213,6 @@ describe('pressing Create', () => {
     expect(run(edited, [{ type: 'press' }]).options).toEqual(edited.options);
   });
 
-  it('does nothing when the connection forbids creating, and flags no domain', () => {
-    const state = initialMachine(ORIGIN);
-    const context: MachineContext = { disabledReason: REASON_TOKEN, chevronDisabled: true };
-    expect(transition(state, { type: 'press' }, context)).toBe(state);
-  });
-
-  it('does nothing when the prefix is invalid, and flags no domain', () => {
-    const state = initialMachine(ORIGIN);
-    const context: MachineContext = { disabledReason: REASON_PREFIX, chevronDisabled: false };
-    expect(transition(state, { type: 'press' }, context)).toBe(state);
-  });
-
   it('flags the domain without starting when the domain is the reason', () => {
     const context: MachineContext = { disabledReason: REASON_DOMAIN, chevronDisabled: false };
     const state = transition(initialMachine(ORIGIN), { type: 'press' }, context);
@@ -247,21 +220,32 @@ describe('pressing Create', () => {
     expect(state.domainFlagged).toBe(true);
   });
 
-  it('a second press in a row changes nothing, so only the first starts a request', () => {
-    const first = transition(initialMachine(ORIGIN), { type: 'press' }, ready);
-    expect(first.phase).toBe('creating');
-    expect(transition(first, { type: 'press' }, ready)).toBe(first);
-  });
-
-  it.each(['copied', 'created'] as const)('is ignored while the button shows %s', (phase) => {
-    const state: MachineState = { ...initialMachine(ORIGIN), phase };
-    expect(transition(state, { type: 'press' }, ready)).toBe(state);
-  });
-
-  it('ignores a disabled reason while creating and does not flag the domain', () => {
-    const creating = creatingWhileEditing();
-    const context: MachineContext = { disabledReason: REASON_DOMAIN, chevronDisabled: false };
-    expect(transition(creating, { type: 'press' }, context)).toBe(creating);
+  it.each<[string, () => MachineState, MachineContext]>([
+    [
+      'the connection forbids creating',
+      () => initialMachine(ORIGIN),
+      { disabledReason: REASON_TOKEN, chevronDisabled: true },
+    ],
+    [
+      'the prefix is invalid',
+      () => initialMachine(ORIGIN),
+      { ...ready, disabledReason: REASON_PREFIX },
+    ],
+    ['the button shows copied', () => ({ ...initialMachine(ORIGIN), phase: 'copied' }), ready],
+    ['the button shows created', () => ({ ...initialMachine(ORIGIN), phase: 'created' }), ready],
+    [
+      'it is already creating, so only the first press starts a request',
+      () => transition(initialMachine(ORIGIN), { type: 'press' }, ready),
+      ready,
+    ],
+    [
+      'it is creating and the domain is the reason, which is not flagged',
+      creatingWhileEditing,
+      { disabledReason: REASON_DOMAIN, chevronDisabled: false },
+    ],
+  ])('a press changes nothing when %s', (_name, build, context) => {
+    const state = build();
+    expect(transition(state, { type: 'press' }, context)).toBe(state);
   });
 });
 

@@ -1617,3 +1617,7 @@ The three deleted confirm tests (recent mail asks first, Delete anyway and Cance
 #### P31 · Open
 
 The App test "Show scrolls the row into view and focuses its Retry" fails under load about one run in five and passes on rerun, like the P28 tests (2026-11-16).
+
+#### R168 · Ruling
+
+Node tests share one set of fixtures and use tables for repeated cases; constant wording tables, a wall-clock performance test and read-count pins are deleted (simplification §5.2, O61). The change, rows, notice and queue tests wait for the batch 12 rewrite.

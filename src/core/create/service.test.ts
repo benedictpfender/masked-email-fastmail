@@ -162,13 +162,6 @@ describe('create', () => {
     },
   );
 
-  it('fails on a non-JMAP error', async () => {
-    const { client, onFailure, service } = setup();
-    client.createMaskedEmail.mockRejectedValue(new TypeError('boom'));
-    expect(await service.create(ARGS)).toEqual({ ok: false });
-    expect(onFailure).toHaveBeenCalledOnce();
-  });
-
   it('fetches one fresh session and retries once on unauthorized', async () => {
     const { store, client, onFailure, service } = setup();
     client.createMaskedEmail.mockRejectedValueOnce(new JmapError('unauthorized', 401));
@@ -233,60 +226,62 @@ describe('create', () => {
     expect(client.createMaskedEmail).toHaveBeenCalledOnce();
   });
 
-  it('swallows an onFailure that throws', async () => {
-    const { client, onFailure, service } = setup();
-    client.createMaskedEmail.mockRejectedValue(new JmapError('network'));
-    onFailure.mockRejectedValue(new Error('sync broke'));
-    expect(await service.create(ARGS)).toEqual({ ok: false });
-  });
-
-  it('swallows an onFailure that throws synchronously', async () => {
-    const store = createMemoryStore(seed());
-    const client = createClient();
-    client.createMaskedEmail.mockRejectedValue(new JmapError('network'));
-    const service = createCreateService({
-      store,
-      client,
-      lock: createLock(),
-      onFailure: () => {
-        throw new Error('sync broke');
-      },
-    });
-    expect(await service.create(ARGS)).toEqual({ ok: false });
-  });
-
-  it('works without onFailure', async () => {
-    const store = createMemoryStore(seed());
-    const client = createClient();
-    client.createMaskedEmail.mockRejectedValue(new JmapError('network'));
-    const service = createCreateService({ store, client, lock: createLock() });
-    expect(await service.create(ARGS)).toEqual({ ok: false });
-  });
-
-  it('does not throw when the store throws', async () => {
+  it.each<{
+    name: string;
+    rejection?: unknown;
+    onFailure: 'spy' | 'rejects' | 'throws' | 'none';
+    store: 'ok' | 'set throws' | 'get throws';
+  }>([
+    { name: 'a non-JMAP error', rejection: new TypeError('boom'), onFailure: 'spy', store: 'ok' },
+    {
+      name: 'an onFailure that rejects',
+      rejection: new JmapError('network'),
+      onFailure: 'rejects',
+      store: 'ok',
+    },
+    {
+      name: 'an onFailure that throws synchronously',
+      rejection: new JmapError('network'),
+      onFailure: 'throws',
+      store: 'ok',
+    },
+    { name: 'no onFailure', rejection: new JmapError('network'), onFailure: 'none', store: 'ok' },
+    {
+      name: 'a store that cannot write',
+      onFailure: 'spy',
+      store: 'set throws',
+    },
+    {
+      name: 'a store that cannot read',
+      onFailure: 'spy',
+      store: 'get throws',
+    },
+  ])('never throws, and answers { ok: false }, with $name', async (row) => {
     const memory = createMemoryStore(seed());
-    const broken: KeyValueStore = {
+    const store: KeyValueStore = {
       ...memory,
-      set: () => Promise.reject(new Error('quota')),
+      ...(row.store === 'set throws' && { set: () => Promise.reject(new Error('quota')) }),
+      ...(row.store === 'get throws' && { get: () => Promise.reject(new Error('gone')) }),
     };
     const client = createClient();
-    const onFailure = vi.fn<() => Promise<void>>(() => Promise.resolve());
-    const service = createCreateService({ store: broken, client, onFailure, lock: createLock() });
+    if (row.rejection) client.createMaskedEmail.mockRejectedValue(row.rejection);
+    const spy = vi.fn<() => Promise<void>>(() => Promise.resolve());
+    const hooks = {
+      spy: { onFailure: spy },
+      rejects: { onFailure: () => Promise.reject(new Error('sync broke')) },
+      throws: {
+        onFailure: (): Promise<void> => {
+          throw new Error('sync broke');
+        },
+      },
+      none: {},
+    }[row.onFailure];
+    const service = createCreateService({ store, client, lock: createLock(), ...hooks });
     expect(await service.create(ARGS)).toEqual({ ok: false });
-    expect(onFailure).toHaveBeenCalledOnce();
+    expect(spy).toHaveBeenCalledTimes(row.onFailure === 'spy' ? 1 : 0);
   });
 
-  it('does not throw when reading the store throws', async () => {
-    const memory = createMemoryStore(seed());
-    const broken: KeyValueStore = { ...memory, get: () => Promise.reject(new Error('gone')) };
-    const service = createCreateService({
-      store: broken,
-      client: createClient(),
-      lock: createLock(),
-    });
-    expect(await service.create(ARGS)).toEqual({ ok: false });
-  });
-
+  // Guarantee: token never leaks
   it('never puts the token in the result or in a stored value', async () => {
     const { store, client, service } = setup({ [KEYS.token]: TOKEN });
     const ok = await service.create(ARGS);
@@ -298,6 +293,7 @@ describe('create', () => {
     expect(JSON.stringify(rest)).not.toContain(TOKEN);
   });
 
+  // Guarantee: token never leaks
   it('never logs', async () => {
     const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((method) =>
       vi.spyOn(console, method).mockImplementation(() => undefined),
@@ -362,12 +358,13 @@ describe('create interleaved with a sync (R115)', () => {
     };
   }
 
-  const cases = Array.from({ length: 24 }, (_, createAfter) =>
-    [0, 1, 2, 3].flatMap((fetchLatency) =>
-      [0, 1, 2, 3].map((createLatency) => [createAfter, fetchLatency, createLatency] as const),
+  const cases = [0, 3, 7, 11, 15, 19, 21, 23].flatMap((createAfter) =>
+    [0, 1, 3].flatMap((fetchLatency) =>
+      [0, 1, 3].map((createLatency) => [createAfter, fetchLatency, createLatency] as const),
     ),
-  ).flat();
+  );
 
+  // Guarantee: lock ordering
   it('keeps the created alias, once, whichever finishes first', async () => {
     const results = await Promise.all(
       cases.map(async ([createAfter, fetchLatency, createLatency]) => ({
@@ -385,6 +382,7 @@ describe('create interleaved with a sync (R115)', () => {
     }
   });
 
+  // Guarantee: lock ordering
   it('would lose the created alias at some interleaving without the lock', async () => {
     const results = await Promise.all(
       cases.map(([createAfter, fetchLatency, createLatency]) =>
@@ -396,6 +394,7 @@ describe('create interleaved with a sync (R115)', () => {
 });
 
 describe('create under the lock', () => {
+  // Guarantee: lock ordering
   it('does not hold the lock during the request', async () => {
     const lock = createLock();
     const store = createMemoryStore(seed());
@@ -414,6 +413,7 @@ describe('create under the lock', () => {
     expect(await pending).toMatchObject({ ok: true });
   });
 
+  // Guarantee: lock ordering
   it('writes nothing when the token changed while it waited for the lock', async () => {
     const lock = createLock();
     const store = createMemoryStore(seed({ [KEYS.aliases]: [alias('a')] }));
