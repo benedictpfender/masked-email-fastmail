@@ -1632,7 +1632,7 @@ Two gaps are accepted until batch 12: the strip texts for enable, note, undo and
 
 #### R170 · Ruling
 
-The e2e scripts share `e2e/lib.py`, keep only the groups that need a real browser, and wait for conditions instead of fixed sleeps; the timing measurements run with `--timing` (simplification §5.3, O61). The icons groups no longer depend on their order, which closes P29.
+The e2e scripts share `e2e/lib.py`, keep only the groups that need a real browser, and wait for conditions instead of fixed sleeps; the timing measurements run with `--timing` (simplification §5.3, O61). The icons groups no longer depend on their order, which closes that part of P29.
 
 #### R171 · Ruling
 
