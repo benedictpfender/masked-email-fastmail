@@ -31,7 +31,9 @@ import {
   TRIMMED,
 } from '../../core/create/wording';
 import { domClick, ignore } from '../testing/fixtures';
-import { CreateBar, type CreateField, type CreatePhase } from './CreateBar';
+import type { CreateField, CreatePhase } from '../../core/create/machine';
+import type { CreateModel } from '../hooks/useCreate';
+import { CreateBar } from './CreateBar';
 
 const ADDRESS_DOMAIN = 'fastmail.com';
 const TAB_HOST = 'shop.example.com';
@@ -79,31 +81,30 @@ function Harness({
 }: HarnessProps) {
   const [open, setOpen] = useState(initialOpen);
   const [editing, setEditing] = useState<CreateField | null>(initialEditing);
-  return (
-    <CreateBar
-      options={options}
-      view={createView(options, status, ADDRESS_DOMAIN, TAB_HOST)}
-      addressDomain={ADDRESS_DOMAIN}
-      open={open}
-      onToggleOpen={() => {
-        spies.onToggleOpen();
-        setOpen((current) => !current);
-      }}
-      editing={editing}
-      onEditing={setEditing}
-      phase={phase}
-      error={error}
-      onErrorEnd={spies.onErrorEnd}
-      trimmed={trimmed}
-      domainFlagged={domainFlagged}
-      onTypePrefix={ignore}
-      onTypeNote={ignore}
-      onTypeDomain={ignore}
-      onCommitDomain={ignore}
-      onClearDomain={ignore}
-      onCreate={spies.onCreate}
-    />
-  );
+  const view = createView(options, status, ADDRESS_DOMAIN, TAB_HOST);
+  const model: CreateModel = {
+    options,
+    view,
+    open,
+    editing,
+    phase,
+    error,
+    trimmed,
+    domainFlagged,
+    onCreate: spies.onCreate,
+    onToggleOpen: () => {
+      spies.onToggleOpen();
+      setOpen((current) => !current);
+    },
+    onEditing: setEditing,
+    onErrorEnd: spies.onErrorEnd,
+    onTypePrefix: ignore,
+    onTypeNote: ignore,
+    onTypeDomain: ignore,
+    onCommitDomain: ignore,
+    onClearDomain: ignore,
+  };
+  return <CreateBar model={model} addressDomain={ADDRESS_DOMAIN} />;
 }
 
 function mainButton(name = IDLE_NAME) {
@@ -169,7 +170,7 @@ describe('CreateBar main button', () => {
     expect(container.contains(reason)).toBe(true);
   });
 
-  it('calls onCreate when pressed in idle', async () => {
+  it('forwards a press to onCreate', async () => {
     const spies = makeSpies();
     await render(<Harness spies={spies} />);
 
@@ -178,7 +179,7 @@ describe('CreateBar main button', () => {
     expect(spies.onCreate).toHaveBeenCalledTimes(1);
   });
 
-  it('calls onCreate when pressed in idle even though it is aria-disabled', async () => {
+  it('forwards a press to onCreate even though it is aria-disabled', async () => {
     const spies = makeSpies();
     await render(<Harness spies={spies} status="not-set-up" />);
 
@@ -186,19 +187,6 @@ describe('CreateBar main button', () => {
     domClick(mainButton().element());
 
     expect(spies.onCreate).toHaveBeenCalledTimes(1);
-  });
-
-  it.each([
-    ['creating', CREATING],
-    ['copied', COPIED],
-    ['created', CREATED],
-  ] as const)('does not call onCreate when pressed in %s', async (phase, name) => {
-    const spies = makeSpies();
-    await render(<Harness spies={spies} phase={phase} />);
-
-    await userEvent.click(mainButton(name));
-
-    expect(spies.onCreate).not.toHaveBeenCalled();
   });
 });
 
@@ -235,19 +223,14 @@ describe('CreateBar chevron', () => {
     await expect.element(chevron()).not.toHaveAttribute('aria-controls');
   });
 
-  it('is aria-disabled and ignores presses when the connection forbids creating', async () => {
-    const spies = makeSpies();
-    await render(<Harness spies={spies} status="not-set-up" />);
+  it('is aria-disabled, titled and described by the reason when the connection forbids creating', async () => {
+    await render(<Harness spies={makeSpies()} status="not-set-up" />);
 
     const button = chevron();
     await expect.element(button).toHaveAttribute('aria-disabled', 'true');
     await expect.element(button).toHaveAttribute('title', REASON_NOT_SET_UP);
     const describedBy = button.element().getAttribute('aria-describedby');
     expect(document.getElementById(describedBy ?? '')?.textContent).toBe(REASON_NOT_SET_UP);
-
-    domClick(button.element());
-
-    expect(spies.onToggleOpen).not.toHaveBeenCalled();
   });
 
   it('leaves the chevron enabled when only the form is invalid', async () => {
@@ -271,17 +254,6 @@ describe('CreateBar chevron', () => {
     await expect.element(chevron()).toHaveAttribute('aria-expanded', 'false');
     await expect.element(chevron()).not.toHaveAttribute('aria-controls');
     expect(find(container, '.create__panel')).toBeNull();
-  });
-
-  it('does nothing when pressed while creating', async () => {
-    const spies = makeSpies();
-    const { container } = await render(<Harness spies={spies} phase="creating" initialOpen />);
-
-    await userEvent.click(chevron());
-
-    expect(spies.onToggleOpen).not.toHaveBeenCalled();
-    await expect.element(chevron()).toHaveAttribute('aria-expanded', 'true');
-    expect(find(container, '.create__panel')).not.toBeNull();
   });
 });
 

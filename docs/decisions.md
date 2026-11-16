@@ -1653,3 +1653,7 @@ A create whose linked domain is the tab's own host but not a legal host name (R8
 #### R173 · Ruling
 
 The session fetch and 401 retry, the JMAP POST plumbing (which also checks the method name) and the connection status texts each live in one place, with the requests sent unchanged (simplification A9 to A11). `useSortPrefs` and `useSiteIcons` stay separate hooks and `failure-sync` keeps the only test of R95; A12 moves to batch 9, and A13's `quiet()` shipped with R172.
+
+#### R174 · Ruling
+
+CreateBar takes the create model as one prop and relies on the machine's guards (simplification A12). A15 is dropped: moving AliasRow's wording to core and listing its footer buttons both made the code longer.
