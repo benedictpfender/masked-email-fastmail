@@ -33,7 +33,7 @@ sys.dont_write_bytecode = True  # no __pycache__ next to the scripts
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lib
 from lib import (ENTER, ESC, ACCOUNT, CAPABILITY, FAVICON_PNG, TOKEN, Fake, Popup, Tab, active, alias, attr, check, chrome,
-                 close_popup, connection_fresh, enter_token, ev, exists, info, js, keys, make_png, open_popup,
+                 close_popup, connection_fresh, enter_token, ev, exists, info, js, jsa, keys, make_png, open_popup,
                  png_url, popup_eval, popup_open_now, run, shot, shot_popup, skip, storage_get, storage_get_ui, storage_set,
                  text_of, to_ext_page, wait_for)
 
@@ -450,11 +450,27 @@ def main():
     def icons_now(): return storage_get_ui("icons")
     def wait_icon(key, timeout=5.0):
         return wait_for(lambda: ((icons_now() or {}).get("sites") or {}).get(key), timeout, 0.1)
-    def seed_icons(account, sites): storage_set({"icons": {"account": account, "sites": sites}})
     ICON_A, ICON_B = png_url(FAVICON_PNG), png_url(make_png(8, 8, lambda x, y: (200, 30, 30, 255)))
+    def icons_state(token, status, icons=None):
+        """Each icons group writes the storage it needs at its start (P29): the extension page as the tab, the fake reset,
+        the cached aliases, the connection `status`, the token (or none) and the icons record (or none)."""
+        if popup_open_now(): close_popup()
+        to_ext_page()
+        FAKE.reset()
+        gone = [k for k, keep in (("token", token), ("icons", icons)) if not keep]
+        if gone:
+            out = jsa("""const done = arguments[arguments.length - 1];
+                window.browser.storage.local.remove(JSON.parse(arguments[0])).then(() => done('ok'), (e) => done('ERR ' + e));""", json.dumps(gone))
+            assert out == "ok", out
+        data = {"aliases": FIXTURE, "connection": connection_fresh(status)}
+        if token: data["token"] = TOKEN
+        if icons: data["icons"] = icons
+        storage_set(data)
+        to_ext_page()   # the view (Settings when not set up, else the list) is chosen once per open, so reopen on the new state
 
     def icons_create():
         # A site with no alias: nothing is saved on open; a create there saves the tab's icon (R140).
+        icons_state(token=True, status="connected")
         fresh(site=True, site_host=NEW_HOST, wait_icon=True)
         check("icons-create: opening on a site with no alias saves nothing", ((icons_now() or {}).get("sites") or {}).get(NEW_HOST) is None, icons_now())
         open_panel(); press_create()
@@ -479,17 +495,15 @@ def main():
         return wait_for(lambda: (storage_get("connection") or {}).get("status") == "connected" and bool(storage_get("aliases")), 10)
 
     def icons_clear():
-        if popup_open_now(): close_popup()
-        to_ext_page()
-        storage_set({"aliases": FIXTURE, "connection": connection_fresh()})
-        seed_icons("e2e@example.com", {"github.com": ICON_A})
+        icons_state(token=True, status="connected", icons={"account": "e2e@example.com", "sites": {"github.com": ICON_A}})
         ok = clear_token()
         check("icons-clear: clearing the token in Settings reaches Not set up", bool(ok), (storage_get("connection") or {}).get("status"))
         check("icons-clear: ... and keeps icons", storage_get("icons") == {"account": "e2e@example.com", "sites": {"github.com": ICON_A}}, str(storage_get("icons"))[:80])
     run("icons-clear", icons_clear)
 
     def icons_same_account():
-        # icons (account e2e@example.com) were kept by the previous group; accept the token again.
+        # Not set up, no token, icons of account e2e@example.com kept; then the same account's token is accepted.
+        icons_state(token=False, status="not-set-up", icons={"account": "e2e@example.com", "sites": {"github.com": ICON_A}})
         before = storage_get("icons")
         ok = accept_token()
         check("icons-same-account: the token is accepted (connected, aliases cached)", bool(ok), (storage_get("connection") or {}).get("status"))
@@ -497,7 +511,7 @@ def main():
     run("icons-same-account", icons_same_account)
 
     def icons_account():
-        seed_icons("other@example.com", {"github.com": ICON_B})
+        icons_state(token=True, status="connected", icons={"account": "other@example.com", "sites": {"github.com": ICON_B}})
         ok = clear_token()
         check("icons-account: the token is cleared and the other account's icons are still there", bool(ok) and (storage_get("icons") or {}).get("account") == "other@example.com", str(storage_get("icons"))[:80])
         ok = accept_token()
