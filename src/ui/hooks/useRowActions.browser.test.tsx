@@ -777,6 +777,7 @@ describe('useListView onViewChange', () => {
 });
 
 const NOW = new Date();
+const NO_ICONS: ReadonlyMap<string, string> = new Map();
 
 function fadeStyle(fade: string): CSSProperties {
   const style: CSSProperties & { '--t-row-fade': string } = { '--t-row-fade': fade };
@@ -831,6 +832,7 @@ function Popup({
       <AliasList
         view={list.view}
         sort={list.sort}
+        icons={NO_ICONS}
         now={NOW}
         query=""
         expandedId={list.expandedId}

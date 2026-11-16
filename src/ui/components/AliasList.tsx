@@ -9,12 +9,11 @@ import { AliasRow, type RowActions, type RowState } from './AliasRow';
 import { SectionHeader } from './SectionHeader';
 import './AliasList.css';
 
-/** No icon is saved yet; one shared map so every memoised row gets the same prop (replaced in Task 6). */
-const NO_ICONS: ReadonlyMap<string, string> = new Map();
-
 interface AliasListProps {
   view: ListView;
   sort: SortPrefs;
+  /** The saved site icons by site key; stable between changes so memoised rows hold (R141). */
+  icons: ReadonlyMap<string, string>;
   now: Date;
   /** Normalised search query, for highlighting. */
   query: string;
@@ -90,6 +89,7 @@ function restartFade(event: MouseEvent<HTMLDivElement>): void {
 export function AliasList({
   view,
   sort,
+  icons,
   now,
   query,
   expandedId,
@@ -219,7 +219,11 @@ export function AliasList({
               tile={
                 group.tile === null
                   ? null
-                  : { letter: group.tile.letter, colour: group.tile.colour, icon: null }
+                  : {
+                      letter: group.tile.letter,
+                      colour: group.tile.colour,
+                      icon: icons.get(group.tile.key) ?? null,
+                    }
               }
               collapse={
                 collapseKey === null
@@ -271,7 +275,7 @@ export function AliasList({
                         }
                         row={row}
                         actions={rowActions}
-                        icons={NO_ICONS}
+                        icons={icons}
                       />
                     );
                   })}
