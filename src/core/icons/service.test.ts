@@ -169,6 +169,7 @@ describe('createIconService.save', () => {
     await expect(service.save('example.com', SOURCE)).resolves.toBeUndefined();
   });
 
+  // Guarantee: lock ordering
   it('holds the lock only for the read and write', async () => {
     const { lock, rasterise, service } = setup();
     rasterise.mockReturnValue(new Promise<string | null>(() => undefined));
@@ -177,6 +178,7 @@ describe('createIconService.save', () => {
     await expect(lock.run(() => Promise.resolve('free'))).resolves.toBe('free');
   });
 
+  // Guarantee: lock ordering
   it('writes under the lock, after a holder that started earlier', async () => {
     const { memory, lock, service } = setup();
     let release: () => void = () => undefined;

@@ -232,6 +232,7 @@ describe('getSession', () => {
     };
   }
 
+  // Guarantee: token never leaks
   it('sends an authorised GET to the session URL and returns the session', async () => {
     const { client, calls } = setup(respondWith(200, sessionBody()));
     expect(await client.getSession(TOKEN)).toEqual(SESSION);

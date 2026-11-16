@@ -505,12 +505,12 @@ describe('startup', () => {
     expect(store.dump()).toEqual(initial);
   });
 
-  // Guarantee: reconcile on wake
   const UNREACHABLE = {
     ...INITIAL_CONNECTION,
     status: 'sync-error',
     errorDetail: 'Couldn’t reach Fastmail',
   };
+  // Guarantee: reconcile on wake
   it.each([
     [
       'a stuck checking state with no token',
@@ -545,7 +545,7 @@ describe('startup', () => {
       INITIAL_CONNECTION,
       false,
     ],
-    ['a token with no stored connection', { [KEYS.token]: TOKEN }, UNREACHABLE, false],
+    ['a token with no stored connection (P32)', { [KEYS.token]: TOKEN }, UNREACHABLE, false],
   ])('repairs %s', async (_name, seed, expected, needsSync) => {
     const { store, service } = setup({ [KEYS.schemaVersion]: SCHEMA_VERSION, ...seed });
     await expect(service.startup()).resolves.toEqual({ needsSync });
@@ -562,6 +562,7 @@ describe('failures never escape', () => {
 
     await expect(service.sync()).resolves.toBeUndefined();
     expect(await store.get(KEYS.connection)).toMatchObject({ status: 'sync-error' });
+    expect(JSON.stringify(await store.get(KEYS.connection))).not.toContain(TOKEN);
 
     await expect(service.saveToken(TOKEN)).resolves.toBeUndefined();
     const connection = await store.get<ConnectionState>(KEYS.connection);

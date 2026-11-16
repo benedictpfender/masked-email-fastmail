@@ -235,7 +235,11 @@ describe('pressing Create', () => {
     ['the button shows created', () => ({ ...initialMachine(ORIGIN), phase: 'created' }), ready],
     [
       'it is already creating, so only the first press starts a request',
-      () => transition(initialMachine(ORIGIN), { type: 'press' }, ready),
+      () => {
+        const state = transition(initialMachine(ORIGIN), { type: 'press' }, ready);
+        expect(state.phase).toBe('creating');
+        return state;
+      },
       ready,
     ],
     [
