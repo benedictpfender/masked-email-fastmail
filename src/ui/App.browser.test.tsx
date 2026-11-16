@@ -98,6 +98,7 @@ function makePlatform(
       dismiss,
       markSeen,
     },
+    icons: { save: () => Promise.resolve() },
   };
   return { platform, storage, calls, markSeen, markedAt, dismiss };
 }

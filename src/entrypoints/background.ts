@@ -1,6 +1,7 @@
 import { createChangeService } from '../core/changes/service';
 import { createConnectionService } from '../core/connection/service';
 import { createCreateService } from '../core/create/service';
+import { createIconService } from '../core/icons/service';
 import { createJmapClient } from '../core/jmap/client';
 import { createLock } from '../core/lock';
 import {
@@ -8,10 +9,12 @@ import {
   isConnectionMessage,
   isCreateMessage,
   isDismissMessage,
+  isIconMessage,
   isSeenMessage,
   type ConnectionMessage,
 } from '../shell/extension/messages';
 import { failureSync } from '../shell/extension/failure-sync';
+import { rasteriseIcon } from '../shell/extension/rasterise';
 import { createExtensionStore } from '../shell/extension/storage';
 
 // Event page (MV3, non-persistent). Treat as stateless: it is suspended when idle and
@@ -47,6 +50,8 @@ export default defineBackground({
       lock,
       onFailure: failureHook,
     });
+    // Icons share the lock with `aliases` and `changes` (R115); the rasterise runs outside it.
+    const icons = createIconService({ store, lock, rasterise: rasteriseIcon });
     // `changes` is initialised before any message or hook can call this.
     const syncThenReconcile = async (): Promise<void> => {
       await service.sync();
@@ -107,6 +112,15 @@ export default defineBackground({
       if (isSeenMessage(message)) {
         return ready
           .then(() => changes.markSeen(message.ids))
+          .then(
+            () => undefined,
+            () => undefined,
+          );
+      }
+      // An icon needs no reconcile, so it waits only for startup.
+      if (isIconMessage(message)) {
+        return started
+          .then(() => icons.save(message.key, message.favIconUrl))
           .then(
             () => undefined,
             () => undefined,

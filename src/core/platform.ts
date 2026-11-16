@@ -52,6 +52,14 @@ export interface ChangeCommands {
   markSeen(ids: readonly string[]): Promise<void>;
 }
 
+/**
+ * Saving a site's icon runs in the background (R135): it re-encodes the tab's `data:` icon as a
+ * small PNG and stores it. Fire and forget; the popup reads the result from storage.
+ */
+export interface IconCommands {
+  save(key: string, favIconUrl: string): Promise<void>;
+}
+
 export interface Platform {
   /** Non-secret state only (cache, sort, failures). The token never passes through here in the UI. */
   storage: KeyValueStore;
@@ -60,4 +68,5 @@ export interface Platform {
   commands: ConnectionCommands;
   aliases: AliasCommands;
   changes: ChangeCommands;
+  icons: IconCommands;
 }

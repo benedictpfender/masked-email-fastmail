@@ -1,6 +1,8 @@
 import { INITIAL_CONNECTION, KEYS, type ConnectionState } from '../../core/connection/state';
 import type { Platform } from '../../core/platform';
 import { createMemoryStore } from '../../core/testing/memoryStore';
+import type { SiteIcons } from '../../core/icons/types';
+import { siteKey, tileLetterFromKey } from '../../core/site';
 import { applyPatch } from '../../core/changes/display';
 import type { ChangeRecords, ChangeRequest } from '../../core/changes/types';
 import type { MaskedEmail } from '../../core/types';
@@ -29,6 +31,8 @@ export interface PreviewOptions {
   createFails: boolean;
   /** `?changeFail=1`: make a row action fail after its delay, to see the failure strip. */
   changeFails: boolean;
+  /** `?icons=1`: seed saved site icons for the sample sites, to see the icon tiles. */
+  icons: boolean;
 }
 
 const MAX_GENERATED = 2000;
@@ -61,6 +65,7 @@ export function parsePreviewOptions(search: string): PreviewOptions {
     copyFails: params.get('copy') === 'fail',
     createFails: params.get('createFail') === '1',
     changeFails: params.get('changeFail') === '1',
+    icons: params.get('icons') === '1',
   };
 }
 
@@ -218,7 +223,42 @@ function sampleAliases(now: number): MaskedEmail[] {
   ];
 }
 
-function seed(options: PreviewOptions, now: number): Record<string, unknown> {
+/** The account of the preview's connection; the seeded icons belong to it (O51). */
+const PREVIEW_ACCOUNT = 'alex@fastmail.com';
+
+/** Makes the icon of a site as a `data:image/png` URL: its first letter on a colour from its key. */
+export type MakeIcon = (key: string) => string;
+
+/** Draws with a DOM canvas, so it runs in the preview page only (the Node tests inject their own). */
+const canvasIcon: MakeIcon = (key) => {
+  const size = 32;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext('2d');
+  if (context === null) return '';
+  let hash = 0;
+  for (const char of key) hash = (hash * 31 + char.charCodeAt(0)) % 360;
+  context.fillStyle = `hsl(${hash} 55% 45%)`;
+  context.fillRect(0, 0, size, size);
+  context.fillStyle = '#fff';
+  context.font = 'bold 20px sans-serif';
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.fillText(tileLetterFromKey(key), size / 2, size / 2 + 1);
+  return canvas.toDataURL('image/png');
+};
+
+function sampleIcons(makeIcon: MakeIcon): SiteIcons {
+  const keys = new Set(SITES.map((host) => siteKey(`https://${host}`)));
+  const sites: Record<string, string> = {};
+  for (const key of keys) {
+    if (key !== null) sites[key] = makeIcon(key);
+  }
+  return { account: PREVIEW_ACCOUNT, sites };
+}
+
+function seed(options: PreviewOptions, now: number, makeIcon: MakeIcon): Record<string, unknown> {
   const { state } = options;
   if (state === 'not-set-up') {
     return { [KEYS.connection]: INITIAL_CONNECTION, [KEYS.aliases]: [] };
@@ -228,7 +268,7 @@ function seed(options: PreviewOptions, now: number): Record<string, unknown> {
   }
   const base: ConnectionState = {
     status: 'connected',
-    account: 'alex@fastmail.com',
+    account: PREVIEW_ACCOUNT,
     lastSyncedAt: now - 60_000,
     syncingSince: null,
     errorDetail: null,
@@ -248,6 +288,7 @@ function seed(options: PreviewOptions, now: number): Record<string, unknown> {
     [KEYS.connection]: connection,
     [KEYS.aliases]:
       options.aliases === null ? sampleAliases(now) : generatedAliases(now, options.aliases),
+    ...(options.icons && { [KEYS.icons]: sampleIcons(makeIcon) }),
   };
 }
 
@@ -261,9 +302,12 @@ function randomLetters(n: number): string {
   ).join('');
 }
 
-export function createPreviewPlatform(options: PreviewOptions): Platform {
+export function createPreviewPlatform(
+  options: PreviewOptions,
+  makeIcon: MakeIcon = canvasIcon,
+): Platform {
   const { site, copyFails, createFails, changeFails } = options;
-  const storage = createMemoryStore(seed(options, Date.now()));
+  const storage = createMemoryStore(seed(options, Date.now(), makeIcon));
   let created = 0;
   // Appends are read-modify-write on the store, so run them one at a time.
   let appending: Promise<unknown> = Promise.resolve();
@@ -379,5 +423,7 @@ export function createPreviewPlatform(options: PreviewOptions): Platform {
       },
     },
     changes: { apply: applyChange, dismiss: dismissFailures, markSeen },
+    // Saving does nothing here: the icons of `?icons=1` are seeded at load.
+    icons: { save: () => Promise.resolve() },
   };
 }

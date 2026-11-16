@@ -58,6 +58,7 @@ function makePlatform() {
     },
     aliases: { create: () => Promise.resolve({ ok: false }) },
     changes: { apply, dismiss, markSeen: () => Promise.resolve() },
+    icons: { save: () => Promise.resolve() },
   };
   return { platform, calls, apply, dismiss };
 }
