@@ -89,7 +89,8 @@ function MainLabel({
 
 /**
  * The Create split button, its options panel and the failure footer (handoff §5.2, R72–R78, R83–R87).
- * Fully controlled: the model owns every value and decides what each press does (the machine ignores a press outside idle and a toggle while creating).
+ * Fully controlled: the model owns every value and decides what each press does (see the
+ * create machine's `transition`).
  */
 export function CreateBar({ model, addressDomain }: CreateBarProps) {
   const {
