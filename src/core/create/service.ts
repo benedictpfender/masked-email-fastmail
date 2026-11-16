@@ -1,6 +1,6 @@
 import { KEYS } from '../connection/state';
-import type { CreatedFields, JmapClient, JmapSession } from '../jmap/client';
-import { JmapError } from '../jmap/errors';
+import type { CreatedFields, JmapClient } from '../jmap/client';
+import { TOKEN_CHANGED, withSession } from '../jmap/session';
 import type { Lock } from '../lock';
 import type { KeyValueStore } from '../platform';
 import type { CreateArgs, MaskedEmail } from '../types';
@@ -46,25 +46,14 @@ export function createCreateService(deps: {
     // The token can be cleared or replaced while the request runs; nothing may then be written.
     const isCurrent = async (): Promise<boolean> => (await store.get<string>(KEYS.token)) === token;
 
-    let session = await store.get<JmapSession>(KEYS.session);
-    if (session === undefined) {
-      session = await client.getSession(token);
-      if (!(await isCurrent())) return FAILED;
-      await store.set({ [KEYS.session]: session });
-    }
-
-    let outcome;
-    try {
-      outcome = await client.createMaskedEmail(session, token, args);
-    } catch (error) {
-      // A stored session can be stale. A 401 means nothing was created, so one retry
-      // with a fresh session cannot duplicate the alias.
-      if (!(error instanceof JmapError) || error.kind !== 'unauthorized') throw error;
-      const fresh = await client.getSession(token);
-      if (!(await isCurrent())) return FAILED;
-      await store.set({ [KEYS.session]: fresh });
-      outcome = await client.createMaskedEmail(fresh, token, args);
-    }
+    // A 401 means nothing was created, so one retry with a fresh session cannot duplicate the alias.
+    const outcome = await withSession(
+      { store, client },
+      token,
+      (session) => client.createMaskedEmail(session, token, args),
+      { retryFetchedSession: true },
+    );
+    if (outcome === TOKEN_CHANGED) return FAILED;
     if (outcome.kind !== 'created') return FAILED;
 
     // One flat locked section, with no request in it (R115). Clearing the token must leave

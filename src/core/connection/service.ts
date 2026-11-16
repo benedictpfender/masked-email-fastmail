@@ -1,6 +1,6 @@
-import type { JmapClient, JmapSession } from '../jmap/client';
+import type { JmapClient } from '../jmap/client';
+import { TOKEN_CHANGED, withSession } from '../jmap/session';
 import { parseSiteIcons } from '../icons/validate';
-import { JmapError } from '../jmap/errors';
 import type { Lock } from '../lock';
 import type { KeyValueStore } from '../platform';
 import type { MaskedEmail } from '../types';
@@ -216,33 +216,17 @@ export function createConnectionService(deps: {
     // The token can be cleared or replaced while requests are in flight. Results that
     // arrive after that belong to the old token and must not be written.
     const isCurrent = async (): Promise<boolean> => (await store.get<string>(KEYS.token)) === token;
-    const fetchSession = async (): Promise<JmapSession | null> => {
-      const fresh = await client.getSession(token);
-      if (!(await isCurrent())) return null;
-      await store.set({ [KEYS.session]: fresh });
-      return fresh;
-    };
 
     try {
-      let session = await store.get<JmapSession>(KEYS.session);
-      let aliases: MaskedEmail[];
-      if (session === undefined) {
-        const fresh = await fetchSession();
-        if (fresh === null) return;
-        session = fresh;
-        aliases = await client.getMaskedEmails(session, token);
-      } else {
-        try {
-          aliases = await client.getMaskedEmails(session, token);
-        } catch (error) {
-          // A stored session can be stale; a 401 gets one fresh session and one retry.
-          if (!(error instanceof JmapError) || error.kind !== 'unauthorized') throw error;
-          const fresh = await fetchSession();
-          if (fresh === null) return;
-          session = fresh;
-          aliases = await client.getMaskedEmails(session, token);
-        }
-      }
+      const result = await withSession(
+        { store, client },
+        token,
+        async (session) => ({ session, aliases: await client.getMaskedEmails(session, token) }),
+        // A session fetched in this sync that gets a 401 is a real failure, not a stale one.
+        { retryFetchedSession: false },
+      );
+      if (result === TOKEN_CHANGED) return;
+      const { session, aliases } = result;
       // One flat locked section, with no request in it (R115). The token check is inside it,
       // so a clearToken or saveToken that landed first makes this write nothing.
       await lock.run(async () => {
