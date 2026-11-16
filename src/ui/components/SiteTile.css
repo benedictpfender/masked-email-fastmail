@@ -2,7 +2,6 @@
   display: grid;
   flex: none;
   place-items: center;
-  overflow: hidden;
   background: var(--tile-muted-surface);
   color: var(--muted);
   font-weight: 700;
@@ -29,8 +28,10 @@
   color: var(--on-accent);
 }
 
-/* A saved icon fills the tile on white (O48); a muted one sits on the grey surface (O50, R39). */
+/* A saved icon fills the tile on white (O48); a muted one sits on the grey surface (O50, R39).
+   Only an icon tile clips, so the letter tiles carry no clip (R155). */
 .site-tile[data-icon='true'] {
+  overflow: hidden;
   background: var(--tile-icon-surface);
 }
 

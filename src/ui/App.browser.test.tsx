@@ -61,9 +61,11 @@ function makePlatform(
   // With `iconsRead`, the read of the icons key resolves only after that promise does, and the
   // other keys' reads are listed in `settledReads` as they resolve.
   const settledReads: string[] = [];
+  const requestedReads: string[] = [];
   const storage: typeof memory = {
     ...memory,
     get: async <T,>(key: string): Promise<T | undefined> => {
+      requestedReads.push(key);
       if (key === KEYS.icons && tab.iconsRead !== undefined) await tab.iconsRead;
       const value = await memory.get<T>(key);
       if (key !== KEYS.icons) settledReads.push(key);
@@ -123,7 +125,17 @@ function makePlatform(
     },
     icons: { save: saveIcon },
   };
-  return { platform, storage, calls, markSeen, markedAt, dismiss, saveIcon, settledReads };
+  return {
+    platform,
+    storage,
+    calls,
+    markSeen,
+    markedAt,
+    dismiss,
+    saveIcon,
+    settledReads,
+    requestedReads,
+  };
 }
 
 type PopupStyle = CSSProperties & { '--t-failure-bar'?: string; '--t-row-fade'?: string };
@@ -963,6 +975,12 @@ describe('saved site icons in the popup (O46, O47, O52, R140 to R142)', () => {
     }
 
     expect(violations).toEqual([]);
+  });
+
+  it('the stored icons are the first read the popup asks for', async () => {
+    const { requestedReads } = await renderApp({ aliases, records: {}, origin: TAB });
+
+    expect(requestedReads[0]).toBe(KEYS.icons);
   });
 
   it('a disabled github.com row shows the icon greyed', async () => {

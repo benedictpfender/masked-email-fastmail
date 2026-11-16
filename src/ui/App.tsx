@@ -49,6 +49,8 @@ interface AppProps {
 export function App({ initialView, initialJustCreatedId, seenAfterMs }: AppProps = {}) {
   const platform = usePlatform();
   const now = useNow();
+  // First among the stored reads: the icons are the largest value, so their read starts first.
+  const { icons, loaded: iconsLoaded } = useSiteIcons();
   const { value: connection, loaded: connectionLoaded } = useStored<ConnectionState>(
     KEYS.connection,
     INITIAL_CONNECTION,
@@ -73,7 +75,6 @@ export function App({ initialView, initialJustCreatedId, seenAfterMs }: AppProps
   });
   const searchRef = useRef<HTMLInputElement>(null);
   const { showCreated, copy } = list;
-  const { icons, loaded: iconsLoaded } = useSiteIcons();
   // An alias created while no popup was waiting is pinned on the next open, not copied (O27, R96).
   const unseen = useUnseenCreate(aliases, showCreated);
   const { drop: dropUnseen } = unseen;

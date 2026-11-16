@@ -66,6 +66,17 @@ describe('SiteTile', () => {
     expect(getComputedStyle(img).objectFit).toBe('cover');
   });
 
+  it('only an icon tile clips its content; a letter tile does not (R155)', async () => {
+    const letter = await render(
+      <SiteTile size="row" letter="G" colour={TILE_COLOUR} icon={null} muted={false} />,
+    );
+    expect(getComputedStyle(tileOf(letter.container)).overflow).toBe('visible');
+    const icon = await render(
+      <SiteTile size="row" letter="G" colour={TILE_COLOUR} icon={PNG} muted={false} />,
+    );
+    expect(getComputedStyle(tileOf(icon.container)).overflow).toBe('hidden');
+  });
+
   it('the header tile is 18 px', async () => {
     const { container } = await render(
       <SiteTile size="header" letter="G" colour={TILE_COLOUR} icon={PNG} muted={false} />,
