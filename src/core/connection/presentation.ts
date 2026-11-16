@@ -37,14 +37,62 @@ function ago(then: number, now: number): string {
 
 const REFRESH = 'Refresh from Fastmail';
 
-const SETTINGS: Record<ConnectionStatus, Pick<SettingsStatus, 'label' | 'tone'>> = {
-  connected: { label: 'Connected', tone: 'ok' },
-  checking: { label: 'Checking token…', tone: 'busy' },
-  'not-set-up': { label: 'Not set up', tone: 'idle' },
-  'sync-error': { label: 'Couldn’t sync', tone: 'amber' },
-  'invalid-token': { label: 'Invalid token', tone: 'red' },
-  'no-permission': { label: 'No Masked Email permissions', tone: 'red' },
+/** `failed` statuses show the stored error detail as the Settings tooltip. */
+const SETTINGS: Record<
+  ConnectionStatus,
+  Pick<SettingsStatus, 'label' | 'tone'> & { failed: boolean }
+> = {
+  connected: { label: 'Connected', tone: 'ok', failed: false },
+  checking: { label: 'Checking token…', tone: 'busy', failed: false },
+  'not-set-up': { label: 'Not set up', tone: 'idle', failed: false },
+  'sync-error': { label: 'Couldn’t sync', tone: 'amber', failed: true },
+  'invalid-token': { label: 'Invalid token', tone: 'red', failed: true },
+  'no-permission': { label: 'No Masked Email permissions', tone: 'red', failed: true },
 };
+
+/** The popup footer for a status that is not syncing; the `never` default makes a new status a compile error. */
+function footerFor(status: ConnectionStatus, when: string | null, synced: string): FooterStatus {
+  switch (status) {
+    case 'connected':
+      return { kind: 'ok', text: synced, tooltip: REFRESH };
+    case 'sync-error':
+      return when === null
+        ? {
+            kind: 'sync-error',
+            text: 'Sync error · not synced yet',
+            tooltip: 'Couldn’t reach Fastmail. It retries by itself; click to retry now.',
+          }
+        : {
+            kind: 'sync-error',
+            text: `Sync error · last synced ${when}`,
+            tooltip: `Couldn’t reach Fastmail. Showing the saved list from ${when}. It retries by itself; click to retry now.`,
+          };
+    case 'checking':
+      return {
+        kind: 'checking',
+        text: 'Checking token…',
+        tooltip: 'Checking the token with Fastmail',
+      };
+    case 'not-set-up':
+      return {
+        kind: 'not-set-up',
+        text: 'Not synced yet',
+        tooltip: 'Add a Fastmail token in settings',
+      };
+    case 'invalid-token':
+    case 'no-permission':
+      return {
+        kind: 'token-error',
+        text: 'Token error',
+        tooltip:
+          'Fastmail rejected the token or it can’t manage Masked Email. Click to open settings and see which.',
+      };
+    default: {
+      const unreachable: never = status;
+      return unreachable;
+    }
+  }
+}
 
 /**
  * Every text and flag the UI shows about the connection: the popup footer, the Settings status line
@@ -65,47 +113,11 @@ export function describeConnection(
   const when = lastSyncedAt === null ? null : ago(lastSyncedAt, now);
   const synced = when === null ? 'Synced' : `Synced ${when}`;
 
-  let footer: FooterStatus;
-  if (isSyncing(connection, now)) {
-    footer = { kind: 'syncing', text: 'Syncing…', tooltip: REFRESH };
-  } else if (status === 'connected') {
-    footer = { kind: 'ok', text: synced, tooltip: REFRESH };
-  } else if (status === 'sync-error') {
-    footer =
-      when === null
-        ? {
-            kind: 'sync-error',
-            text: 'Sync error · not synced yet',
-            tooltip: 'Couldn’t reach Fastmail. It retries by itself; click to retry now.',
-          }
-        : {
-            kind: 'sync-error',
-            text: `Sync error · last synced ${when}`,
-            tooltip: `Couldn’t reach Fastmail. Showing the saved list from ${when}. It retries by itself; click to retry now.`,
-          };
-  } else if (status === 'checking') {
-    footer = {
-      kind: 'checking',
-      text: 'Checking token…',
-      tooltip: 'Checking the token with Fastmail',
-    };
-  } else if (status === 'not-set-up') {
-    footer = {
-      kind: 'not-set-up',
-      text: 'Not synced yet',
-      tooltip: 'Add a Fastmail token in settings',
-    };
-  } else {
-    footer = {
-      kind: 'token-error',
-      text: 'Token error',
-      tooltip:
-        'Fastmail rejected the token or it can’t manage Masked Email. Click to open settings and see which.',
-    };
-  }
+  const footer: FooterStatus = isSyncing(connection, now)
+    ? { kind: 'syncing', text: 'Syncing…', tooltip: REFRESH }
+    : footerFor(status, when, synced);
 
-  const { label, tone } = SETTINGS[status];
-  const failed = tone === 'amber' || tone === 'red';
+  const { label, tone, failed } = SETTINGS[status];
   return {
     footer,
     settings: {

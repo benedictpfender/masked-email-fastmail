@@ -1652,4 +1652,4 @@ A create whose linked domain is the tab's own host but not a legal host name (R8
 
 #### R173 · Ruling
 
-The session fetch and 401 retry, the JMAP POST plumbing and the connection status texts each live in one place, with the requests sent unchanged (simplification A9 to A11). A13 is dropped: `failure-sync` keeps the only test of R95, and the two small hooks stay separate because one is part of the first-paint gate.
+The session fetch and 401 retry, the JMAP POST plumbing (which also checks the method name) and the connection status texts each live in one place, with the requests sent unchanged (simplification A9 to A11). `useSortPrefs` and `useSiteIcons` stay separate hooks and `failure-sync` keeps the only test of R95; A12 moves to batch 9, and A13's `quiet()` shipped with R172.

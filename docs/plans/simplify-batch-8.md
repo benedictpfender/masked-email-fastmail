@@ -40,7 +40,7 @@
 
 ### Task 1: `withSession`
 
-**Files:** create `src/core/jmap/session.ts` and `src/core/jmap/session.test.ts`. Modify `src/core/connection/service.ts`, `src/core/create/service.ts` and `src/core/changes/service.ts`.
+**Files:** create `src/core/connection/session.ts` and `src/core/connection/session.test.ts`. Modify `src/core/connection/service.ts`, `src/core/create/service.ts` and `src/core/changes/service.ts`.
 
 **Interfaces:**
 

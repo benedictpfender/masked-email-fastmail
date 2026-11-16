@@ -57,7 +57,7 @@ const checking = (footerText: string): Described => ({
 const rows: Row[] = [
   [
     'not set up',
-    { status: 'not-set-up' },
+    { status: 'not-set-up', errorDetail: DETAIL },
     {
       footer: { kind: 'not-set-up', text: NOT_SYNCED, tooltip: 'Add a Fastmail token in settings' },
       settings: { label: 'Not set up', tone: 'idle', tooltip: null, canRetry: false },
@@ -65,13 +65,13 @@ const rows: Row[] = [
       tokenFieldOpen: true,
     },
   ],
-  ['checking, never synced', { status: 'checking' }, checking(NOT_SYNCED)],
+  ['checking, never synced', { status: 'checking', errorDetail: DETAIL }, checking(NOT_SYNCED)],
   [
     'checking, synced before',
     { status: 'checking', lastSyncedAt: NOW - MIN },
     checking('Last synced 1 min ago'),
   ],
-  ['connected, no last sync', { status: 'connected' }, ok('Synced', 'Synced')],
+  ['connected, no last sync', { status: 'connected', errorDetail: DETAIL }, ok('Synced', 'Synced')],
   [
     'connected, a minute ago',
     { status: 'connected', lastSyncedAt: NOW - MIN },

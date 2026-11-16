@@ -6,7 +6,8 @@ import { KEYS } from './state';
 /** Returned when the token changed during a session fetch; the caller writes nothing. */
 export const TOKEN_CHANGED: unique symbol = Symbol('token-changed');
 
-/** Runs `call` with the stored or a fetched session; a 401 gets one retry with a fresh one (not after a session fetched here unless `retryFetchedSession`). Never locks. */
+/** Runs `call` with the stored or a fetched session; a 401 gets one retry with a fresh one. Never locks.
+ * A session fetched here is not refetched after a 401 unless `retryFetchedSession` (a fresh session was just rejected). */
 export async function withSession<T>(
   { store, client }: { store: KeyValueStore; client: JmapClient },
   token: string,
