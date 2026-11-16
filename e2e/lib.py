@@ -103,11 +103,18 @@ class M:
         for _ in range(60):
             try: s.sock = socket.create_connection(("127.0.0.1", port)); break
             except OSError: time.sleep(0.5)
+        s.sock.settimeout(120)
         s.buf = b""; s.i = 0; s.read()
     def read(s):
-        while b":" not in s.buf: s.buf += s.sock.recv(65536)
+        while b":" not in s.buf:
+            c = s.sock.recv(65536)
+            if c == b"": raise ConnectionError("Marionette closed")
+            s.buf += c
         n, rest = s.buf.split(b":", 1); n = int(n)
-        while len(rest) < n: rest += s.sock.recv(1 << 20)
+        while len(rest) < n:
+            c = s.sock.recv(1 << 20)
+            if c == b"": raise ConnectionError("Marionette closed")
+            rest += c
         s.buf = rest[n:]; return json.loads(rest[:n])
     def cmd(s, name, p=None):
         s.i += 1; d = json.dumps([0, s.i, name, p or {}]).encode()
@@ -232,7 +239,7 @@ def open_popup():
         return t;
     """, addon)
     if not wait_for(popup_open_now, 8): return None
-    wait_for(lambda: chrome(FIND_POPUP + "return b.closest('panel').state === 'open';"), 3)  # a pointer click while it is still 'showing' is lost
+    if not wait_for(lambda: chrome(FIND_POPUP + "return b.closest('panel').state === 'open';"), 3): return None  # a pointer click while it is still 'showing' is lost
     chrome(FIND_POPUP + "b.messageManager.loadFrameScript('data:,' + encodeURIComponent(arguments[0]), false);", FRAME_SCRIPT)
     return t_epoch
 def close_popup():

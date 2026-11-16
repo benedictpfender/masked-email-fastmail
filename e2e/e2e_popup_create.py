@@ -270,7 +270,8 @@ def main():
         # a second create with no note: nothing empty is sent
         FAKE.create_delay = 0
         wait_for(lambda: main_label() == CREATE_LABEL, 3)
-        press_create(); wait_for(lambda: len(FAKE.creates) == 2, 3)
+        n_aliases = len(FAKE.aliases)
+        press_create(); wait_for(lambda: len(FAKE.creates) == 2 and len(FAKE.aliases) > n_aliases, 3)
         wait_for(lambda: snap()["groups"][0]["rows"] == [FAKE.aliases[-1]["email"]])
         check("5 create: a create with no note sends no description and no empty field",
               len(FAKE.creates) == 2 and create_body() == {"state": "enabled", "forDomain": SITE, "emailPrefix": "github"}, create_body())
@@ -462,11 +463,12 @@ def main():
     def icons_state(token, icons=None):
         """Each icons group writes the storage it needs at its start (P29): the extension page as the tab, the fake reset,
         then either a connected state (token, cached aliases, the connected connection) or the state clearToken leaves
-        (no token, session or aliases; the initial connection: not-set-up, no account), and the icons record (or none)."""
+        (no token, session, aliases, unseenCreateId or changes; the initial connection: not-set-up, no account, whose shape
+        mirrors INITIAL_CONNECTION in src/core/connection/state.ts), and the icons record (or none)."""
         if popup_open_now(): close_popup()
         to_ext_page()
         FAKE.reset()
-        gone = [k for k, drop in (("token", not token), ("session", not token), ("aliases", not token), ("icons", not icons)) if drop]
+        gone = [k for k, drop in (("token", not token), ("session", not token), ("aliases", not token), ("unseenCreateId", not token), ("changes", not token), ("icons", not icons)) if drop]
         if gone:
             out = jsa("""const done = arguments[arguments.length - 1];
                 window.browser.storage.local.remove(JSON.parse(arguments[0])).then(() => done('ok'), (e) => done('ERR ' + e));""", json.dumps(gone))
@@ -548,6 +550,7 @@ def main():
             el = lib.m.cmd("WebDriver:FindElement", {"using": "css selector", "value": 'input[aria-label="API token"]'})["value"]
             lib.m.cmd("WebDriver:ElementSendKeys", {"id": list(el.values())[0], "text": TOKEN})
             typed = wait_for(lambda: js("return document.querySelector('input[aria-label=\"API token\"]').value;") == TOKEN, 3)  # the app has processed the input
+            time.sleep(0.5)   # kept: an absence
             check("token-reopen: typing a token sends nothing before Enter or a click-out (immediate check; the typed value is in the field)",
                   bool(typed) and row()["field"] and status() == "Not set up" and not FAKE.sessions, (typed, row(), status(), len(FAKE.sessions)))
             # 2. clicking out accepts it: dots, locked through the check and the rejection

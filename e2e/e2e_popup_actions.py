@@ -181,7 +181,8 @@ def main():
         pclick(R("gh-work") + " .alias-row__switch")
         wait_for(lambda: switch_state("gh-work") == ["false", "disabled"])
         st = switch_state("gh-work")
-        check("1 switch: a click turns the row off at once, before the fake has answered (the request is held 1.5 s)", st == ["false", "disabled"], (st, n_updates(), quiet()))
+        unanswered = not FAKE.updates or FAKE.updates[0]["end"] is None   # the row flipped before the reply, not after it
+        check("1 switch: a click turns the row off at once, before the fake has answered (the request is held 1.5 s)", st == ["false", "disabled"] and unanswered, (st, n_updates(), quiet()))
         got = wait_for(lambda: n_updates() >= 1, 3)
         check("1 switch: the fake received exactly { update: { 'gh-work': { state: 'disabled' } } } with the bearer token and the capabilities",
               bool(got) and n_updates() == 1 and update_body_ok(FAKE.updates[0], "gh-work", {"state": "disabled"}), FAKE.updates[0]["body"] if FAKE.updates else None)
