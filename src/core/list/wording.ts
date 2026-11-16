@@ -1,4 +1,3 @@
-import { formatDateTime, relativeLong } from '../relativeTime';
 import type { Filter } from './filter';
 import type { SortKey, SortPrefs } from './sort';
 
@@ -62,25 +61,3 @@ export const COMMAND_DESCRIPTION: Record<Filter, string> = {
   deleted: 'Deleted aliases · mail bounces',
   all: 'Clear the filter',
 };
-
-function relative(then: Date, now: Date): string {
-  const text = relativeLong(then, now);
-  return text.charAt(0).toLowerCase() + text.slice(1);
-}
-
-/** The words after 'Last mail ' in a row's detail line ('yesterday', '3 hours ago'), or null for no mail. */
-export function lastMailDetail(lastMail: Date | null, now: Date): string | null {
-  return lastMail === null ? null : relative(lastMail, now);
-}
-
-/** A row's last-mail tooltip: 'No mail yet' or 'Last mail yesterday · 11 Mar 2025, 09:00'. */
-export function lastMailText(lastMail: Date | null, now: Date): string {
-  return lastMail === null
-    ? 'No mail yet'
-    : `Last mail ${relative(lastMail, now)} · ${formatDateTime(lastMail)}`;
-}
-
-/** A row's created line: 'Created 4 days ago'. */
-export function createdText(created: Date, now: Date): string {
-  return `Created ${relative(created, now)}`;
-}

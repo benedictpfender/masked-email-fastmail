@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SortPrefs } from './sort';
-import {
-  createdText,
-  directionLabel,
-  lastMailDetail,
-  lastMailText,
-  sortChipText,
-  sortChipTooltip,
-} from './wording';
+import { directionLabel, sortChipText, sortChipTooltip } from './wording';
 
 const CASES: ReadonlyArray<{
   prefs: SortPrefs;
@@ -63,64 +56,5 @@ describe('sort wording', () => {
   it('uses an en dash and a spaced middle dot', () => {
     expect(directionLabel({ key: 'address', reversed: false })).toContain('–');
     expect(sortChipText({ key: 'created', reversed: false })).toContain(' · ');
-  });
-});
-
-const NOW = new Date(2025, 2, 12, 17, 5);
-
-const TIME_CASES: ReadonlyArray<{
-  at: Date;
-  detail: string;
-  summary: string;
-  created: string;
-}> = [
-  {
-    at: new Date(2025, 2, 12, 17, 5, 30),
-    detail: 'just now',
-    summary: 'Last mail just now · 12 Mar 2025, 17:05',
-    created: 'Created just now',
-  },
-  {
-    at: new Date(2025, 2, 12, 16, 53),
-    detail: '12 min ago',
-    summary: 'Last mail 12 min ago · 12 Mar 2025, 16:53',
-    created: 'Created 12 min ago',
-  },
-  {
-    at: new Date(2025, 2, 12, 14, 5),
-    detail: '3 hours ago',
-    summary: 'Last mail 3 hours ago · 12 Mar 2025, 14:05',
-    created: 'Created 3 hours ago',
-  },
-  {
-    at: new Date(2025, 2, 11, 9, 0),
-    detail: 'yesterday',
-    summary: 'Last mail yesterday · 11 Mar 2025, 09:00',
-    created: 'Created yesterday',
-  },
-  {
-    at: new Date(2025, 2, 8, 9, 0),
-    detail: '4 days ago',
-    summary: 'Last mail 4 days ago · 8 Mar 2025, 09:00',
-    created: 'Created 4 days ago',
-  },
-  {
-    at: new Date(2024, 10, 3, 8, 30),
-    detail: '3 Nov 2024',
-    summary: 'Last mail 3 Nov 2024 · 3 Nov 2024, 08:30',
-    created: 'Created 3 Nov 2024',
-  },
-];
-
-describe('row time wording', () => {
-  it.each(TIME_CASES)('$summary', ({ at, detail, summary, created }) => {
-    expect(lastMailText(at, NOW)).toBe(summary);
-    expect(lastMailDetail(at, NOW)).toBe(detail);
-    expect(createdText(at, NOW)).toBe(created);
-  });
-
-  it('says there is no mail when there is none', () => {
-    expect(lastMailText(null, NOW)).toBe('No mail yet');
-    expect(lastMailDetail(null, NOW)).toBeNull();
   });
 });
