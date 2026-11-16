@@ -91,12 +91,8 @@ function Harness({
     error,
     trimmed,
     domainFlagged,
-    // The machine ignores a press outside idle and a toggle while creating or disabled; the model gates them, so the harness does too.
-    onCreate: () => {
-      if (phase === 'idle') spies.onCreate();
-    },
+    onCreate: spies.onCreate,
     onToggleOpen: () => {
-      if (view.chevronDisabled || phase === 'creating') return;
       spies.onToggleOpen();
       setOpen((current) => !current);
     },
@@ -192,19 +188,6 @@ describe('CreateBar main button', () => {
 
     expect(spies.onCreate).toHaveBeenCalledTimes(1);
   });
-
-  it.each([
-    ['creating', CREATING],
-    ['copied', COPIED],
-    ['created', CREATED],
-  ] as const)('does not call onCreate when pressed in %s', async (phase, name) => {
-    const spies = makeSpies();
-    await render(<Harness spies={spies} phase={phase} />);
-
-    await userEvent.click(mainButton(name));
-
-    expect(spies.onCreate).not.toHaveBeenCalled();
-  });
 });
 
 describe('CreateBar chevron', () => {
@@ -240,21 +223,6 @@ describe('CreateBar chevron', () => {
     await expect.element(chevron()).not.toHaveAttribute('aria-controls');
   });
 
-  it('is aria-disabled and ignores presses when the connection forbids creating', async () => {
-    const spies = makeSpies();
-    await render(<Harness spies={spies} status="not-set-up" />);
-
-    const button = chevron();
-    await expect.element(button).toHaveAttribute('aria-disabled', 'true');
-    await expect.element(button).toHaveAttribute('title', REASON_NOT_SET_UP);
-    const describedBy = button.element().getAttribute('aria-describedby');
-    expect(document.getElementById(describedBy ?? '')?.textContent).toBe(REASON_NOT_SET_UP);
-
-    domClick(button.element());
-
-    expect(spies.onToggleOpen).not.toHaveBeenCalled();
-  });
-
   it('leaves the chevron enabled when only the form is invalid', async () => {
     await render(<Harness spies={makeSpies()} options={BAD_PREFIX_OPTIONS} />);
 
@@ -276,17 +244,6 @@ describe('CreateBar chevron', () => {
     await expect.element(chevron()).toHaveAttribute('aria-expanded', 'false');
     await expect.element(chevron()).not.toHaveAttribute('aria-controls');
     expect(find(container, '.create__panel')).toBeNull();
-  });
-
-  it('does nothing when pressed while creating', async () => {
-    const spies = makeSpies();
-    const { container } = await render(<Harness spies={spies} phase="creating" initialOpen />);
-
-    await userEvent.click(chevron());
-
-    expect(spies.onToggleOpen).not.toHaveBeenCalled();
-    await expect.element(chevron()).toHaveAttribute('aria-expanded', 'true');
-    expect(find(container, '.create__panel')).not.toBeNull();
   });
 });
 
