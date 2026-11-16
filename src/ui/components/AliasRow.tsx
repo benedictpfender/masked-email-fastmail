@@ -2,7 +2,7 @@ import { memo, useEffect, useId, useRef, type ReactNode } from 'react';
 import type { MaskedEmail } from '../../core/types';
 import { highlight } from '../../core/list/search';
 import { formatDateTime, relativeLong, relativeShort } from '../../core/relativeTime';
-import { siteHost, siteKey, tileLetterFromKey } from '../../core/site';
+import { siteHost, tileLetterFromKey } from '../../core/site';
 import { tileColour } from '../../core/tile';
 import { CONFIRM_TEXT } from '../../core/changes/wording';
 import {
@@ -71,8 +71,10 @@ interface AliasRowProps {
   leaving: boolean;
   row: RowState;
   actions: RowActions;
-  /** Saved site icons by site key (R141); empty when none is saved. */
-  icons: ReadonlyMap<string, string>;
+  /** The alias's site key (null for no site), computed once by the list. */
+  siteKey: string | null;
+  /** The saved icon of the alias's site (R141), or null; never set for a row with no site (R142). */
+  icon: string | null;
 }
 
 function lowerFirst(text: string): string {
@@ -124,7 +126,8 @@ export const AliasRow = memo(function AliasRow({
   leaving,
   row,
   actions,
-  icons,
+  siteKey: key,
+  icon,
 }: AliasRowProps) {
   const detailsId = useId();
   // Where focus goes once the action just taken has changed the row (R109): the control it was on
@@ -172,10 +175,7 @@ export const AliasRow = memo(function AliasRow({
   const deleted = alias.state === 'deleted';
   const muted = alias.state === 'disabled' || deleted;
   const host = siteHost(alias.forDomain);
-  const key = siteKey(alias.forDomain);
   const colour = muted ? null : tileColour(key);
-  // The no-site row (null key) never shows an icon (R142); nothing is looked up with none saved.
-  const icon = icons.size === 0 || key === null ? null : (icons.get(key) ?? null);
 
   const lastMail = alias.lastMessageAt === null ? null : new Date(alias.lastMessageAt);
   const created = new Date(alias.createdAt);

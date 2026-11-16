@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, type MouseEvent, type RefObject } fr
 import type { SortPrefs } from '../../core/list/sort';
 import type { ListView } from '../../core/list/view';
 import { sortChipText, sortChipTooltip } from '../../core/list/wording';
+import { siteKey } from '../../core/site';
 import type { MaskedEmail } from '../../core/types';
 import type { CopyFeedback } from '../hooks/useListView';
 import { restartAnimations } from '../restartAnimation';
@@ -12,7 +13,10 @@ import './AliasList.css';
 interface AliasListProps {
   view: ListView;
   sort: SortPrefs;
-  /** The saved site icons by site key; stable between changes so memoised rows hold (R141). */
+  /**
+   * The saved site icons by site key (R141). Each row gets only its own icon, so a write for one
+   * site leaves the rows of the other sites alone.
+   */
   icons: ReadonlyMap<string, string>;
   now: Date;
   /** Normalised search query, for highlighting. */
@@ -255,6 +259,8 @@ export function AliasList({
                 <ul className="alias-list__rows">
                   {group.rows.map((alias) => {
                     const row = rowState(alias.id);
+                    // Once per row: the row takes the key for its tile, the icon is this site's.
+                    const key = siteKey(alias.forDomain);
                     return (
                       <AliasRow
                         key={alias.id}
@@ -275,7 +281,8 @@ export function AliasList({
                         }
                         row={row}
                         actions={rowActions}
-                        icons={icons}
+                        siteKey={key}
+                        icon={key === null ? null : (icons.get(key) ?? null)}
                       />
                     );
                   })}
