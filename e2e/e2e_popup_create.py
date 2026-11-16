@@ -14,7 +14,8 @@ in <work-dir>.
 
 Usage:
   pnpm build && python3 -I e2e/e2e_popup_create.py <work-dir> .output/firefox-mv3 [group ...]
-(with group names, only those groups run; the names are the strings passed to run() below)
+(with group names, only those groups run; the names are the strings passed to run() below; the group
+token-reopen is the token field's lock-to-dots rule, with a rejected token, after accept and after a reopen)
 
 Uses its own profile (<work-dir>/profile) and Marionette port 2853; it never touches another Firefox.
 Side effects: the create checks really write alias addresses (fake ones, @fastmail.com) to the system
@@ -33,7 +34,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lib
 from lib import (ENTER, ESC, ACCOUNT, CAPABILITY, FAVICON_PNG, TOKEN, Fake, Popup, Tab, active, alias, attr, check, chrome,
                  close_popup, connection_fresh, enter_token, ev, exists, info, js, keys, make_png, open_popup,
-                 png_url, popup_eval, popup_open_now, run, shot_popup, skip, storage_get, storage_get_ui, storage_set,
+                 png_url, popup_eval, popup_open_now, run, shot, shot_popup, skip, storage_get, storage_get_ui, storage_set,
                  text_of, to_ext_page, wait_for)
 
 PORT = 2853
@@ -503,5 +504,61 @@ def main():
         check("icons-account: the token is accepted (connected, aliases cached)", bool(ok), (storage_get("connection") or {}).get("status"))
         check("icons-account: a token for a different account removes icons", storage_get("icons") is None, str(storage_get("icons"))[:80])
     run("icons-account", icons_account)
+
+    # ================= token-reopen: the token field locks to dots after accept and stays locked after a reopen =================
+    # Moved from the old e2e_popup_token.py. The fake answers 401 to everything, so the token is rejected. Every wait polls
+    # the page and ends when the value appears (O44); the status is read with wait_for, not after a fixed sleep (P22).
+    def token_reopen():
+        def status(): return text_of(".settings__status output")
+        def row():
+            return js("""const i = document.querySelector('input[aria-label="API token"]'); const d = document.querySelector('.settings__dots');
+                return {field: !!i, dots: d ? d.getAttribute('aria-label') : null, red: !!d && d.classList.contains('settings__dots--error')};""")
+        def locked_rejected(): return row() == {"field": False, "dots": "Token rejected", "red": True}
+        try:
+            lib.T = Tab
+            clear_token()   # leaves the extension page on Settings with the empty field
+            FAKE.reset(); FAKE.force_status = 401
+            wait_for(lambda: exists('input[aria-label="API token"]'), 5)
+            check("token-reopen: after a clear, Settings shows the empty token field and 'Not set up'",
+                  row()["field"] and status() == "Not set up", (row(), status()))
+            # 1. typing alone sends nothing
+            el = lib.m.cmd("WebDriver:FindElement", {"using": "css selector", "value": 'input[aria-label="API token"]'})["value"]
+            lib.m.cmd("WebDriver:ElementSendKeys", {"id": list(el.values())[0], "text": TOKEN})
+            check("token-reopen: typing a token sends nothing (field stays, status 'Not set up', no request)",
+                  row()["field"] and status() == "Not set up" and not FAKE.sessions, (row(), status(), len(FAKE.sessions)))
+            # 2. clicking out accepts it: dots, locked through the check and the rejection
+            js("document.querySelector('.settings__title').setAttribute('tabindex','-1'); document.querySelector('.settings__title').focus(); return 1;")
+            check("token-reopen: clicking out of the field turns it into dots (no field left)",
+                  wait_for(lambda: not row()["field"] and row()["dots"] is not None, 3) is True, row())
+            check("token-reopen: the check ends with the status 'Invalid token'", bool(wait_for(lambda: status() == "Invalid token", 10)), status())
+            check("token-reopen: after the rejection the token shows as red dots 'Token rejected', not a field", locked_rejected(), row())
+            check("token-reopen: ... and focus moved to Clear token", (active() or "").startswith("BUTTON|Clear token"), active())
+            shot("token-reopen-1-rejected-locked")
+            # 3. reopen: still locked as rejected dots
+            lib.m.cmd("WebDriver:Navigate", {"url": "about:blank"})
+            lib.m.cmd("WebDriver:Navigate", {"url": f"moz-extension://{lib.host}/popup.html"})
+            wait_for(lambda: exists(".popup, .settings"), 8)
+            check("token-reopen: after a reopen the popup shows the list with the footer 'Token error' button",
+                  bool(wait_for(lambda: js("return [...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Token error');"), 5)))
+            js("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Token error').click(); return 1;")
+            check("token-reopen: Settings after the reopen still says 'Invalid token'", bool(wait_for(lambda: status() == "Invalid token", 5)), status())
+            check("token-reopen: ... and the token is still locked as red dots 'Token rejected', not a field", locked_rejected(), row())
+            # 4. clearing reopens the empty field and clears the error
+            js("document.querySelector('button[aria-label=\"Clear token\"]').click(); return 1;")
+            check("token-reopen: Clear token opens the empty field and the status goes back to 'Not set up'",
+                  bool(wait_for(lambda: row()["field"] and status() == "Not set up", 5)), (row(), status()))
+            check("token-reopen: ... and focus is in the field", bool(wait_for(lambda: (active() or "").startswith("INPUT|API token"), 3)), active())
+            # 5. Enter also accepts
+            el = lib.m.cmd("WebDriver:FindElement", {"using": "css selector", "value": 'input[aria-label="API token"]'})["value"]
+            lib.m.cmd("WebDriver:ElementSendKeys", {"id": list(el.values())[0], "text": TOKEN})
+            keys(ENTER)
+            check("token-reopen: Enter also accepts the token (dots, no field)",
+                  wait_for(lambda: not row()["field"] and row()["dots"] is not None, 3) is True, row())
+            check("token-reopen: ... and it ends 'Invalid token' with red dots again", bool(wait_for(lambda: status() == "Invalid token" and locked_rejected(), 10)), (status(), row()))
+            shot("token-reopen-5-enter-rejected")
+        finally:
+            lib.T = Popup
+            FAKE.force_status = None
+    run("token-reopen", token_reopen)
 
 lib.start(PORT, main, fake=FAKE, page=Page, dns=["github.com", "login.github.com", NEW_HOST])

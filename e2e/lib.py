@@ -4,7 +4,7 @@ A script defines its fixtures and groups, then hands its body to one call:
 
     lib.start(PORT, main, fake=FAKE, page=Page, dns=[...])
 
-start() reads <work-dir> <extension-dir> [group ...] from the command line, starts the servers, launches
+start() reads <work-dir> <extension-dir> [group ...] [--flag ...] from the command line, starts the servers, launches
 Firefox with its own profile, installs the extension and runs main(). It then quits Firefox, stops the
 servers, prints the PASS / FAIL / SKIP totals and exits non-zero if anything failed.
 
@@ -33,6 +33,7 @@ addon = None      # the installed add-on's id
 work = None       # <work-dir>: profile, certificates and screenshots
 page_port = None  # port of the local page server, when the script has one
 ONLY = set()      # group names given on the command line
+FLAGS = set()     # flags (arguments starting with --) given on the command line; they never filter groups
 results = []      # (status, name, detail)
 DETAIL_LIMIT = None  # characters of a detail shown in a result line (None: all of it)
 
@@ -79,6 +80,12 @@ def run(name, fn):
     except Exception as exc:
         record("FAIL", f"{name}: raised", f"{type(exc).__name__}: {exc}")
         traceback.print_exc(limit=4)
+
+def run_if(flag, name, fn):
+    """Like run(), for a group that is a measurement and not a check: it runs only when `flag` is on the
+    command line. The flag adds the group to the run; it does not filter the others (group names do)."""
+    if flag in FLAGS: run(name, fn)
+    elif name in ONLY: print(f"-- {name}: not run, it needs {flag}", flush=True)
 
 def wait_for(fn, timeout=5.0, step=0.05):
     end = time.time() + timeout; last = None
@@ -422,8 +429,9 @@ def start(port, main, *, fake=None, page=None, dns=(), detail_limit=None):
     (`page`, a handler class) when given, launches Firefox on Marionette `port` with its own profile, trusts
     the fake's CA, installs the extension, calls main(), then tears everything down, prints the totals and
     exits. `dns` names the hosts that resolve to 127.0.0.1 (api.fastmail.com is added with a fake)."""
-    global m, host, addon, work, page_port, ONLY, DETAIL_LIMIT
-    work = Path(sys.argv[1]); ext = Path(sys.argv[2]).resolve(); ONLY = set(sys.argv[3:])
+    global m, host, addon, work, page_port, ONLY, FLAGS, DETAIL_LIMIT
+    work = Path(sys.argv[1]); ext = Path(sys.argv[2]).resolve()
+    FLAGS = {a for a in sys.argv[3:] if a.startswith('--')}; ONLY = set(sys.argv[3:]) - FLAGS
     DETAIL_LIMIT = detail_limit
     prof = work / "profile"; prof.mkdir(parents=True, exist_ok=True)
     servers = []

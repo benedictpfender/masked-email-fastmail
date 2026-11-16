@@ -10,6 +10,9 @@ land in <work-dir>.
 Usage:
   pnpm build && python3 -I e2e/e2e_popup_list.py <work-dir> .output/firefox-mv3 [group ...]
 (with group names, only those groups run; the names are the strings passed to run() below)
+The groups "timing" and "icons timing" are measurements (P8, R120), not checks: they run only with --timing,
+which adds them to the run and does not filter the others (--timing alone: every group and the timing ones;
+--timing timing: only the timing group; "timing" without --timing: nothing runs).
 
 Uses its own profile (<work-dir>/profile) and Marionette port 2851; it never touches another Firefox.
 Side effect: the copy check really writes an address to the system clipboard (headless Firefox on
@@ -430,7 +433,7 @@ def main():
             record("INFO", "timing, 500 aliases: median FCP, extension page in a tab, from navigation start; excludes panel creation", f"{statistics.median(tab):.0f} ms, runs {tab}")
         else:
             skip("timing: extension page in a tab", "no first-contentful-paint entry")
-    run("timing", timing)
+    lib.run_if("--timing", "timing", timing)
 
     # ================= open time with 300 saved icons (measurement, not a check; O40) =================
     def icons_timing():
@@ -457,7 +460,7 @@ def main():
         record("INFO", "icons timing, 500 aliases, three interleaved pairs: first paint after the trigger, no icons vs 300 icons",
                f"no icons {rows(without, 0)} median {statistics.median(rows(without, 0))} ms; 300 icons {rows(with_icons, 0)} median {statistics.median(rows(with_icons, 0))} ms; "
                f"from the popup document's navigation start: no icons {rows(without, 1)}, 300 icons {rows(with_icons, 1)}; icon of {size:.0f} characters on average; the 500-alias rows all share the key example.com, so their tiles show the icon")
-    run("icons timing", icons_timing)
+    lib.run_if("--timing", "icons timing", icons_timing)
 
     skip("site group: keyboard and menu behaviour inside the real popup panel", "only DOM state and one toggle click were driven there; the keyboard checks ran in the extension page as a tab")
     skip("copy: system clipboard contents", "the copy check wrote to the real system pasteboard, but its contents are not read back")
