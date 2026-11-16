@@ -1597,3 +1597,7 @@ Simplification batches 4 to 11 go ahead without a stop between them: each is pla
 #### O60 · Owner
 
 A failed change counts as seen once it is shown: a failure recorded while the popup was closed shows on the next open, as its row's strip, or as the bar when the row is not rendered in the current view (a rendered row scrolled out of sight counts as shown), and does not come back after that. There is no on-screen dwell time and no separate seen message. Supersedes O41's seen flag, O43, O45 and the rulings that implement them (R121, R122, R128, R130); built with the row-action rewrite in batches 12 and 13 (simplification B1(a), 2026-11-16).
+
+#### P30 · Parked
+
+The small behaviour changes B2 (drop `pressOrigin`), B3 (one done phase), B4 (pin from the unseen marker only, P16 candidate 1) and B6 (drop the current-site timeout) from the simplification analysis are parked by the owner for a later decision; none is in the work order (2026-11-16).
