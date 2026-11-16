@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-> **Status: plan, awaiting the owner's approval.** Owner decisions are O46–O52, rulings R135–R143, in `docs/decisions.md` (they win over this plan where they differ).
+> **Status: built and reviewed on `step-7-site-icons`; not merged.** Owner decisions are O46–O52, rulings R135–R155, in `docs/decisions.md` (they win over this plan where they differ).
 
 **Goal:** When the popup opens on a site the user has an alias for, or an alias is created there, the tab's own icon is saved for that registrable domain, and that domain's tiles (rows and the site group header) show it in place of the letter. Nothing is fetched from any site.
 
@@ -258,3 +258,68 @@ P15 (Esc in a headed Firefox), P19 and P6 (the owner's live check), P22 (rerun t
 ## Execution
 
 Subagent-driven development with Sonnet subagents, as in steps 5 and 6: a fresh implementer per task, a task reviewer, scoped re-reviews after fixes, and a whole-branch final review. The ledger lives in `.superpowers/sdd/step-7-site-icons/`. The implementation branch `step-7-site-icons` is cut from this plan branch after approval. Per task: `pnpm check && pnpm test:ui` before committing. The real-popup e2e runs once, at Task 7. If a subagent stops with a 429, resume it with SendMessage after the limit resets. Every ruling goes into `docs/decisions.md` before the ledger is cleaned up.
+
+## As built
+
+Everything in the Goal works. When the popup opens on a site the user has an alias for, or an alias is created there, the tab's icon is sent to the background, re-encoded as a PNG of at most 64 × 64 px and saved for that site; the site's row tiles and its group header then show the icon filling the tile. Nothing is fetched from any site. Where this section and the plan above differ, this section describes the code.
+
+**Core (pure, each with a colocated test).** New `src/core/icons/`: `types.ts` (caps, `SiteIcons`), `validate.ts` (`iconMime`, `isIconSource`, `isSiteKeyShape`, `isStoredIcon`, `usableIcons`, `parseSiteIcons`), `size.ts` (`rasterSize`), `service.ts` (`createIconService`, `Rasterise`) and `trigger.ts` (`shouldSaveIcon`, `createdOnSite`; imports `site.ts`, so popup only). `src/core/connection/state.ts` has `KEYS.icons`; `src/core/connection/service.ts` removes `icons` in `saveToken`, `sync` and a schema change when it belongs to another account or is malformed. `src/core/platform.ts` has `IconCommands` and `Platform.icons`. `src/core/list/view.ts`: `ListGroup.tile` carries the site `key`.
+
+**Shell and background.** `src/shell/extension/rasterise.ts` (`rasteriseIcon`, DOM canvas, 2 s decode timeout, imports only `core/icons`), `messages.ts` (`IconMessage`, `isIconMessage`, `sendIconMessage`), `platform.ts`, `src/entrypoints/background.ts` (one `icons/save` listener; the service shares the store and lock) and the preview platform (`?icons=1`). The R94 import test still passes. No new permission, no new dependency.
+
+**Popup.** New `SiteTile.tsx` and `.css` (one component for the 28 px row tile and the 18 px header tile, with the icon, the muted look and the letter fallback), `useSiteIcons.ts`, `useSaveSiteIcon.ts` and `src/ui/testing/makePng.ts`. Changed: `useCurrentSite.ts` (returns `favIconUrl`), `AliasRow`, `SectionHeader`, `AliasList`, `App.tsx` (the icons read is in the first-paint gate; `afterCreate` after a create), `useListView.ts` and `tokens.css` (`--tile-icon-surface`, `--tile-icon-muted-opacity`).
+
+**e2e.** New groups in `spikes/e2e_popup_list.py` (`icons`, `icons timing`) and `spikes/e2e_popup_create.py` (`icons-create`, `icons-clear`, `icons-same-account`, `icons-account`), no new script.
+
+**Commits** (`git log --oneline 8362c04..HEAD`):
+
+| Task                                 | Commit(s)                                                                                                                                                                                                               |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Icon rules                        | 5d69495 Add the site icon validation and size rules                                                                                                                                                                     |
+| 2. Icon service and the account wipe | a863db7 Add the icon service and wipe icons when the account changes                                                                                                                                                    |
+| 3. The rasteriser                    | bdb3fb8 Rasterise a tab icon to a small PNG in the event page; 86bc793 Make the rasteriser tests able to fail and guard its input (the review's fix round)                                                              |
+| 4. The `icons/save` message          | afdf37c Send the tab icon to the background to be saved                                                                                                                                                                 |
+| 5. `SiteTile`                        | 92e140a Draw row and header tiles with one SiteTile that can show an icon; a202ba6 Use a decodable second icon in the SiteTile tests; d49c15b Use a decodable icon in the AliasRow icon tests (the review's fix rounds) |
+| 6. Icons in the popup                | 6fd5336 Show saved site icons and save the tab's icon from the popup; d2e6915 Make the icon first-paint and send-once tests able to fail (the review's fix round)                                                       |
+| 7. e2e                               | 414eb91 Add the site icon checks to the e2e                                                                                                                                                                             |
+| 8. Documentation, sizes              | f21d2dc Remove saved icons before the 500-alias open-time baseline; Document step 7 (the decisions log, the handoff and this plan)                                                                                      |
+
+**Differences from the plan.**
+
+- `parseSiteIcons` (Task 2) is shared by the icon service and the account wipe, and a malformed `icons` value counts as another account's and is wiped; an empty account string counts as no account (R153).
+- `rasteriseIcon` checks `isIconSource` itself and returns null before it touches `image.src` (R148). `iconMime` is one function shared by the validator and the rasteriser (R144).
+- The open-time save check is not one-shot: it re-runs when the cached list changes until one save has been sent, so an alias that arrives with the first sync still saves the icon (R150). `useSaveSiteIcon` is ready when the list is rendered (`loaded && view !== null`).
+- `usableIcons` keeps an entry only when its key and its value pass the stored-icon rules, not just the PNG prefix (R154).
+- The shared tile's root class is `site-tile`; `alias-row__tile` and `section-header__tile` are gone and the tile tests select `.site-tile` (R154).
+- In Task 5, `AliasList` passed an empty map and `icon: null` until Task 6 (R145).
+- The preview platform takes an injectable PNG generator, and seeds icons only for connected-like states (R154).
+- Test PNGs are drawn on a canvas by `makePng` and the tests wait for the image to be `complete` (R149).
+- Task 8 removes saved icons before the 500-alias open-time baseline in `e2e_popup_list.py` (R152).
+
+**Sizes** (`pnpm build`, no new dependency, no new permission). Popup chunk 510.10 kB, `storage` chunk 10.34 kB, `background.js` 12.19 kB, lazy `platform` chunk 6.68 kB, popup CSS 33.14 kB. Against step 6's figures in R134 (508.09 / 8.97 / 10.44 / 6.03 / 32.83 kB) that is +2.01 / +1.37 / +1.75 / +0.65 / +0.31 kB. The popup loads 520.44 kB (popup plus `storage`), against 517.06 kB at step 6 (+3.38 kB). A rebuild of the step 6 merge the same day gave a popup chunk of 508.31 kB and the other figures unchanged (R155). `pnpm lint:ext`: 0 errors, the two known React `innerHTML` warnings only.
+
+**Open time** (R155). `spikes/e2e_popup_list.py`, 500 aliases, no icons, median first paint of the real popup after the trigger, interleaved in a separate worktree, the step 6 merge `2f22244` against step 7, three pairs: 110/128, 116/122 and 119/127 ms (means 115.0 and 125.7 ms; +18, +6, +8 ms). All three pairs have the same sign: step 7 is probably about 10 ms slower with no icons. With 300 saved icons (400 of 450 rows draw one), nine interleaved pairs over three runs: median 123 ms with no icons, 147 ms with icons; seven pairs are slower with icons, one by 72 ms. The open time stays over the 100 ms target in every run (P20, P25, O40). Measured, not fixed.
+
+**Checks at the end.** `pnpm check`: 1138 core tests (1009 at the end of step 6), typecheck, lint and format clean. `pnpm test:ui`: 325 tests (282 at the end of step 6), green three times (325, 325, 325). `pnpm lint:ext` as above. e2e at the Task 7 build: `e2e_popup_list.py` 85 PASS, 1 FAIL (the 500-alias open time, R120, R134, R155), 2 SKIP (71 / 1 / 2 before this step); `e2e_popup_create.py` 160 PASS, 0 FAIL, 1 SKIP (149 / 0 / 1 before); `e2e_popup_actions.py` 100 PASS, 0 FAIL, 0 SKIP (unchanged); `e2e_popup_token.py` ran to the end without aborting. The SKIPs are the scripts' own. The e2e saw Firefox 159 give a `data:` `favIconUrl` for a `/favicon.ico` page and for an SVG `<link>` page, and no sync start from the seeded state.
+
+## Known limitations
+
+Carried from the plan's "Flaws" list and still true:
+
+- The `data:` favicon behaviour is observed, not documented (spike §2). If a future Firefox gives `https:` icon URLs, every tile stays a letter (O52), with no error (P26).
+- The icon keys outlive `clearToken` (O51): `storage.local` names the sites the last account had aliases on until another account connects.
+- No eviction (R135): a site whose aliases are all gone keeps its icon until the account changes. With O47 the bound is the number of sites that ever had an alias.
+- The popup open time is over the 100 ms target and was measured, not fixed (O40, P20, P25, R155): about 10 ms more than step 6 with no icons, and about 20 ms more again with 300 icons that 400 rows draw.
+- An icon that decodes late may paint an empty white tile for a frame (R141). The UI tests check that the `img` exists at first paint, not that it has decoded.
+- `privacy.resistFingerprinting` may randomise canvas readback in an extension page, which would make a stored icon noise. Not verified (P27).
+- The background decodes untrusted images with the decoders the tab already used for that icon; an SVG runs as an image (no script, no loads), and the size caps bound what one source costs.
+- The fill (O48) upscales 16 px and 32 px raster icons in a 28 px tile on a high-density screen, so they look soft. Only SVG sources are sharp.
+- Unverified against live Fastmail (P19, P6). The account wipe is tested only against the fake session.
+
+New from the build:
+
+- Two step 6 wall-clock UI tests failed once each under load and passed on rerun: "a record that is unseen and off screen gives the bar on open with a fresh timer" (390 against 400) and the `markedAt >= 40` assertion near `App.browser.test.tsx:531`. Step 7 did not touch them and did not fix them (P28).
+- e2e: the create script's icon groups are order-coupled (`icons-same-account` reads the state `icons-clear` leaves, so the `ONLY` filter gives a false FAIL); `icons-no-alias` orders its check by an awaited witness save, which is practical, not strict; `icons-create`'s "nothing on open" is a read at one moment; the PNG helpers are copied into both scripts; the create script has two `wait_icon` helpers by name and the list script two storage-read paths (P29).
+- The open-time save check re-runs on every change of the cached list until one save is sent; it returns at once when the tab's icon is not a `data:` URL (R150).
+- Deferred review minors, none fixed: `SITE_KEY` does not enforce the 63-character DNS label limit (a lookup key, not a hostname check); `rasterSize` can return a non-integer for non-integer input (a natural width is an integer); `usableIcons` accepts an empty-string account and `isStoredIcon` checks the prefix and length, not base64 validity; `NO_ICONS` is a shared module-level `Map` behind `ReadonlyMap`; `parseSiteIcons` duplicates the object checks of `usableIcons` and its return type claims `Record<string, string>` without checking entries; a same-account save spreads the stored sites unfiltered, so junk entries are carried forward; there is no test for a rejecting `store.get` inside the lock; the preview's `canvasIcon` drops silently when `getContext` is null and hardcodes white, a font and 32 px; the preview platform test file has no JSX; no test pins that a muted row with a broken icon falls back to the grey letter tile; `SiteTile`'s `lastIcon` reset is redundant with `failedIcon !== icon`; the first-paint test releases the icons read after three of the six gating reads, so a very fast pass could release early; the background's `icons/save` listener has no unit test (the e2e covers it); `make_png`, `png_url` and the favicon PNG are copied into both e2e scripts.
+- `design/handoff.md` §12 "Open conflicts from step 7" awaits the designer.

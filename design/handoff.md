@@ -83,7 +83,7 @@ The first list header always carries a sort chip (small grey pill: icon plus the
 
 A card, 10 px radius, 1 px border `#E3E6EB`, 6 px gap between cards. Collapsed it is 50 px tall:
 
-- A 28 x 28 tile (7 px radius): a coloured letter by default (colour from a hash of the domain), replaced by the site's icon once the extension has seen it (see section 18). Aliases with no domain show "@" on a grey tile.
+- A 28 x 28 tile (7 px radius): a coloured letter by default (colour from a hash of the domain), replaced by the site's icon once the extension has seen it (see section 18). A saved icon fills the whole tile, clipped to the radius, on white (O48); on a disabled or deleted row it is greyed and at 45 % opacity on the grey tile (O50). Aliases with no domain show "@" on a grey tile and never an icon.
 - Address in JetBrains Mono 12.5 px medium, one line, ellipsis on overflow. Clicking it (the whole card is the hit area) copies the address.
 - Under it the note (12 px, grey, ellipsis) and, at the right end of that line, a mail icon with the age of the last mail in short form (`2d`, `3w`, `6mo`, `1y`, `today`). An alias that never received mail shows `—`; its tooltip says "No mail yet".
 - A switch (38 x 28 hit area; 26 x 16 track). On: green filled, white knob right. Off: outlined, dark knob left. Tooltip on hover or focus: "Active · click to disable" / "Disabled · click to enable". The switch is a real `role="switch"`.
@@ -137,7 +137,7 @@ Behaviour:
 
 ### 5.4 Section header
 
-A 26 px row: optional 18 px letter tile (site only), the group name, the count, and the sort chip on the first header. Collapsible groups (site and Other) have a chevron; the whole title is a toggle. Collapse state is per session.
+A 26 px row: optional 18 px tile (site only; the letter, or the site's saved icon filling the tile, O48), the group name, the count, and the sort chip on the first header. Collapsible groups (site and Other) have a chevron; the whole title is a toggle. Collapse state is per session.
 
 ### 5.5 Footer
 
@@ -289,6 +289,17 @@ The step 6 build departs from the handoff or the prototype in these places. Each
 - R128: a view change dismisses the failed records except those the bar still owes, where §7 says a view change ends the strip.
 - R133: five tokens are added: `--failure-bar-height`, `--row-outline`, `--t-row-fade-reduced`, `--t-row-fade-delay` and `--t-failure-bar-reduced`.
 
+### Open conflicts from step 7 (for the designer)
+
+The step 7 build departs from the handoff or the prototype in these places. Each is a ruling or an owner decision in `docs/decisions.md`, awaiting the designer's agreement. The prototype has no icon state.
+
+- O47: an icon is saved only for a site the user has an alias for (on open, or after a create there). §18 says to save it whenever the popup is opened on a site.
+- O48: a saved icon fills the 28 px row tile and the 18 px header tile, clipped to the tile radius, on white. A 16 px icon centred on a bordered tile was the alternative; it is crisper from a small source, but the owner chose the fill. Small raster icons look soft on a high-density screen; only SVG sources are sharp.
+- O50: on a disabled or deleted row the icon is greyed and at 45 % opacity on the grey tile surface, the prototype's own tile treatment, not the R39 contrast rule that applies to the letter.
+- O51: clearing the token keeps the saved icons; they are wiped when a token for a different account is accepted. §18 has clearing the token wipe the cached list and failure records. After a clear, `storage.local` still names the sites the last account had aliases on.
+- O52: a `favIconUrl` that is not a `data:` URL is ignored. §18's fallback shows it in an `<img>` for the current site, unsaved.
+- R141: the popup waits for the stored icons before its first paint, so a row never paints a letter and then swaps to the icon, and an icon that fails to load falls back to the letter. Two tokens are added: `--tile-icon-surface` and `--tile-icon-muted-opacity`.
+
 ## 13. Suggested build order
 
 1. Project scaffold with WXT: manifest, popup, background/event page, `web-ext run`, bundled fonts, tokens as CSS variables, and the core / UI / shell folder split from section 17.
@@ -380,7 +391,7 @@ The API token is the only secret. The cached alias list is also private: it show
 - Only the background script reads and uses the token. The popup sends it once to be saved and afterwards only needs to know whether one exists. Never put the saved value back into an input or the DOM; the dots in Settings are just dots.
 - Send it only in an `Authorization` header over HTTPS, and only to the API URL from the Fastmail session response, after checking that its host is a Fastmail host. Never put it in a URL.
 - Never log it, and never include it in error text. The "no codes" error copy already follows this.
-- Clearing the token in Settings (Status goes to Not set up) must also wipe the cached alias list and any stored failure records.
+- Clearing the token in Settings (Status goes to Not set up) must also wipe the cached alias list and any stored failure records. Saved site icons are kept (O51): they are wiped when a token for a different Fastmail account is accepted, and with the cache on a schema change. Until then `storage.local` still names the sites the last account had aliases on.
 - Use `type="password"` and `autocomplete="off"` on the token field, with the show/hide control from section 9.
 
 **Keep permissions narrow.**
@@ -392,11 +403,11 @@ The API token is the only secret. The cached alias list is also private: it show
 **Site icons are gathered progressively, with no fetching of other sites.** Fetching `/favicon.ico` for every alias would contact every site the user has an account with, and a third-party favicon service would hand the list of sites to a third party. So:
 
 1. A new install has no icons. Every tile is the first letter on a colour derived from a hash of the domain, so a site always gets the same colour. This costs no requests. (The brand colours in the prototype, such as the Guardian's navy, are sample data.)
-2. When the user opens the popup on a site, or creates an alias there, save the browser's own icon for that tab (`activeTab` gives access to the tab's `favIconUrl`) for that domain, and switch that domain's tiles from the letter to the icon. The browser has already loaded that icon and the user is already on that site, so there is no new exposure.
+2. When the user opens the popup on a site they have an alias for, or creates an alias there, save the browser's own icon for that tab (`activeTab` gives access to the tab's `favIconUrl`) for that domain, and switch that domain's tiles from the letter to the icon. The browser has already loaded that icon and the user is already on that site, so there is no new exposure. Saving is limited to alias sites (O47): opening the popup on any other site saves nothing, so no record of visited sites builds up. The popup sends the icon to the background, which re-encodes it as a PNG of at most 64 x 64 px before it is stored (O46, O49).
 3. Aliases for sites the user has not visited since installing keep their letter tile. Nothing is fetched from other sites, and no favicon service is used.
 4. Cache icons per registrable domain in `storage.local` so search stays fast.
 
-Verify early with a short spike how to read the current tab's icon: if `favIconUrl` is a `data:` URL, store it directly; if it is an `https` URL, check whether the background script can fetch it under `activeTab` alone or needs host permission. If it cannot, show that URL in an `<img>` for the current site only and do not persist it.
+The spike (`spikes/REPORT.md` §2) found that Firefox gives `favIconUrl` as a `data:` URL. Only a `data:` source is used (O52): a `favIconUrl` that is not a `data:` URL is ignored, nothing is fetched, shown or stored, and the letter tile stays. The earlier idea of showing an `https` URL in an `<img>` for the current site is dropped, because it would make the popup request that site.
 
 Later options, not part of the first build: a small bundled set of popular brand icons (offline; check each logo's licence), and an opt-in "Fetch site icons" setting, off by default, that asks for host permission and handles fetched icons as untrusted input (HTTPS only, no cookies or referrer, size cap, PNG/JPEG/WebP/ICO only, no SVG, re-encoded to a small PNG, private and local hosts refused, failures cached).
 
@@ -520,3 +531,14 @@ Each item points to its record in `docs/decisions.md`.
 | No real-popup test of the fade and timers | The row fade, the 9 s bar and the 9 s dwell are tested in UI tests with shortened tokens only; the real-popup e2e has no check that waits for a timer. A real pointer's effect on the fade restart is unchecked in the real popup, and the e2e infers "failed in storage" with the popup closed (the fake answered, plus 0.6 s).                                                                                                           | P23, O44                                                                  |
 | Stale token e2e                           | `spikes/e2e_popup_token.py` aborted once in step 6 (at its line 48: "Unable to locate element: .settings__status output"). Two reruns on the final build passed, so the cause is not found and it is not shown to be a step 6 regression.                                                                                                                                                                                                         | P22                                                                       |
 | Designer sign-off                         | The step 6 departures from the handoff and the prototype, listed in §12 "Open conflicts from step 6".                                                                                                                                                                                                                                                                                                                                      | O41, O43, O45, R121, R122, R123, R124, R125, R128, R129, R130, R131, R133 |
+
+**Open questions after step 7**
+
+Each item points to its record in `docs/decisions.md`.
+
+| Item | Note | Record |
+| --- | --- | --- |
+| Popup open time with icons | With 500 aliases and no icons the popup opens about 10 ms slower than at step 6 (three interleaved pairs, same sign; about 126 ms against 115 ms on the day). With 300 saved icons that 400 rows draw it is about 20 ms slower again (median of nine pairs, 147 ms against 123 ms). The popup chunk is 510.10 kB and, with the preloaded `storage` chunk (10.34 kB), the popup loads 520.44 kB. Reported, not fixed (O40). | O40, P20, P25, R155 |
+| The `data:` favicon behaviour | That Firefox gives a tab's `favIconUrl` as a `data:` URL is observed (Firefox 159), not documented. If a future Firefox gives `https:` URLs, every tile stays a letter, with no error (O52). | P26 |
+| Canvas readback | `privacy.resistFingerprinting` may randomise canvas readback in an extension page, which would make a stored icon noise. Not verified. | P27 |
+| Designer sign-off | The step 7 departures from the handoff and the prototype, listed in §12 "Open conflicts from step 7". | O47, O48, O50, O51, O52, R141 |
