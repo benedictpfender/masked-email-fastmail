@@ -1,5 +1,5 @@
 import type { JmapClient } from '../jmap/client';
-import { TOKEN_CHANGED, withSession } from '../jmap/session';
+import { TOKEN_CHANGED, withSession } from './session';
 import { parseSiteIcons } from '../icons/validate';
 import type { Lock } from '../lock';
 import type { KeyValueStore } from '../platform';
@@ -222,7 +222,7 @@ export function createConnectionService(deps: {
         { store, client },
         token,
         async (session) => ({ session, aliases: await client.getMaskedEmails(session, token) }),
-        // A session fetched in this sync that gets a 401 is a real failure, not a stale one.
+        // A 401 on a session fetched in this sync is a real failure.
         { retryFetchedSession: false },
       );
       if (result === TOKEN_CHANGED) return;

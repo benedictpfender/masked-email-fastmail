@@ -1,6 +1,6 @@
 import { KEYS } from '../connection/state';
 import type { CreatedFields, JmapClient } from '../jmap/client';
-import { TOKEN_CHANGED, withSession } from '../jmap/session';
+import { TOKEN_CHANGED, withSession } from '../connection/session';
 import type { Lock } from '../lock';
 import type { KeyValueStore } from '../platform';
 import type { CreateArgs, MaskedEmail } from '../types';
@@ -46,11 +46,11 @@ export function createCreateService(deps: {
     // The token can be cleared or replaced while the request runs; nothing may then be written.
     const isCurrent = async (): Promise<boolean> => (await store.get<string>(KEYS.token)) === token;
 
-    // A 401 means nothing was created, so one retry with a fresh session cannot duplicate the alias.
     const outcome = await withSession(
       { store, client },
       token,
       (session) => client.createMaskedEmail(session, token, args),
+      // A 401 created nothing, so retrying cannot duplicate the alias.
       { retryFetchedSession: true },
     );
     if (outcome === TOKEN_CHANGED) return FAILED;

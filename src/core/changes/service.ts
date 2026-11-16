@@ -1,6 +1,6 @@
 import { KEYS } from '../connection/state';
 import type { JmapClient } from '../jmap/client';
-import { withSession } from '../jmap/session';
+import { TOKEN_CHANGED, withSession } from '../connection/session';
 import type { Lock } from '../lock';
 import type { KeyValueStore } from '../platform';
 import type { MaskedEmail } from '../types';
@@ -75,14 +75,14 @@ export function createChangeService(deps: {
   /** Unlocked: the request. True only when Fastmail applied the patch. */
   async function send(token: string, request: ChangeRequest): Promise<boolean> {
     try {
-      // A 401 means nothing was changed, so one retry with a fresh session cannot apply the change twice.
       const outcome = await withSession(
         { store, client },
         token,
         (session) => client.updateMaskedEmail(session, token, request.id, request.patch),
+        // A 401 changed nothing, so retrying cannot apply the change twice.
         { retryFetchedSession: true },
       );
-      // TOKEN_CHANGED is not 'updated', so a changed token also reads as not applied.
+      if (outcome === TOKEN_CHANGED) return false;
       return outcome === 'updated';
     } catch {
       return false;
