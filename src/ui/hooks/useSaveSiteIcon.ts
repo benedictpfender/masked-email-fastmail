@@ -22,7 +22,6 @@ export function useSaveSiteIcon({ ready, origin, favIconUrl, aliases }: SaveSite
 } {
   const { icons } = usePlatform();
   const sent = useRef(false);
-  const checked = useRef(false);
 
   const send = useCallback(
     (key: string, source: string) => {
@@ -34,10 +33,11 @@ export function useSaveSiteIcon({ ready, origin, favIconUrl, aliases }: SaveSite
     [icons],
   );
 
-  // The cached list is checked once, after the first paint, and stops at the first matching alias.
+  // After the first paint, until something is sent: the cached list is checked again when it (or
+  // the tab) changes, so an alias that arrives with a sync still saves the icon. It stops at the
+  // first matching alias, and nothing is sent twice in one mount.
   useEffect(() => {
-    if (!ready || checked.current) return;
-    checked.current = true;
+    if (!ready || sent.current) return;
     const key = shouldSaveIcon({ origin, favIconUrl, aliases });
     if (key !== null && favIconUrl !== null) send(key, favIconUrl);
   }, [ready, origin, favIconUrl, aliases, send]);

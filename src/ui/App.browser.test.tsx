@@ -50,14 +50,26 @@ function makePlatform(
   records: ChangeRecords,
   origin: string | null,
   background = false,
-  tab: { favIconUrl?: string | null; icons?: unknown } = {},
+  tab: { favIconUrl?: string | null; icons?: unknown; iconsRead?: Promise<void> } = {},
 ) {
-  const storage = createMemoryStore({
+  const memory = createMemoryStore({
     [KEYS.connection]: { ...INITIAL_CONNECTION, status: 'connected', lastSyncedAt: Date.now() },
     [KEYS.aliases]: aliases,
     [KEYS.changes]: records,
     ...(tab.icons === undefined ? {} : { [KEYS.icons]: tab.icons }),
   });
+  // With `iconsRead`, the read of the icons key resolves only after that promise does, and the
+  // other keys' reads are listed in `settledReads` as they resolve.
+  const settledReads: string[] = [];
+  const storage: typeof memory = {
+    ...memory,
+    get: async <T,>(key: string): Promise<T | undefined> => {
+      if (key === KEYS.icons && tab.iconsRead !== undefined) await tab.iconsRead;
+      const value = await memory.get<T>(key);
+      if (key !== KEYS.icons) settledReads.push(key);
+      return value;
+    },
+  };
   const saveIcon = vi.fn<IconCommands['save']>(() => Promise.resolve());
   const calls: Call[] = [];
   const markedAt: { ids: readonly string[]; at: number }[] = [];
@@ -111,12 +123,12 @@ function makePlatform(
     },
     icons: { save: saveIcon },
   };
-  return { platform, storage, calls, markSeen, markedAt, dismiss, saveIcon };
+  return { platform, storage, calls, markSeen, markedAt, dismiss, saveIcon, settledReads };
 }
 
 type PopupStyle = CSSProperties & { '--t-failure-bar'?: string; '--t-row-fade'?: string };
 
-async function renderApp(options: {
+type AppOptions = {
   aliases: readonly MaskedEmail[];
   records: ChangeRecords;
   /** The current tab's origin; the aliases of that site get their own group. */
@@ -132,14 +144,23 @@ async function renderApp(options: {
   favIconUrl?: string;
   /** The stored `icons` record, as the background writes it; absent means none saved. */
   icons?: unknown;
+  /**
+   * Holds the read of the stored icons until this resolves. The popup is not up before then, so
+   * use mountApp, wait for `settledReads` and release the read.
+   */
+  iconsRead?: Promise<void>;
   /** Open again on the platform and store of an earlier open instead of making new ones. */
   reuse?: ReturnType<typeof makePlatform>;
-}) {
+};
+
+/** Mounts the popup without waiting for it to appear. */
+async function mountApp(options: AppOptions) {
   const fake =
     options.reuse ??
     makePlatform(options.aliases, options.records, options.origin ?? null, options.background, {
       favIconUrl: options.favIconUrl ?? null,
       icons: options.icons,
+      ...(options.iconsRead === undefined ? {} : { iconsRead: options.iconsRead }),
     });
   const style: PopupStyle = { width: 380, height: options.height ?? 420 };
   if (options.barWindow !== undefined) style['--t-failure-bar'] = options.barWindow;
@@ -151,8 +172,13 @@ async function renderApp(options: {
       </div>
     </PlatformProvider>,
   );
-  await expect.element(page.getByRole('combobox')).toBeVisible();
   return { ...screen, ...fake };
+}
+
+async function renderApp(options: AppOptions) {
+  const mounted = await mountApp(options);
+  await expect.element(page.getByRole('combobox')).toBeVisible();
+  return mounted;
 }
 
 function barElement(): HTMLElement | null {
@@ -870,6 +896,16 @@ describe('saved site icons in the popup (O46, O47, O52, R140 to R142)', () => {
     return document.querySelector('.section-header .site-tile img');
   }
 
+  /**
+   * A point after the open-time effects have had their chance: a user edit is only handled after
+   * React has flushed the effects of the render before it. No timer is involved.
+   */
+  async function settle() {
+    const search = page.getByRole('combobox');
+    await userEvent.fill(search, 'zz');
+    await expect.element(search).toHaveValue('zz');
+  }
+
   it('a saved icon shows in the github.com rows and the site header, and example.org keeps its letter', async () => {
     const icon = makePng(16, 'rgb(200, 30, 30)');
     await renderApp({
@@ -887,6 +923,7 @@ describe('saved site icons in the popup (O46, O47, O52, R140 to R142)', () => {
 
   it('the first paint already has the icon', async () => {
     const icon = makePng(16, 'rgb(30, 30, 200)');
+    const release = Promise.withResolvers<void>();
     const violations: string[] = [];
     const observer = new MutationObserver(() => {
       for (const id of [GITHUB, GITHUB_OFF]) {
@@ -898,14 +935,23 @@ describe('saved site icons in the popup (O46, O47, O52, R140 to R142)', () => {
     });
     observer.observe(document.body, { childList: true, subtree: true });
     try {
-      await renderApp({
+      // Every other read has resolved before the icons read does, so only the icons gate holds the paint.
+      const { settledReads } = await mountApp({
         aliases,
         records: {},
         origin: TAB,
         icons: stored({ 'github.com': icon }),
+        iconsRead: release.promise,
       });
+      await expect
+        .poll(() =>
+          [KEYS.connection, KEYS.aliases, KEYS.changes].every((k) => settledReads.includes(k)),
+        )
+        .toBe(true);
+      release.resolve();
       await expect.poll(() => tileImage(GITHUB)?.getAttribute('src')).toBe(icon);
     } finally {
+      release.resolve();
       observer.disconnect();
     }
 
@@ -931,6 +977,46 @@ describe('saved site icons in the popup (O46, O47, O52, R140 to R142)', () => {
     const { saveIcon } = await renderApp({ aliases, records: {}, origin: TAB, favIconUrl });
 
     await expect.poll(() => saveIcon.mock.calls).toEqual([['github.com', favIconUrl]]);
+    await settle();
+    expect(saveIcon).toHaveBeenCalledTimes(1);
+  });
+
+  it('a create on the same site after an open-time send sends nothing more', async () => {
+    const favIconUrl = makePng(16, 'rgb(1, 2, 3)');
+    const { saveIcon } = await renderApp({ aliases, records: {}, origin: TAB, favIconUrl });
+    await expect.poll(() => saveIcon.mock.calls).toEqual([['github.com', favIconUrl]]);
+
+    await userEvent.click(page.getByRole('button', { name: /^Create / }));
+
+    await expect.element(page.getByRole('button', { name: /^(Copied|Created)/ })).toBeVisible();
+    await settle();
+    expect(saveIcon).toHaveBeenCalledTimes(1);
+  });
+
+  it('an alias for the site arriving after open sends icons.save once', async () => {
+    const favIconUrl = makePng(16, 'rgb(1, 2, 3)');
+    const { saveIcon, storage } = await renderApp({
+      aliases,
+      records: {},
+      origin: 'https://newsite.org',
+      favIconUrl,
+    });
+    await settle();
+    expect(saveIcon).not.toHaveBeenCalled();
+
+    const arrived = makeAlias('newsite.a1b2c', { forDomain: 'https://newsite.org' });
+    await storage.set({ [KEYS.aliases]: [...aliases, arrived] });
+    await expect.poll(() => saveIcon.mock.calls).toEqual([['newsite.org', favIconUrl]]);
+
+    await storage.set({
+      [KEYS.aliases]: [
+        ...aliases,
+        arrived,
+        makeAlias('newsite.d3e4f', { forDomain: 'https://newsite.org' }),
+      ],
+    });
+    await settle();
+    expect(saveIcon).toHaveBeenCalledTimes(1);
   });
 
   it('opening on a site with no alias sends nothing', async () => {
@@ -941,6 +1027,7 @@ describe('saved site icons in the popup (O46, O47, O52, R140 to R142)', () => {
       origin: 'https://newsite.org',
       favIconUrl,
     });
+    await settle();
 
     expect(saveIcon).not.toHaveBeenCalled();
   });
@@ -952,6 +1039,7 @@ describe('saved site icons in the popup (O46, O47, O52, R140 to R142)', () => {
       origin: TAB,
       favIconUrl: 'https://github.com/favicon.ico',
     });
+    await settle();
 
     expect(saveIcon).not.toHaveBeenCalled();
   });
@@ -964,12 +1052,14 @@ describe('saved site icons in the popup (O46, O47, O52, R140 to R142)', () => {
       origin: 'https://newsite.org',
       favIconUrl,
     });
+    await settle();
     expect(saveIcon).not.toHaveBeenCalled();
 
     await userEvent.click(page.getByRole('button', { name: /^Create / }));
 
     await expect.poll(() => saveIcon.mock.calls).toEqual([['newsite.org', favIconUrl]]);
     await expect.element(page.getByRole('button', { name: /^(Copied|Created)/ })).toBeVisible();
+    await settle();
     expect(saveIcon).toHaveBeenCalledTimes(1);
   });
 
@@ -989,6 +1079,7 @@ describe('saved site icons in the popup (O46, O47, O52, R140 to R142)', () => {
     await userEvent.click(page.getByRole('button', { name: /^Create / }));
 
     await expect.element(page.getByRole('button', { name: /^(Copied|Created)/ })).toBeVisible();
+    await settle();
     expect(saveIcon).not.toHaveBeenCalled();
   });
 
