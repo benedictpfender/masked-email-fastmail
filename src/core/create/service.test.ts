@@ -229,34 +229,23 @@ describe('create', () => {
   it.each<{
     name: string;
     rejection?: unknown;
-    onFailure: 'spy' | 'rejects' | 'throws' | 'none';
-    store: 'ok' | 'set throws' | 'get throws';
+    onFailure: 'resolves' | 'rejects' | 'throws';
+    store?: 'set throws' | 'get throws';
   }>([
-    { name: 'a non-JMAP error', rejection: new TypeError('boom'), onFailure: 'spy', store: 'ok' },
+    { name: 'a non-JMAP error', rejection: new TypeError('boom'), onFailure: 'resolves' },
     {
       name: 'an onFailure that rejects',
       rejection: new JmapError('network'),
       onFailure: 'rejects',
-      store: 'ok',
     },
     {
       name: 'an onFailure that throws synchronously',
       rejection: new JmapError('network'),
       onFailure: 'throws',
-      store: 'ok',
     },
-    { name: 'no onFailure', rejection: new JmapError('network'), onFailure: 'none', store: 'ok' },
-    {
-      name: 'a store that cannot write',
-      onFailure: 'spy',
-      store: 'set throws',
-    },
-    {
-      name: 'a store that cannot read',
-      onFailure: 'spy',
-      store: 'get throws',
-    },
-  ])('never throws, and answers { ok: false }, with $name', async (row) => {
+    { name: 'a store that cannot write', onFailure: 'resolves', store: 'set throws' },
+    { name: 'a store that cannot read', onFailure: 'resolves', store: 'get throws' },
+  ])('never throws, answers { ok: false } and reaches onFailure once, with $name', async (row) => {
     const memory = createMemoryStore(seed());
     const store: KeyValueStore = {
       ...memory,
@@ -265,20 +254,26 @@ describe('create', () => {
     };
     const client = createClient();
     if (row.rejection) client.createMaskedEmail.mockRejectedValue(row.rejection);
-    const spy = vi.fn<() => Promise<void>>(() => Promise.resolve());
-    const hooks = {
-      spy: { onFailure: spy },
-      rejects: { onFailure: () => Promise.reject(new Error('sync broke')) },
-      throws: {
-        onFailure: (): Promise<void> => {
-          throw new Error('sync broke');
-        },
-      },
-      none: {},
-    }[row.onFailure];
-    const service = createCreateService({ store, client, lock: createLock(), ...hooks });
+    const onFailure = vi.fn<() => Promise<void>>(() => {
+      if (row.onFailure === 'throws') throw new Error('sync broke');
+      return row.onFailure === 'rejects'
+        ? Promise.reject(new Error('sync broke'))
+        : Promise.resolve();
+    });
+    const service = createCreateService({ store, client, onFailure, lock: createLock() });
     expect(await service.create(ARGS)).toEqual({ ok: false });
-    expect(spy).toHaveBeenCalledTimes(row.onFailure === 'spy' ? 1 : 0);
+    expect(onFailure).toHaveBeenCalledOnce();
+  });
+
+  it('works without onFailure', async () => {
+    const client = createClient();
+    client.createMaskedEmail.mockRejectedValue(new JmapError('network'));
+    const service = createCreateService({
+      store: createMemoryStore(seed()),
+      client,
+      lock: createLock(),
+    });
+    expect(await service.create(ARGS)).toEqual({ ok: false });
   });
 
   // Guarantee: token never leaks
@@ -358,7 +353,7 @@ describe('create interleaved with a sync (R115)', () => {
     };
   }
 
-  const cases = [0, 3, 7, 11, 15, 19, 21, 23].flatMap((createAfter) =>
+  const cases = [0, 3, 4, 5, 6, 11, 19, 23].flatMap((createAfter) =>
     [0, 1, 3].flatMap((fetchLatency) =>
       [0, 1, 3].map((createLatency) => [createAfter, fetchLatency, createLatency] as const),
     ),
