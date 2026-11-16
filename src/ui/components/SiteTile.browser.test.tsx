@@ -2,14 +2,23 @@ import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { SiteTile } from './SiteTile';
 
-/** A 1 x 1 PNG: decodes, so the img does not fire `error`. */
-const PNG =
-  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+/** A real PNG of the given size, drawn here so it is known to decode. */
+function makePng(size: number, fill: string): string {
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('No 2d canvas context');
+  context.fillStyle = fill;
+  context.fillRect(0, 0, size, size);
+  return canvas.toDataURL('image/png');
+}
+
+const PNG = makePng(1, '#d32450');
 /** The same MIME and prefix with bytes that are not a PNG: the img fires `error`. */
 const BROKEN = 'data:image/png;base64,AAAA';
-/** Another icon that decodes, to tell a retry from the first attempt. */
-const OTHER_PNG =
-  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVR42mP8z8DwnwEJMCKLAQAfWAIB1GGdSQAAAABJRU5ErkJggg==';
+/** A second icon that decodes, to tell a retry from the first attempt. */
+const OTHER_PNG = makePng(2, '#2450d3');
 
 const TILE_COLOUR = '#2450d3';
 
@@ -56,7 +65,6 @@ describe('SiteTile', () => {
     );
     const tile = tileOf(container);
     const img = imgOf(container);
-    expect(img).not.toBeNull();
     expect(img.getAttribute('src')).toBe(PNG);
     expect(tile.dataset.icon).toBe('true');
     expect(tile.textContent).toBe('');
@@ -138,7 +146,12 @@ describe('SiteTile', () => {
     await rerender(
       <SiteTile size="row" letter="G" colour={TILE_COLOUR} icon={OTHER_PNG} muted={false} />,
     );
-    expect(imgOf(container).getAttribute('src')).toBe(OTHER_PNG);
+    await expect.poll(() => maybeImg(container)?.complete).toBe(true);
+    const img = imgOf(container);
+    expect(img.getAttribute('src')).toBe(OTHER_PNG);
+    expect(img.naturalWidth).toBeGreaterThan(0);
+    // Still the icon, not the letter: the second icon decoded and no `error` fired.
     expect(tileOf(container).dataset.icon).toBe('true');
+    expect(tileOf(container).textContent).toBe('');
   });
 });

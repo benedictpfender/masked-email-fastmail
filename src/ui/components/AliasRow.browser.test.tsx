@@ -59,6 +59,7 @@ interface RowProps {
   expanded?: boolean;
   onCopy?: (alias: MaskedEmail) => unknown;
   onToggleExpand?: (id: string) => void;
+  icons?: ReadonlyMap<string, string>;
 }
 
 function Row({
@@ -69,6 +70,7 @@ function Row({
   expanded = false,
   onCopy = ignore,
   onToggleExpand = ignore,
+  icons = NO_ICONS,
 }: RowProps) {
   return (
     <ul style={{ margin: 0, padding: 0 }}>
@@ -84,7 +86,7 @@ function Row({
         leaving={leaving}
         row={row}
         actions={actions}
-        icons={NO_ICONS}
+        icons={icons}
       />
     </ul>
   );
@@ -131,6 +133,44 @@ function headElement(container: HTMLElement): HTMLElement {
   if (!head) throw new Error('No .alias-row__head rendered');
   return head;
 }
+
+describe('AliasRow site icon', () => {
+  const ICON = 'data:image/png;base64,iVBORw0KGgo=';
+  const icons = new Map([['github.com', ICON]]);
+
+  function tileIn(container: HTMLElement): HTMLElement {
+    const tile = container.querySelector<HTMLElement>('.site-tile');
+    if (!tile) throw new Error('No .site-tile rendered');
+    return tile;
+  }
+
+  it('shows the saved icon of its site', async () => {
+    const { container } = await render(<Row actions={makeActions()} icons={icons} />);
+    expect(tileIn(container).querySelector('img')?.getAttribute('src')).toBe(ICON);
+  });
+
+  it('shows the letter when its site has no saved icon', async () => {
+    const { container } = await render(
+      <Row
+        alias={makeAlias({ forDomain: 'https://example.org' })}
+        actions={makeActions()}
+        icons={icons}
+      />,
+    );
+    const tile = tileIn(container);
+    expect(tile.querySelector('img')).toBeNull();
+    expect(tile.textContent).toBe('E');
+  });
+
+  it('never shows an icon on a row with no site (R142)', async () => {
+    const { container } = await render(
+      <Row alias={makeAlias({ forDomain: '' })} actions={makeActions()} icons={icons} />,
+    );
+    const tile = tileIn(container);
+    expect(tile.querySelector('img')).toBeNull();
+    expect(tile.textContent).toBe('@');
+  });
+});
 
 describe('AliasRow switch', () => {
   it('is a switch whose aria-checked and title follow the displayed state', async () => {
