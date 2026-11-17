@@ -18,22 +18,6 @@ const pending = (patch: ChangeRecord['patch'], at = 5): ChangeRecord => ({
 
 describe('reconcileRecords (R106)', () => {
   // Guarantee: reconcile on wake
-  it('keeps the seen flag of a failed record that stays', () => {
-    const records: ChangeRecords = { a: { ...failed({ state: 'disabled' }), seen: true } };
-    const result = reconcileRecords(records, [alias('a')], { deadPage: false });
-    expect(result).toBe(records);
-    expect(result['a']?.seen).toBe(true);
-  });
-
-  // Guarantee: reconcile on wake
-  it('gives a dead page pending record that becomes failed no seen flag', () => {
-    const records: ChangeRecords = { a: pending({ state: 'disabled' }) };
-    const result = reconcileRecords(records, [alias('a')], { deadPage: true });
-    expect(result['a']?.status).toBe('failed');
-    expect(result['a']).not.toHaveProperty('seen');
-  });
-
-  // Guarantee: reconcile on wake
   it('removes a failed record whose patch the cache already holds', () => {
     const records: ChangeRecords = { a: failed({ state: 'disabled' }) };
     expect(

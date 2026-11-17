@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MaskedEmail } from '../types';
 import { alias } from '../testing/fixtures';
-import { initialRows, transition, type RowsEvent, type RowsState } from './rows';
+import { initialRows, transition, type RowsEvent, type RowsResult, type RowsState } from './rows';
 import type { ChangeKind, ChangePatch, ChangeRecord, ChangeRecords } from './types';
 
 const NOW = Date.parse('2026-11-12T12:00:00Z');
@@ -18,19 +18,16 @@ function pending(kind: ChangeKind, patch: ChangePatch, at = 1): ChangeRecord {
 }
 
 /** Applies the events in order and returns the final result. */
-function run(events: RowsEvent[], from: RowsState = initialRows()) {
-  let state = from;
-  let result = transition(state, { type: 'viewChanged', keep: [] });
-  for (const event of events) {
-    result = transition(state, event);
-    state = result.state;
-  }
+function run(events: RowsEvent[], from: RowsState = initialRows()): RowsResult {
+  let result: RowsResult = { state: from, request: null, dismiss: [] };
+  for (const event of events) result = transition(result.state, event);
   return result;
 }
 
 /** A state whose failure copies are `shown`, as `recordsChanged` leaves it. */
 function withCopies(shown: ChangeRecords, from: RowsState = initialRows()): RowsState {
-  return { ...from, shown };
+  const keys = Object.entries(shown).map(([id, record]) => `${id}@${record.at}`);
+  return { ...from, shown, handled: [...from.handled, ...keys] };
 }
 
 const sw = (id: string, state: MaskedEmail['state']): RowsEvent => ({ type: 'switch', id, state });
@@ -506,11 +503,37 @@ describe('recordsChanged', () => {
     expect(dismiss).toEqual(['a']);
   });
 
-  it('copies a failure again after its copy was dropped', () => {
+  it('copies a new failure for the alias after its copy was dropped', () => {
+    const dropped = transition(withCopies({ a: failed('disable', { state: 'disabled' }, 3) }), {
+      type: 'dismissFailure',
+      id: 'a',
+    });
+    const newer = failed('disable', { state: 'disabled' }, 4);
+    const { state, dismiss } = transition(dropped.state, changed({ a: newer }, [a]));
+    expect(state.shown).toEqual({ a: newer });
+    expect(dismiss).toEqual(['a']);
+  });
+
+  it.each<[string, RowsEvent]>([
+    ['its strip was dismissed', { type: 'dismissFailure', id: 'a' }],
+    ['its row was used', { type: 'rowUsed', id: 'a' }],
+    ['the view changed', { type: 'viewChanged', keep: [] }],
+  ])('never copies the same id@at again after %s', (_, drop) => {
     const record = failed('disable', { state: 'disabled' }, 3);
-    const dropped = transition(withCopies({ a: record }), { type: 'dismissFailure', id: 'a' });
-    const { state, dismiss } = transition(dropped.state, changed({ a: record }, [a]));
-    expect(state.shown).toEqual({ a: record });
+    const copied = transition(initialRows(), changed({ a: record }, [a])).state;
+    const dropped = transition(copied, drop).state;
+    const result = transition(dropped, changed({ a: { ...record } }, [a]));
+    expect(result.state).toBe(dropped);
+    expect(result.dismiss).toEqual([]);
+  });
+
+  it('dismisses a failure the cache already satisfies and keeps no copy of it', () => {
+    const record = failed('disable', { state: 'disabled' });
+    const { state, dismiss } = transition(
+      initialRows(),
+      changed({ a: record }, [alias('a', { state: 'disabled' })]),
+    );
+    expect(state.shown).toEqual({});
     expect(dismiss).toEqual(['a']);
   });
 

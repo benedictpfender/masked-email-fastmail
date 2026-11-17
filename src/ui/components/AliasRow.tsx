@@ -44,7 +44,8 @@ export interface RowActions {
   onFadeEnd: (id: string) => void;
 }
 
-interface AliasRowProps {
+// A type, not an interface, so `sameProps` can read it as a plain record.
+type AliasRowProps = {
   alias: MaskedEmail;
   now: Date;
   /** Normalised search query; highlights matches in the note (R25). */
@@ -64,7 +65,7 @@ interface AliasRowProps {
   siteKey: string | null;
   /** The saved icon of the alias's site (R141), or null; never set for a row with no site (R142). */
   icon: string | null;
-}
+};
 
 function lowerFirst(text: string): string {
   return text.charAt(0).toLowerCase() + text.slice(1);
@@ -94,6 +95,25 @@ function DetailLine({
       <span className="alias-row__line-icon">{icon}</span>
       {children}
     </div>
+  );
+}
+
+function sameRow(a: RowState, b: RowState): boolean {
+  return (
+    a.undo === b.undo &&
+    a.confirming === b.confirming &&
+    a.failure === b.failure &&
+    a.outlined === b.outlined &&
+    a.showSeq === b.showSeq
+  );
+}
+
+/** `row` is a fresh object on every list render, so it is compared field by field (O40). */
+function sameProps(prev: AliasRowProps, next: AliasRowProps): boolean {
+  const before: Readonly<Record<string, unknown>> = prev;
+  const after: Readonly<Record<string, unknown>> = next;
+  return Object.keys(after).every((key) =>
+    key === 'row' ? sameRow(prev.row, next.row) : Object.is(before[key], after[key]),
   );
 }
 
@@ -411,4 +431,4 @@ export const AliasRow = memo(function AliasRow({
       </div>
     </li>
   );
-});
+}, sameProps);

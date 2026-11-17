@@ -1187,14 +1187,14 @@ Seen rules (revised after review, O43). A record is unseen when it has no `seen`
 - **Why:** Handoff §7 names filtered out, collapsed and scrolled away; one rule covers all three and the prototype's per-view check does not cover scrolling.
 - **Cost if wrong:** A row half covered by the bar counts as on screen only at 50 %.
 
-#### R123 · Ruling
+#### R123 · Amended by R177
 
 The failure bar. Owed = `failed`, unseen, alias still cached, no request in flight, strip not dismissed here, off screen. Text: one failure "<failure text> <local part of the address>" (for example "Couldn’t disable github.x7p2q"), several "N changes didn’t save"; oldest `at` first. The whole line is one button ("Show", eye icon); × named "Dismiss message". A `role="alert"` container above the footer, 30 px minimum, danger tokens, list view only (none in Settings; it shows when the list is back, with a fresh timer). 9 s CSS animation (`--t-failure-bar`, hold 88 %), pointer movement restarts it, `:has(:focus-visible)` holds it, reduced motion is `0.01s` after the same delay (O39). A changed set of failures (key = ordered `id@at`) shows the bar again and restarts the timer. Hover title: "Fastmail didn’t accept the change. Show it to try again."
 
 - **Why:** Handoff §7 and the prototype's Popup footer.
 - **Cost if wrong:** The hover wording is mine.
 
-#### R124 · Ruling
+#### R124 · Amended by R177
 
 Show acts on the first owed failure. It sets filter All, clears the search, opens both groups, collapses the expanded row, releases Just created, undo bars and an open confirm, holds only the target row, outlines it (the prototype's 45 % accent ring, as a token) until the view changes or the row is used, scrolls it into view (`block: nearest`, instant), and focuses its strip's Retry (the copy target if it has none). It is not a view change in the O41 sense: no failed record is dismissed. The failures still owed give a new bar. Show sends no seen mark for its target (**amended by R130**).
 
@@ -1243,7 +1243,7 @@ Show sends no `changes/seen` for its target. The target's row is rendered and on
 - **Why:** Marking the record seen at once would let a popup closed a second after Show drop a failure the user has not yet read; the dwell is the one place a strip becomes seen.
 - **Cost if wrong:** A popup closed within 9 s of Show shows the failure again on the next open (the strip, or the bar if it left the screen). It fails safe: nothing is lost.
 
-#### R131 · Ruling
+#### R131 · Superseded by O60
 
 The IntersectionObserver's answers for strips that stay in the DOM survive the observer's re-creation. `AliasList` keeps the answer per strip element; when the set of strips changes the observer is re-created, answers of removed strips are dropped, the kept ones are published at once and new strips are answered as the observer reports them; unmounting publishes an empty map. **Amends R122** and the plan's Task 7 ("reports a fresh empty map first").
 
@@ -1289,7 +1289,7 @@ The row fade, the 9 s failure bar and the 9 s dwell have no test in the real pop
 
 Known limits of the step 6 failure bar found in the final review: (a) × on the failure bar leaves keyboard focus on the page body (the bar cannot expire under keyboard focus, so × is a keyboard user's way to close it); (b) after the open sweep a quick view change can repaint a seen strip for a frame or two until the background removes the record, so R121's "a seen strip never paints" holds only until the first view change; (c) `changes/seen` identifies a record by alias id, not `id@at`, so a `markSeen` sent just before a retry fails again could mark the fresh record seen (a window of milliseconds; the dwell timers are cancelled on retry).
 
-- **Status:** Open: (a) is a step 8 item; (b) and (c) are parked
+- **Status:** (b) and (c) are closed by R177, since the seen-handshake is gone; (a) stays open as a step 8 item
 
 ## Step 7 decisions and rulings (saved site icons)
 
@@ -1542,7 +1542,7 @@ That Firefox returns a `data:` URL as a tab's `favIconUrl` is observed, not docu
 
 Two step 6 UI tests that wait on the wall clock failed once each under load while step 7 was built, and passed on rerun: "a record that is unseen and off screen gives the bar on open with a fresh timer" (390 against a 400 ms floor) and the `markedAt >= 40` assertion near `App.browser.test.tsx:531`. Step 7 did not touch them.
 
-- **Status:** Open: not fixed; the same family as P23 and step 6's timing margins
+- **Status:** Closed: batch 12 deleted both tests with the seen-handshake (R177)
 
 #### P29 · Partly closed by R170
 
@@ -1614,7 +1614,9 @@ A test stays only if it checks something the user notices or a named guarantee, 
 
 The three deleted confirm tests (recent mail asks first, Delete anyway and Cancel, a switch closes the question) are covered by rows.test and by kept list and focus tests in useRowActions. The useRowActions test named "closes the question when the row is used or its note is edited" exercises only the use path; the note-save, restore and retry paths have no test until batch 12.
 
-#### P31 · Open
+- **Status:** Gap closed by batch 12: the rows reducer's tests cover every event that closes the question
+
+#### P31 · Closed: test deleted in batch 12
 
 The App test "Show scrolls the row into view and focuses its Retry" fails under load about one run in five and passes on rerun, like the P28 tests (2026-11-16).
 
@@ -1629,6 +1631,8 @@ On startup with a token but no stored connection, the background shows the sync 
 #### R169 · Ruling
 
 Two gaps are accepted until batch 12: the strip texts for enable, note, undo and delete have no test of `failureText`, and no core test pins the create machine's start state (an initial error would show a red footer on open, visible at once in use). Batch 12 moves the row display into core with tests.
+
+- **Status:** The strip-text gap is closed by batch 12 (every failure text has a core test); the create machine's start state is still not pinned
 
 #### R170 · Ruling
 
@@ -1669,3 +1673,11 @@ The row-action rewrite keeps a minimal popup overlay: each alias holds the patch
 #### R176 · Ruling
 
 An alias's change record holds its newest desired state, including a change waiting behind the one in flight, and it is written before anything is sent; only a change already sent under an earlier token is left out of it. When the running change ends, only the waiting change is sent next, with the token stored at that moment, and it is dropped with its record when there is no token or its alias left the cache. A failure with a change waiting leaves the waiting one pending without the failed field.
+
+#### R177 · Ruling
+
+The popup keeps its own copy of each failure it shows while the list is up and asks the background to remove the stored record at once; the same failure is never shown twice in one popup. The strip, the bar and Retry read the copy, which goes when the row is used or its strip dismissed, the view changes (except what the bar shows), the change lands, or a newer change for the alias is pending. A row that is not rendered (in a collapsed group, filtered or searched out, or Deleted under All) gets the bar, a row scrolled out of view counts as shown, and nothing counts as shown in Settings.
+
+#### R178 · Ruling
+
+The minimal overlay holds per alias the merged patch of the latest clicks and is cleared when the reply to the newest of them arrives, so a click that cannot be delivered shows nothing afterwards and brings the old strip back.

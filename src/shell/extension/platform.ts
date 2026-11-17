@@ -44,7 +44,6 @@ const aliases: AliasCommands = {
 const changes: ChangeCommands = {
   apply: async (request) => void (await send({ type: 'alias/change', request })),
   dismiss: async (ids) => void (await send({ type: 'changes/dismiss', ids: [...ids] })),
-  markSeen: async (ids) => void (await send({ type: 'changes/seen', ids: [...ids] })),
 };
 
 const icons: IconCommands = {

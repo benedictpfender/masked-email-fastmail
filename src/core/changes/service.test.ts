@@ -749,68 +749,6 @@ describe('dismiss', () => {
   });
 });
 
-describe('markSeen', () => {
-  const failed = { kind: 'disable', patch: { state: 'disabled' }, status: 'failed', at: 1 };
-  const pending = { ...failed, status: 'pending' };
-
-  it('sets seen on a failed record and keeps its other fields', async () => {
-    const { store, service } = setup(seed({ [KEYS.changes]: { a: failed, b: failed } }));
-    await service.markSeen(['a']);
-    expect(await recordsOf(store)).toEqual({ a: { ...failed, seen: true }, b: failed });
-  });
-
-  it('leaves a pending record and an unknown id untouched', async () => {
-    const { store, sets, service } = setup(seed({ [KEYS.changes]: { a: failed, b: pending } }));
-    await service.markSeen(['b', 'zzz']);
-    expect(await recordsOf(store)).toEqual({ a: failed, b: pending });
-    expect(sets).toEqual([]);
-  });
-
-  it('writes nothing when nothing changes', async () => {
-    const seen = { ...failed, seen: true };
-    const { sets, service } = setup(seed({ [KEYS.changes]: { a: seen } }));
-    await service.markSeen(['a']);
-    await service.markSeen([]);
-    expect(sets).toEqual([]);
-  });
-
-  it('writes one set for several ids', async () => {
-    const { store, sets, service } = setup(seed({ [KEYS.changes]: { a: failed, b: failed } }));
-    await service.markSeen(['a', 'b']);
-    expect(sets).toHaveLength(1);
-    expect(await recordsOf(store)).toEqual({
-      a: { ...failed, seen: true },
-      b: { ...failed, seen: true },
-    });
-  });
-
-  it('a later apply for the same alias writes a fresh record without seen', async () => {
-    const { store, client, service } = setup(
-      seed({ [KEYS.changes]: { a: { ...failed, seen: true } } }),
-    );
-    client.updateMaskedEmail.mockResolvedValue('rejected');
-    await service.apply(disable('a'));
-    expect(await recordsOf(store)).toEqual({ a: { ...failed, at: NOW } });
-    expect((await recordsOf(store))['a']).not.toHaveProperty('seen');
-  });
-
-  it('resolves when the store rejects', async () => {
-    const store = createMemoryStore(seed({ [KEYS.changes]: { a: failed } }));
-    const broken: KeyValueStore = {
-      ...store,
-      get: () => Promise.reject(new Error('storage gone')),
-      set: () => Promise.reject(new Error('storage gone')),
-    };
-    const service = createChangeService({
-      store: broken,
-      client: changeClient(),
-      now: () => NOW,
-      lock: createLock(),
-    });
-    await expect(service.markSeen(['a'])).resolves.toBeUndefined();
-  });
-});
-
 describe('hasPending', () => {
   const record = (status: string) => ({ kind: 'disable', patch: {}, status, at: 1 });
   it('is true when any record is pending', async () => {
@@ -959,7 +897,6 @@ describe('the service never throws', () => {
     const service = createChangeService({ store, client: changeClient(), now: () => NOW, lock });
     await expect(service.apply(disable('a'))).resolves.toBeUndefined();
     await expect(service.dismiss(['a'])).resolves.toBeUndefined();
-    await expect(service.markSeen(['a'])).resolves.toBeUndefined();
     await expect(service.reconcile({ deadPage: false })).resolves.toBeUndefined();
   });
 });

@@ -19,6 +19,8 @@ export interface RowsState {
   overlay: Readonly<Record<string, ChangePatch>>;
   /** Per alias id: the copy of the failed record the popup shows; its stored record is dismissed (O60). */
   shown: Readonly<Record<string, ChangeRecord>>;
+  /** The `id@at` of every failure copied in this popup: none is copied twice, even once dropped. */
+  handled: readonly string[];
   /** Per alias id: the state to restore, while the Undo bar is up (R107). */
   undo: Readonly<Record<string, RestoreState>>;
   /** The alias whose "Still getting mail. Delete anyway?" confirmation is open. */
@@ -75,6 +77,7 @@ export function initialRows(): RowsState {
   return {
     overlay: {},
     shown: {},
+    handled: [],
     undo: {},
     confirmId: null,
     held: [],
@@ -152,9 +155,9 @@ function dropCopy(state: RowsState, id: string): RowsState {
 }
 
 /**
- * Copies each failed record of a cached alias whose `id@at` is new, and dismisses it at once: it
- * counts as seen once shown (O60). Drops a copy whose alias left the cache, whose alias has a newer
- * change pending, or whose change landed (the cache holds its patch).
+ * Copies each failed record of a cached alias whose `id@at` this popup has never copied, and
+ * dismisses it at once: it counts as seen once shown (O60). Drops a copy whose alias left the
+ * cache, whose alias has a newer change pending, or whose change landed (the cache holds its patch).
  */
 function recordsChanged(
   state: RowsState,
@@ -165,13 +168,16 @@ function recordsChanged(
   const shown: Record<string, ChangeRecord> = { ...state.shown };
   let changed = false;
   const dismiss: string[] = [];
+  const handled: string[] = [];
   for (const [id, record] of Object.entries(records)) {
-    if (record.status !== 'failed' || cached(id) === undefined || shown[id]?.at === record.at) {
+    const key = `${id}@${record.at}`;
+    if (record.status !== 'failed' || cached(id) === undefined || state.handled.includes(key)) {
       continue;
     }
     shown[id] = record;
     changed = true;
     dismiss.push(id);
+    handled.push(key);
   }
   for (const [id, copy] of Object.entries(shown)) {
     const alias = cached(id);
@@ -182,7 +188,11 @@ function recordsChanged(
   }
   if (!changed) return idle(state);
   return {
-    state: { ...state, shown },
+    state: {
+      ...state,
+      shown,
+      handled: handled.length > 0 ? [...state.handled, ...handled] : state.handled,
+    },
     request: null,
     dismiss: dismiss.length > 0 ? dismiss : NO_IDS,
   };

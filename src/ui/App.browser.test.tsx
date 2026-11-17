@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import type { ChangeRecords } from '../core/changes/types';
-import { KEYS } from '../core/connection/state';
+import { INITIAL_CONNECTION, KEYS } from '../core/connection/state';
 import type { MaskedEmail } from '../core/types';
 import { App } from './App';
 import { PlatformProvider } from './platform';
@@ -11,7 +11,6 @@ import { inRow, makeAlias, makePlatform, rowOf } from './testing/fixtures';
 import { makePng } from './testing/makePng';
 
 const FIRST = 'github.x7p2q';
-const SECOND = 'github.k3m9z';
 
 function failed(kind: 'disable' | 'restore', at: number) {
   const state = kind === 'restore' ? 'enabled' : 'disabled';
@@ -27,7 +26,6 @@ type AppOptions = {
   origin?: string;
   /** The popup's height in px; default 420. */
   height?: number;
-  seenAfterMs?: number;
   barWindow?: string;
   fade?: string;
   /** The mocks write the store like the background (see makePlatform in testing/fixtures). */
@@ -64,7 +62,7 @@ async function mountApp(options: AppOptions) {
   const screen = await render(
     <PlatformProvider platform={fake.platform}>
       <div style={style}>
-        <App seenAfterMs={options.seenAfterMs} />
+        <App />
       </div>
     </PlatformProvider>,
   );
@@ -105,12 +103,11 @@ function twoDeleted() {
   ];
 }
 
-describe('the failure bar in the popup (R121 to R123)', () => {
+describe('the failure bar in the popup (R123, O60)', () => {
   it('a failed record for a row under a collapsed group gives the bar', async () => {
     await renderApp({
       aliases: [makeAlias({ id: 'github.x7p2q' }), makeAlias({ id: 'github.k3m9z' })],
       records: { 'github.x7p2q': failed('disable', 1) },
-      seenAfterMs: 60_000,
     });
     await vi.waitFor(() => {
       expect(stripOf('github.x7p2q')).not.toBeNull();
@@ -122,145 +119,37 @@ describe('the failure bar in the popup (R121 to R123)', () => {
     await expect.poll(barText).toContain(`Couldn’t disable ${FIRST}`);
   });
 
-  it('a failed record for a row on screen gives no bar and is marked seen only after seenAfterMs', async () => {
-    const started = performance.now();
-    const { markSeen, markedAt } = await renderApp({
+  it('a failure for a row in the view shows its strip, no bar, and is dismissed at once', async () => {
+    const { dismiss } = await renderApp({
       aliases: [makeAlias({ id: 'github.x7p2q' }), makeAlias({ id: 'github.k3m9z' })],
       records: { 'github.x7p2q': failed('disable', 1) },
-      seenAfterMs: 600,
     });
+
     await vi.waitFor(() => {
       expect(stripOf('github.x7p2q')).not.toBeNull();
     });
-    expect(markSeen).not.toHaveBeenCalled();
-    expect(barElement()).toBeNull();
-
-    await vi.waitFor(() => {
-      expect(markSeen).toHaveBeenCalledExactlyOnceWith(['github.x7p2q']);
-    });
-
-    expect((markedAt[0]?.at ?? 0) - started).toBeGreaterThanOrEqual(600);
+    expect(dismiss).toHaveBeenCalledExactlyOnceWith(['github.x7p2q']);
     expect(barElement()).toBeNull();
   });
 
-  it('a strip that leaves the screen before seenAfterMs is not marked seen', async () => {
-    const { markSeen } = await renderApp({
-      aliases: [makeAlias({ id: 'github.x7p2q' }), makeAlias({ id: 'github.k3m9z' })],
-      records: { 'github.x7p2q': failed('disable', 1) },
-      seenAfterMs: 1_500,
-    });
-    await vi.waitFor(() => {
-      expect(stripOf('github.x7p2q')).not.toBeNull();
-    });
-
-    await collapseAll();
-    await expect.poll(barText).toContain(FIRST);
-    // Longer than the dwell, which started before the strip left.
-    await sleep(1_600);
-
-    expect(markSeen).not.toHaveBeenCalled();
-  });
-
-  it('a failed record for a row scrolled out of the list gives a bar and no dwell timer until it is scrolled into view', async () => {
-    const aliases = Array.from({ length: 40 }, (_, index) =>
-      makeAlias({ id: `github.a${String(index).padStart(2, '0')}` }),
-    );
-    const { markSeen, markedAt, storage } = await renderApp({
-      aliases,
-      records: {},
-      seenAfterMs: 300,
-    });
-    await vi.waitFor(() => {
-      expect(document.querySelectorAll('li.alias-row').length).toBe(40);
-    });
-    const rows = Array.from(document.querySelectorAll<HTMLElement>('li.alias-row'));
-    const lastId = rows.at(-1)?.dataset.aliasId;
-    if (lastId === undefined) throw new Error('No rows');
-    const list = document.querySelector<HTMLElement>('.alias-list');
-    if (list === null) throw new Error('No list');
-    expect(list.scrollHeight).toBeGreaterThan(list.clientHeight * 2);
-
-    await storage.set({ [KEYS.changes]: { [lastId]: failed('disable', 1) } });
-
-    await expect.poll(barText).toContain('Couldn’t disable');
-    await sleep(500);
-    expect(markSeen).not.toHaveBeenCalled();
-
-    const scrolled = performance.now();
-    list.scrollTo({ top: list.scrollHeight });
-
-    await vi.waitFor(() => {
-      expect(markSeen).toHaveBeenCalledExactlyOnceWith([lastId]);
-    });
-    expect(markedAt).toHaveLength(1);
-    await expect.poll(barElement).toBeNull();
-    expect((markedAt[0]?.at ?? 0) - scrolled).toBeGreaterThanOrEqual(300);
-  });
-
-  it('a failed Restore for a Deleted row under All gives the bar', async () => {
-    await renderApp({
-      aliases: [
-        makeAlias({ id: 'github.x7p2q', state: 'deleted' }),
-        makeAlias({ id: 'github.k3m9z' }),
-      ],
-      records: { 'github.x7p2q': failed('restore', 1) },
-    });
-
-    await expect.poll(barText).toContain(`Couldn’t restore ${FIRST}`);
-    expect(stripOf('github.x7p2q')).toBeNull();
-  });
-
-  it('closing the bar with × marks its ids seen and hides it', async () => {
-    const { markSeen } = await renderApp({
-      aliases: twoDeleted(),
-      records: {
-        'github.x7p2q': failed('restore', 1),
-        'github.k3m9z': failed('restore', 2),
-      },
-    });
-    await expect.poll(barText).toContain('2 changes didn’t save');
-
-    await userEvent.click(page.getByRole('button', { name: 'Dismiss message' }));
-
-    expect(markSeen).toHaveBeenCalledExactlyOnceWith(['github.x7p2q', 'github.k3m9z']);
-    expect(barElement()).toBeNull();
-  });
-
-  it('the bar ending (token 80 ms) marks its ids seen', async () => {
-    const { markSeen } = await renderApp({
-      aliases: twoDeleted(),
-      records: { 'github.x7p2q': failed('restore', 1) },
-      barWindow: '80ms',
-    });
-
-    await vi.waitFor(() => {
-      expect(markSeen).toHaveBeenCalledExactlyOnceWith(['github.x7p2q']);
-    });
-    expect(barElement()).toBeNull();
-  });
-
-  it('a changed set of failures shows the bar again with the new text', async () => {
+  it('closing the bar with × hides it until the set of failures changes', async () => {
     const { storage } = await renderApp({
       aliases: twoDeleted(),
       records: { 'github.x7p2q': failed('restore', 1) },
     });
     await expect.poll(barText).toContain(`Couldn’t restore ${FIRST}`);
+
     await userEvent.click(page.getByRole('button', { name: 'Dismiss message' }));
     expect(barElement()).toBeNull();
 
-    // The background marked the first failure seen and wrote a second one.
-    await storage.set({
-      [KEYS.changes]: {
-        'github.x7p2q': { ...failed('restore', 1), seen: true },
-        'github.k3m9z': failed('restore', 5),
-      },
-    });
+    // The background wrote a second failure.
+    await storage.set({ [KEYS.changes]: { 'github.k3m9z': failed('restore', 5) } });
 
-    await expect.poll(barText).toContain(`Couldn’t restore ${SECOND}`);
+    await expect.poll(barText).toContain('2 changes didn’t save');
   });
 
-  it('a view change dismisses the failures on screen but keeps the ones the bar owes (R128)', async () => {
-    const { dismiss } = await renderApp({
+  it('a view change removes the strips but keeps the failures the bar shows', async () => {
+    await renderApp({
       aliases: [
         makeAlias({ id: 'github.x7p2q', state: 'deleted' }),
         makeAlias({ id: 'github.k3m9z' }),
@@ -269,242 +158,69 @@ describe('the failure bar in the popup (R121 to R123)', () => {
         'github.x7p2q': failed('restore', 1),
         'github.k3m9z': failed('disable', 2),
       },
-      seenAfterMs: 60_000,
     });
     await expect.poll(barText).toContain(`Couldn’t restore ${FIRST}`);
+    expect(stripOf('github.k3m9z')).not.toBeNull();
 
     await userEvent.click(page.getByRole('button', { name: 'Filter and sort' }));
     await userEvent.click(page.getByRole('menuitemradio', { name: /^Active/ }));
 
-    await vi.waitFor(() => {
-      expect(dismiss).toHaveBeenCalledExactlyOnceWith(['github.k3m9z']);
-    });
+    await expect.poll(() => stripOf('github.k3m9z')).toBeNull();
+    expect(rowOf('github.k3m9z')).toBeDefined();
     expect(barText()).toContain(`Couldn’t restore ${FIRST}`);
   });
 
-  it('a strip appearing elsewhere leaves the bar and the on-screen dwell timer alone', async () => {
-    const SEEN_AFTER = 1_500;
-    const elsewhere = (id: string) => makeAlias({ id, forDomain: 'https://example.org' });
-    const { storage, markSeen, markedAt } = await renderApp({
-      aliases: [
-        makeAlias({ id: 'github.x7p2q' }),
-        elsewhere('example.y1'),
-        elsewhere('example.z2'),
-        elsewhere('example.w3'),
-      ],
-      records: {
-        'github.x7p2q': failed('disable', 1),
-        'example.y1': failed('disable', 2),
-      },
-      origin: 'https://github.com',
-      height: 800,
-      seenAfterMs: SEEN_AFTER,
-    });
-    await vi.waitFor(() => {
-      expect(stripOf('example.y1')).not.toBeNull();
-    });
-    // The site group is collapsed: its failure is off screen and owed to the bar.
-    await userEvent.click(page.getByRole('button', { name: /^github\.com/ }));
-    await expect.poll(barText).toContain(`Couldn’t disable ${FIRST}`);
-    const bar = barElement();
-    await sleep(400);
-
-    // Another strip appears in the other group: the set of strips changes.
-    const added = performance.now();
-    await storage.set({
-      [KEYS.changes]: {
-        'github.x7p2q': failed('disable', 1),
-        'example.y1': failed('disable', 2),
-        'example.z2': failed('disable', 3),
-      },
-    });
-
-    await vi.waitFor(
-      () => {
-        expect(markSeen).toHaveBeenCalledWith(['example.z2']);
-      },
-      { timeout: 5_000 },
-    );
-    // A timer that restarted for the added strip would end a full dwell after `added`.
-    const first = markedAt.find((entry) => entry.ids.includes('example.y1'));
-    expect(first).toBeDefined();
-    expect((first?.at ?? Infinity) - added).toBeLessThan(SEEN_AFTER - 200);
-    expect(barElement()).toBe(bar);
-    expect(bar?.isConnected).toBe(true);
-    expect(markedAt.some((entry) => entry.ids.includes('github.x7p2q'))).toBe(false);
-  });
-
-  it('no bar in Settings, and the bar is there after Back', async () => {
-    await renderApp({
-      aliases: twoDeleted(),
-      records: { 'github.x7p2q': failed('restore', 1) },
-    });
-    await expect.poll(barText).toContain(FIRST);
-
+  // Guarantee: decode races
+  it('no bar and nothing dismissed in Settings; after Back the bar shows and the record is dismissed', async () => {
+    const { storage, dismiss } = await renderApp({ aliases: twoDeleted(), records: {} });
     await userEvent.click(page.getByRole('button', { name: 'Settings' }));
     await expect.element(page.getByRole('button', { name: 'Back to aliases' })).toBeVisible();
+
+    // The account is a witness that Settings has read this write.
+    await storage.set({
+      [KEYS.changes]: { 'github.x7p2q': failed('restore', 1) },
+      [KEYS.connection]: {
+        ...INITIAL_CONNECTION,
+        status: 'connected',
+        lastSyncedAt: Date.now(),
+        account: 'witness@fastmail.com',
+      },
+    });
+    await expect.element(page.getByText('witness@fastmail.com')).toBeVisible();
     expect(barElement()).toBeNull();
+    expect(dismiss).not.toHaveBeenCalled();
 
     await userEvent.click(page.getByRole('button', { name: 'Back to aliases' }));
 
     await expect.poll(barText).toContain(`Couldn’t restore ${FIRST}`);
-  });
-});
-
-/** True once a failure strip has been added to the document; observe before rendering. */
-function watchForStrip() {
-  let seen = false;
-  const observer = new MutationObserver((mutations) => {
-    for (const mutation of mutations) {
-      for (const node of mutation.addedNodes) {
-        if (!(node instanceof Element)) continue;
-        if (node.matches('.failure-strip') || node.querySelector('.failure-strip') !== null) {
-          seen = true;
-        }
-      }
-    }
-  });
-  observer.observe(document.body, { childList: true, subtree: true });
-  return {
-    get appeared() {
-      return seen;
-    },
-    stop: () => {
-      observer.disconnect();
-    },
-  };
-}
-
-describe('opening the popup (R121, O41)', () => {
-  const twoRows = () => [makeAlias({ id: 'github.x7p2q' }), makeAlias({ id: 'github.k3m9z' })];
-
-  it('a failed and seen record hides its strip at once and dismisses it', async () => {
-    const watch = watchForStrip();
-    try {
-      const { dismiss } = await renderApp({
-        aliases: twoRows(),
-        records: { 'github.x7p2q': { ...failed('disable', 1), seen: true } },
-        seenAfterMs: 60_000,
-      });
-      await vi.waitFor(() => {
-        expect(dismiss).toHaveBeenCalledExactlyOnceWith(['github.x7p2q']);
-      });
-
-      expect(document.querySelectorAll('li.alias-row')).toHaveLength(2);
-      // Never in the DOM, not even at the first render of the list.
-      expect(watch.appeared).toBe(false);
-      expect(barElement()).toBeNull();
-    } finally {
-      watch.stop();
-    }
+    expect(dismiss).toHaveBeenCalledExactlyOnceWith(['github.x7p2q']);
   });
 
-  it('a failed and unseen record shows its strip and does not dismiss it', async () => {
-    const { dismiss } = await renderApp({
-      aliases: twoRows(),
-      records: { 'github.x7p2q': failed('disable', 1) },
-      seenAfterMs: 60_000,
-    });
-
-    await vi.waitFor(() => {
-      expect(stripOf('github.x7p2q')).not.toBeNull();
-    });
-    expect(dismiss).not.toHaveBeenCalled();
-  });
-
-  it('a record that is unseen and off screen gives the bar on open with a fresh timer', async () => {
-    const started = performance.now();
-    const { dismiss, markSeen, markedAt } = await renderApp({
-      aliases: [
-        makeAlias({ id: 'github.x7p2q', state: 'deleted' }),
-        makeAlias({ id: 'github.k3m9z' }),
-      ],
-      records: {
-        'github.x7p2q': failed('restore', 1),
-        'github.k3m9z': { ...failed('disable', 2), seen: true },
-      },
-      barWindow: '400ms',
-      seenAfterMs: 60_000,
-    });
-
-    await expect.poll(barText).toContain(`Couldn’t restore ${FIRST}`);
-    expect(dismiss).toHaveBeenCalledExactlyOnceWith(['github.k3m9z']);
-    expect(markSeen).not.toHaveBeenCalled();
-
-    // The bar counts as seen when its own window ends, measured from this open.
-    await vi.waitFor(() => {
-      expect(markSeen).toHaveBeenCalledExactlyOnceWith(['github.x7p2q']);
-    });
-    expect((markedAt[0]?.at ?? 0) - started).toBeGreaterThanOrEqual(400);
-  });
-
-  // A view change keeps the failure the bar owes and dismisses the one that was on screen: the
-  // test 'a view change dismisses the failures on screen but keeps the ones the bar owes (R128)'.
-
-  it('a second open after the first open’s dwell timer fired shows no strip and no bar', async () => {
+  // Guarantee: decode races
+  it('a failure recorded while the popup was closed shows on open, is dismissed, and a second open shows nothing', async () => {
+    const twoRows = () => [makeAlias({ id: 'github.x7p2q' }), makeAlias({ id: 'github.k3m9z' })];
     const first = await renderApp({
       aliases: twoRows(),
       records: { 'github.x7p2q': failed('disable', 1) },
-      seenAfterMs: 50,
-      background: true,
-    });
-    await vi.waitFor(() => {
-      expect(first.markSeen).toHaveBeenCalledExactlyOnceWith(['github.x7p2q']);
-    });
-    await vi.waitFor(() => {
-      expect(first.storage.dump()[KEYS.changes]).toMatchObject({
-        'github.x7p2q': { seen: true },
-      });
-    });
-    await first.unmount();
-
-    const watch = watchForStrip();
-    try {
-      const second = await renderApp({
-        aliases: twoRows(),
-        records: {},
-        seenAfterMs: 50,
-        reuse: first,
-      });
-      await vi.waitFor(() => {
-        expect(second.dismiss).toHaveBeenCalledExactlyOnceWith(['github.x7p2q']);
-      });
-      await vi.waitFor(() => {
-        expect(second.storage.dump()[KEYS.changes]).toEqual({});
-      });
-
-      expect(watch.appeared).toBe(false);
-      expect(stripOf('github.x7p2q')).toBeNull();
-      expect(barElement()).toBeNull();
-    } finally {
-      watch.stop();
-    }
-  });
-
-  it('a second open after the popup was closed before the dwell timer fired shows the strip again', async () => {
-    const first = await renderApp({
-      aliases: twoRows(),
-      records: { 'github.x7p2q': failed('disable', 1) },
-      seenAfterMs: 60_000,
       background: true,
     });
     await vi.waitFor(() => {
       expect(stripOf('github.x7p2q')).not.toBeNull();
     });
+    expect(first.dismiss).toHaveBeenCalledExactlyOnceWith(['github.x7p2q']);
+    await vi.waitFor(() => {
+      expect(first.storage.dump()[KEYS.changes]).toEqual({});
+    });
+    // The copy outlives its stored record for as long as this popup is open.
+    expect(stripOf('github.x7p2q')).not.toBeNull();
     await first.unmount();
 
-    const second = await renderApp({
-      aliases: twoRows(),
-      records: {},
-      seenAfterMs: 60_000,
-      reuse: first,
-    });
+    await renderApp({ aliases: twoRows(), records: {}, reuse: first });
 
-    await vi.waitFor(() => {
-      expect(stripOf('github.x7p2q')).not.toBeNull();
-    });
-    expect(second.dismiss).not.toHaveBeenCalled();
-    expect(second.markSeen).not.toHaveBeenCalled();
+    expect(document.querySelectorAll('li.alias-row')).toHaveLength(2);
+    expect(stripOf('github.x7p2q')).toBeNull();
+    expect(barElement()).toBeNull();
+    expect(first.dismiss).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -513,7 +229,6 @@ describe('a held row that still fails (Task 5 review)', () => {
     const { storage, calls } = await renderApp({
       aliases: [makeAlias({ id: 'github.x7p2q' }), makeAlias({ id: 'github.k3m9z' })],
       records: {},
-      seenAfterMs: 60_000,
       fade: '80ms',
     });
     await userEvent.click(page.getByRole('button', { name: 'Filter and sort' }));
@@ -551,7 +266,7 @@ function showButton() {
  * groups were collapsed, then the Deleted filter and a search that finds nothing were set, so the
  * failure is off screen all along.
  */
-async function showSetup(options: { records?: ChangeRecords; seenAfterMs?: number } = {}) {
+async function showSetup(options: { records?: ChangeRecords } = {}) {
   const view = await renderApp({
     aliases: [
       makeAlias({ id: 'github.x7p2q', state: 'deleted' }),
@@ -561,19 +276,18 @@ async function showSetup(options: { records?: ChangeRecords; seenAfterMs?: numbe
     records: options.records ?? { 'github.x7p2q': failed('restore', 1) },
     origin: 'https://github.com',
     height: 800,
-    seenAfterMs: options.seenAfterMs ?? 60_000,
   });
   await expect.poll(barText).toContain('Couldn’t restore');
   for (const toggle of groupToggles()) toggle.click();
   await userEvent.click(page.getByRole('button', { name: 'Filter and sort' }));
   await userEvent.click(page.getByRole('menuitemradio', { name: /^Deleted/ }));
-  // The row is now rendered under a collapsed group: wait for the bar to owe it again, so the
+  // The row is now rendered under a collapsed group: wait for the bar to list it again, so the
   // search below keeps it (R128).
   await vi.waitFor(() => {
     expect(stripOf('github.x7p2q')).not.toBeNull();
   });
   await expect.poll(barText).toContain('Couldn’t restore');
-  // The search finds no Deleted alias, so the failed row is not rendered and the bar still owes it.
+  // The search finds no Deleted alias, so the failed row is not rendered and the bar still lists it.
   await userEvent.fill(page.getByRole('combobox'), 'example');
   await expect.poll(() => document.querySelector('.alias-list__rows')).toBeNull();
   await expect.poll(barText).toContain('Couldn’t restore');
@@ -603,84 +317,10 @@ describe('Show on the failure bar (R124)', () => {
     await expect.poll(barElement).toBeNull();
   });
 
-  it('Show leaves every failed record in storage', async () => {
-    const { dismiss, markSeen } = await showSetup();
-    await expect.poll(barText).toContain(FIRST);
-
-    await userEvent.click(showButton());
-    await expect.poll(() => rowOf('github.x7p2q').dataset.outlined).toBe('true');
-    await sleep(100);
-
-    expect(dismiss).not.toHaveBeenCalled();
-    expect(stripOf('github.x7p2q')).not.toBeNull();
-    // The strip is on screen and its dwell has not run: nothing is marked seen yet.
-    expect(markSeen).not.toHaveBeenCalled();
-  });
-
-  it('Show scrolls the row into view and focuses its Retry', async () => {
-    const aliases = [
-      ...Array.from({ length: 30 }, (_, index) =>
-        makeAlias({ id: `github.a${String(index).padStart(2, '0')}` }),
-      ),
-      makeAlias({ id: 'github.zz', state: 'deleted' }),
-    ];
-    await renderApp({
-      aliases,
-      records: { 'github.zz': failed('restore', 1) },
-      seenAfterMs: 60_000,
-    });
-    await expect.poll(barText).toContain('Couldn’t restore github.zz');
-    const list = document.querySelector<HTMLElement>('.alias-list');
-    if (list === null) throw new Error('No list');
-
-    await userEvent.click(showButton());
-
-    await expect.poll(() => document.activeElement?.className).toContain('failure-strip__retry');
-    expect(document.activeElement?.closest('li')?.dataset.aliasId).toBe('github.zz');
-    expect(list.scrollTop).toBeGreaterThan(0);
-    const strip = stripOf('github.zz')?.getBoundingClientRect();
-    const box = list.getBoundingClientRect();
-    expect(strip?.top).toBeGreaterThanOrEqual(box.top - 1);
-    expect(strip?.bottom).toBeLessThanOrEqual(box.bottom + 1);
-  });
-
-  it('a second Show for the same row scrolls and focuses again', async () => {
-    const aliases = [
-      ...Array.from({ length: 30 }, (_, index) =>
-        makeAlias({ id: `github.a${String(index).padStart(2, '0')}` }),
-      ),
-      makeAlias({ id: 'github.zz', state: 'deleted' }),
-    ];
-    await renderApp({
-      aliases,
-      records: { 'github.zz': failed('restore', 1) },
-      seenAfterMs: 60_000,
-    });
-    await expect.poll(barText).toContain('Couldn’t restore github.zz');
-    const list = document.querySelector<HTMLElement>('.alias-list');
-    if (list === null) throw new Error('No list');
-    await userEvent.click(showButton());
-    await expect.poll(() => document.activeElement?.className).toContain('failure-strip__retry');
-    await expect.poll(() => list.scrollTop).toBeGreaterThan(0);
-    // The strip is on screen now, so nothing is owed any more.
-    await expect.poll(barElement).toBeNull();
-
-    // The strip leaves the screen before its dwell ends, so the bar owes it again.
-    list.scrollTo({ top: 0 });
-    await expect.poll(barText).toContain('Couldn’t restore github.zz');
-    expect(list.scrollTop).toBe(0);
-    await userEvent.click(showButton());
-
-    await expect.poll(() => document.activeElement?.className).toContain('failure-strip__retry');
-    await expect.poll(() => list.scrollTop).toBeGreaterThan(0);
-    expect(rowOf('github.zz').dataset.outlined).toBe('true');
-  });
-
   it('the row Show reveals does not fade although it does not match All', async () => {
     await renderApp({
       aliases: twoDeleted(),
       records: { 'github.x7p2q': failed('restore', 1) },
-      seenAfterMs: 60_000,
       fade: '60ms',
     });
     await expect.poll(barText).toContain(`Couldn’t restore ${FIRST}`);
@@ -702,7 +342,6 @@ describe('Show on the failure bar (R124)', () => {
         'github.k3m9z': failed('restore', 1),
         'github.x7p2q': failed('restore', 2),
       },
-      seenAfterMs: 60_000,
       barWindow: '3s',
     });
     await expect.poll(barText).toContain('2 changes didn’t save');
@@ -730,27 +369,6 @@ describe('Show on the failure bar (R124)', () => {
     await userEvent.click(inRow('github.x7p2q', '.alias-row__chevron'));
 
     await expect.poll(() => rowOf('github.x7p2q').dataset.outlined).toBe('false');
-  });
-
-  it('dismissing its strip removes the outline', async () => {
-    await showSetup();
-    await userEvent.click(showButton());
-    await expect.poll(() => rowOf('github.x7p2q').dataset.outlined).toBe('true');
-
-    await userEvent.click(inRow('github.x7p2q', '.failure-strip__dismiss'));
-
-    await expect.poll(() => document.querySelector('li[data-outlined="true"]')).toBeNull();
-  });
-
-  it('a view change removes the outline', async () => {
-    await showSetup();
-    await userEvent.click(showButton());
-    await expect.poll(() => rowOf('github.x7p2q').dataset.outlined).toBe('true');
-
-    await userEvent.click(page.getByRole('button', { name: 'Filter and sort' }));
-    await userEvent.click(page.getByRole('menuitemradio', { name: /^Active/ }));
-
-    await expect.poll(() => document.querySelector('li[data-outlined="true"]')).toBeNull();
   });
 });
 

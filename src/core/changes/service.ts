@@ -16,8 +16,6 @@ export interface ChangeService {
   apply(request: ChangeRequest): Promise<void>;
   /** Removes the `failed` records of these aliases; a `pending` record is never removed. */
   dismiss(ids: readonly string[]): Promise<void>;
-  /** Marks the `failed` records of these aliases as seen; a `pending` record is never marked. */
-  markSeen(ids: readonly string[]): Promise<void>;
   /** Settles the records against the cache (R106). `deadPage` is true only at background start. */
   reconcile(options: { deadPage: boolean }): Promise<void>;
   /** Whether any record is `pending`. */
@@ -233,27 +231,6 @@ export function createChangeService(deps: {
     }
   }
 
-  async function markSeen(ids: readonly string[]): Promise<void> {
-    try {
-      await lock.run(async () => {
-        const records = await readRecords();
-        const next: ChangeRecords = {};
-        let changed = false;
-        for (const [id, record] of Object.entries(records)) {
-          if (record.status === 'failed' && record.seen !== true && ids.includes(id)) {
-            next[id] = { ...record, seen: true };
-            changed = true;
-          } else {
-            next[id] = record;
-          }
-        }
-        if (changed) await store.set({ [KEYS.changes]: next });
-      });
-    } catch {
-      // Best effort.
-    }
-  }
-
   async function reconcile(options: { deadPage: boolean }): Promise<void> {
     try {
       await lock.run(async () => {
@@ -279,7 +256,6 @@ export function createChangeService(deps: {
   return {
     apply,
     dismiss,
-    markSeen,
     reconcile,
     hasPending,
   };

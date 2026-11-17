@@ -53,8 +53,8 @@ const IDLE: RowState = {
   outlined: false,
   showSeq: 0,
 };
-/** The same object every time, like the rows hook's, so memoised rows can hold. */
-const rowState = (): RowState => IDLE;
+/** A fresh object every time, like the rows hook's: a row's memo compares it by content. */
+const rowState = (): RowState => ({ ...IDLE });
 
 function List({
   aliases,

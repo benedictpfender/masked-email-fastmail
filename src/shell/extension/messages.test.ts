@@ -33,7 +33,6 @@ describe('readMessage', () => {
       },
       { type: 'changes/dismiss', ids: ['a1', 'b2'] },
       { type: 'changes/dismiss', ids: [] },
-      { type: 'changes/seen', ids: ['a1'] },
       { type: 'icons/save', key: 'github.com', favIconUrl: PNG_SOURCE },
     ];
     expect(valid.map((message) => readMessage(message))).toEqual(valid);
@@ -73,9 +72,6 @@ describe('readMessage', () => {
       { type: 'changes/dismiss' },
       { type: 'changes/dismiss', ids: 'a1' },
       { type: 'changes/dismiss', ids: ['a1', 5] },
-      { type: 'changes/seen' },
-      { type: 'changes/seen', ids: { 0: 'a1' } },
-      { type: 'changes/seen', ids: ['a1', 5] },
     ];
     expect(rejected.map((value) => readMessage(value))).toEqual(rejected.map(() => null));
   });
@@ -167,7 +163,7 @@ describe('readMessage', () => {
 describe('send', () => {
   it('passes the message to browser.runtime.sendMessage and resolves with the reply', async () => {
     const spy = stub(() => Promise.resolve('reply'));
-    const message: Message = { type: 'changes/seen', ids: ['a1'] };
+    const message: Message = { type: 'changes/dismiss', ids: ['a1'] };
     await expect(send(message)).resolves.toBe('reply');
     expect(spy).toHaveBeenCalledWith(message);
   });
