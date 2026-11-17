@@ -643,346 +643,211 @@ The prefix limit (64 characters), the note limit (200) and the one prefix patter
 
 ## Step 5 decisions and rulings (row actions)
 
-Plan: `docs/plans/step-5-actions.md` (written 2026-11-12). Built, reviewed and merged into `main` (2026-11-13, O40). Rulings R117 to R120 and open items P20 to P21 below came out of the build.
+Plan: `docs/archive/plans/step-5-actions.md` (written 2026-11-12). Built, reviewed and merged into `main` on 2026-11-13 (458543c, O40). Rulings R117 to R120 and open items P20 and P21 came out of the build.
 
-#### O32 · Owner
+#### O32 · Owner · Step 5 · Amended by O63
 
-Row actions (switch, note, delete, undo, restore) are optimistic through records owned by the background. The background alone writes one `changes` record per alias (the desired patch, the kind of action, `pending` or `failed`, a time); the alias cache holds confirmed values only; the popup shows the cache, then pending records over it, then a short-lived popup overlay for the gap before the background has started the job. The request and its settle run in the background and must work with the popup closed. Kept simple: one record per alias, no sequence numbers, no per-alias worker. Owner: "A probably, but we want this to remain simple. But the request and logic needs to be handled if the extension popup is closed." (2026-11-12)
+Row actions (switch, note, delete, undo, restore) are optimistic through one change record per alias that only the background writes (the desired patch, the kind of action, pending or failed, and a time), while the alias cache holds confirmed values only; the popup shows the cache, the pending records over it, and over those a minimal overlay that holds each alias's latest click until the background replies (O63). The request and its outcome run in the background and complete with the popup closed, and the design stays simple: one record per alias and no sequence numbers.
 
-#### O33 · Owner
+#### O33 · Owner · Step 5 · Amended by O60
 
-A `pending` record found when the background starts belongs to a dead page. After the startup sync it is cleared if the cache already holds the desired value (the change landed) and becomes `failed` otherwise, so the row shows the failure strip with Retry. Nothing is resent automatically. Claude recommended; the owner agreed. (2026-11-12)
+A pending record found when the background starts belongs to a page that died: after the startup sync it is removed if the cache already holds its desired value (the change landed) and becomes failed otherwise, so it shows as a failure with Retry, as its row's strip or as the failure bar (O60). Nothing is resent automatically.
 
-#### O34 · Owner
+#### O34 · Owner · Step 5 · Superseded → O60
 
-In step 5 a `failed` record lives until the user dismisses it, retries it or changes that alias again, until a view change (filter, sort or search), or until `clearToken`; it also goes when a sync shows the server already holds the desired value. It does not go when the popup is reopened: handoff §7's "reopen" rule needs a seen-handshake and moves to step 6. Persisting failures moves the storage half of handoff step 6 into step 5. Claude recommended; the owner agreed. (2026-11-12) **The reopen part is superseded by O41 (built in step 6)** (a failed record is removed on reopen when a popup has already seen it).
+#### O35 · Owner · Step 5 · Superseded → O37
 
-#### O35 · Superseded
+#### O36 · Owner · Step 5 · Superseded → O39
 
-Every background request runs through one FIFO queue: sync, create, change and dismiss. At most one sync waits in the queue. `saveToken` and `clearToken` stay outside it; their existing `isCurrent` guards cover them. This gives one request in flight and latest-wins without a per-alias worker, and removes the sync-versus-create and sync-versus-change races. **Supersedes R79 and R92** (the merge code is deleted) and **amends R95 and O26**: Create waits behind whatever request is running, so on a black-holed network a second Create can wait behind a hung request. Accepted costs: a change waits behind a running request (usually under a second, at most one 12 s timeout), a failure can show up to about 24 s after the click, and a record is written when its job starts. The owner proposed serial requests; asked to choose between the queue and concurrency with a lock, the owner answered "can we keep concurrency simple?", which Claude reads as the queue. To confirm at plan review. (2026-11-12) **Superseded by O37 (2026-11-12):** the owner chose concurrent requests.
+#### O37 · Owner · Step 5 · Active
 
-#### O36 · Superseded
+Row-action requests run concurrently: each alias has at most one change in flight and one waiting, a new change for an alias with one waiting merges into it (the newer value wins per field and the kind is the newer one's), and different aliases, syncs and creates are independent of one another. One short in-memory lock guards every read-modify-write of the cached aliases and the change records, with no request inside it (R115), and a sync's merge also keeps the current cached row of any alias whose row changed while the sync ran (R79).
 
-Step 5 adds no reduced-motion handling: the undo window is 6 s for everyone and the new motion is not adapted to `prefers-reduced-motion`. Existing handling (`tokens.css`, `CreateBar.css`, `Footer.css`, R84) is left as it is. **Conflicts with handoff §10, §13 step 8 and §14**, which expect it; the designer and step 8 decide whether to extend or remove it. Owner: "this is complication we don't need, we don't need to adapt to a reduced motion setting." (2026-11-12) **Superseded by O38 (2026-11-12).**
+#### O38 · Owner · Step 5 · Superseded → O39
 
-#### O37 · Owner
+#### O39 · Owner · Step 5 · Active
 
-Row-action requests run concurrently, not through one queue. Each alias has its own FIFO queue with at most one waiting job: a new change for an alias replaces the waiting job, merging the patches (latest wins per field, the kind is the latest). Different aliases are independent. Sync and create are independent of both. Consistency with sync: one short in-memory lock guards every read-modify-write of `aliases` and `changes` (record write, settle, dismiss, reconcile, create's write, sync's final write; no network inside it), and `mergeSyncResult` (R79) also keeps the current cached row of any alias whose cached row changed since the sync began. **Supersedes O35**; O26 and R95 stand as they were, and R79 and R92 stay. Owner: "concurrent requests seem to make more sense? each alias can have a fifo queue - we could even make queues smarter by overwriting existing requests? but aliases are independent. the only question is how to make sure the sync is consistent"; chose the generalised merge plus the lock over an exclusive sync gate. (2026-11-12)
+Reduced-motion handling stays, with the existing reduced-motion styles and the create failure's reduced path (R84), and the new motion follows it. The undo window is 6 s for everyone: under reduced motion only the Undo bar's shrinking line is hidden, while its animation still runs and expires the bar, and the pause on hover and keyboard focus is unchanged (R118).
 
-#### O38 · Superseded
+#### O40 · Owner · Step 5 · Active
 
-Reduced-motion handling is removed from the project, not just left out of step 5: an extra feature, and the design is settled. Remove the three `@media (prefers-reduced-motion)` blocks (`tokens.css`, `CreateBar.css`, `Footer.css`), the tokens only they use (`--t-create-failure-reduced`, `--t-create-failure-delay`) and the `--t-quick: 0s` override, and the reduced-motion comments. The undo window is 6 s for everyone. **Supersedes O36 and the reduced-motion clause of R84; conflicts with handoff §10, §11/§14 ("with reduced motion") and §13 step 8**, which the plan amends. Owner: "is reduced motion handling part of accessibility. feels like an extra feature that we should move [remove] entirely for simplicity at the moment. we have a settled design, we shouldn't need to adapt it". Claude's answer: it is an accessibility feature (WCAG animation from interactions, vestibular disorders); removing it is the owner's call. (2026-11-12) **Superseded by O39 (2026-11-12).**
-
-#### O39 · Owner
-
-Reduced-motion handling stays: the existing `@media (prefers-reduced-motion)` blocks, tokens and R84's reduced path are kept, and the new motion in step 5 follows them. The undo window is 6 s for everyone; under reduced motion only the shrinking line on the Undo bar is hidden (the animation still runs, so it still expires the bar), and pausing on hover and focus is unchanged. **Supersedes O38** (and O36). Owner: "seems like reduced motion doesn't add much code. keep it". The undo-line detail is Claude's reading of that, reusing the earlier recommendation. (2026-11-12)
-
-#### O40 · Owner
-
-The step 5 popup-open slowdown (P20: 500 aliases, median 110 ms against 94.7 ms, about 10 ms over the 100 ms target) is accepted for now and kept as a future consideration; it is not slow enough to matter yet. Step 5 is merged into `main` with it. Owner: "merge and add to future considerations. it's not slow enough to matter right now." (2026-11-13)
+The step 5 popup-open slowdown (P20), a median of 110 ms with 500 aliases against the 100 ms target, is accepted for now and kept as a future consideration, because it is not slow enough to matter yet; step 5 was merged with it.
 
 ### Step 5 rulings
 
-#### R102 · Ruling
+#### R102 · Ruling · Step 5 · Active
 
-The popup does not use React's `useOptimistic` (handoff §2, §16 name it). The optimistic state is a plain pure reducer in `src/core/changes/rows.ts`.
+The popup does not use React's `useOptimistic` hook, although handoff §2 and §16 name it: the optimistic state is a plain pure reducer in core, because the truth arrives through storage changes rather than through the action's promise, and the hook would flash the old value between the reply and the stored record.
 
-- **Why:** `useOptimistic` reverts when its async action ends, but the truth arrives through `storage.onChanged`, not the action's promise, so it would flash the old value between the ack and the stored record.
-- **Cost if wrong:** A reducer to write and test; the handoff line is amended.
+#### R103 · Ruling · Step 5 · Amended by R176
 
-#### R103 · Amended by R176
+Each alias has at most one change record, which only the background writes and always under the state lock (its kind, its patch of the state enabled, disabled or deleted and of the note, pending or failed, and a time); it holds the alias's newest desired state, a change waiting behind the one in flight included, is written before anything is sent, and leaves out only a change already sent under an earlier token (R176). When a change ends, its outcome is one storage write, decided after checking that the token is still the one it was sent with: a success caches the confirmed row and removes the record, a failure with nothing waiting marks the record failed and leaves the cache as it was, and clearing the token removes every record.
 
-The key `changes` is `Record<aliasId, { kind, patch, status, at }>` with `patch` limited to `state` (`enabled`, `disabled` or `deleted`) and `description`. Only the background writes it, always while holding the state lock (O37). A change job writes its record when it starts, sends the update, then writes the confirmed row and removes the record (success), or sets `status: 'failed'` and leaves the cache unchanged (failure), in one `store.set`, after checking the token is still the one it started with. A change still waiting behind its alias's running job has no record. `SCHEMA_VERSION` stays 1; `clearToken` removes the key.
+#### R104 · Ruling · Step 5 · Amended by R178
 
-- **Why:** One writer and the lock mean no read-modify-write race (O37). One `set` means a popup never sees the cache and the record disagree.
-- **Cost if wrong:** A change queued behind a long request shows only in the popup overlay: a popup reopened in that wait shows the old value until the job starts.
+What the popup shows for an alias is its overlay patch if it has one, else the patch of its pending record, else the cached row; a failed record changes nothing in the row, and the counts, the groups, the filter and the search all use this effective list. The overlay holds per alias the merged patch of its latest clicks, the newest value winning per field, and is cleared only when the reply to the newest of them arrives, so an older click's reply leaves it alone, a switch followed by a note on the same row shows both, and a click that cannot be delivered leaves no change shown and brings back any strip the row had (R178).
 
-#### R104 · Amended by R178
+#### R105 · Ruling · Step 5 · Amended by R172
 
-What the popup shows for an alias: the overlay patch if there is one, else the patch of its `pending` record, else the cache row; a `failed` record changes nothing in the row (the cache already holds the last confirmed value) and drives the strip. Counts, groups, filter and search all use this effective list. A new request for an alias merges its patch into the alias's overlay entry per field, the newest value winning, and takes a new token (like the background's merge, R116), so a switch followed by a note on the same row shows both until the replies are in, and the older job's reply leaves the entry alone. The overlay entry is dropped when the background replies that the job with the entry's newest token has ended, or when the message cannot be delivered (the row then simply reverts, with no strip).
+A row action reaches the background as a change message (the alias, the kind and the patch), answered when the job that carries it ends, and failures are removed with a dismiss message that touches only failed records; the background checks only that the fields it reads have the right types (R172), and Retry sends the failure's recorded kind and patch as a new change. After a failed change the background starts the ordinary sync and then the reconcile without waiting for them, as after a failed create (R80), so the reply is not held up.
 
-- **Why:** One rule for every surface.
-- **Cost if wrong:** A reply that outruns the storage events can show the old value for one frame.
+#### R106 · Ruling · Step 5 · Active
 
-#### R105 · Ruling
+The reconcile is pure and runs under the lock at background start (after the startup sync) and after every sync the background runs, a failed change's sync included: it removes a failed record whose patch the cached row already holds and any record whose alias is no longer cached, and at background start only it also removes a pending record whose patch the cache holds and marks the other pending records failed (O33). One rule so covers a timed-out change that did land, a page that died and a change made in Fastmail's web app.
 
-Messages: `alias/change { id, kind, patch }` (reply when the job ends) and `changes/dismiss { ids }` (removes only records that are `failed`). Strict guards: the patch must fit the kind (`enable`, `restore`: state enabled; `disable`: disabled; `delete`: deleted; `undo`: enabled or disabled; `note`: description, 0 to 200 characters), no other keys, a non-empty id. Retry sends the recorded kind and patch as a new `alias/change`. After a failed change the background starts the ordinary sync (R80, not awaited) and then the reconcile.
+#### R107 · Ruling · Step 5 · Active
 
-- **Why:** The background sends these on to Fastmail, so anything unexpected is dropped, as for create.
-- **Cost if wrong:** Two more message types.
+Undo (O6): Delete sends a delete and the row shows the Undo bar, remembering in the popup only the state it had (enabled or disabled); Undo sends that state as an undo even while the delete is still waiting or in flight, because an alias's changes keep their order (R116), and the bar goes at once. If the delete fails the row is a normal card again with "Couldn’t delete", if the undo fails it is a Deleted card with "Couldn’t undo", Restore from the Deleted filter sends a restore to enabled, and the bar lives only in the popup that deleted, so after a reopen the alias is simply Deleted (handoff §19).
 
-#### R106 · Ruling
+#### R108 · Ruling · Step 5 · Amended by R125
 
-`reconcile(records, aliases, { deadPage })` is pure. A `failed` record whose patch the cached row already holds is removed. With `deadPage` (background start only) a `pending` record is removed if the cache holds its patch and becomes `failed` otherwise. It runs after the startup sync, after every sync and after a failed change, under the lock.
+Each row the user acts on is held: it stays in the list although it no longer matches the filter or the search, until the view changes (filter, sort or search), the popup closes or its fade ends (R125), and the counts in the funnel menu and the group headers leave held-only rows out, so they update at once (handoff §6). An expired Undo bar releases its row at once.
 
-- **Why:** One rule covers a timeout that did land (R80's case), a dead page (O33) and a change made in Fastmail's web app.
-- **Cost if wrong:** A dead-page change that landed after a failed sync shows a strip until Retry.
+#### R109 · Ruling · Step 5 · Active
 
-#### R107 · Ruling
+Focus: after Delete on a quiet alias it goes to Undo, after Undo to the row's copy target, after Cancel in the delete question back to Delete, after Delete anyway to Undo and after Restore to the copy target; when an Undo bar expires with focus inside it, focus moves to the next shown row's copy target, else the previous one's, else the search field. A note edit ends as in the Create panel: Enter and Esc return focus to the note button, and blur leaves it where the user moved it.
 
-Undo (O6). Delete sends `delete`; the row shows the Undo bar and remembers the state it had (`enabled` or `disabled`) in the popup only. Undo sends `undo` with that state, even while the delete is still queued (FIFO keeps the order). The bar goes away at once. If the delete fails, the row is a normal card again with "Couldn’t delete". If the undo fails, the row is a Deleted card with "Couldn’t undo". Restore from the Deleted filter sends `restore` (enabled). The bar lives only in the popup that deleted (handoff §19): after a reopen the alias is simply Deleted.
+#### R110 · Ruling · Step 5 · Active
 
-- **Why:** O6 and handoff §19.
-- **Cost if wrong:** None significant.
+"Mail in the last 7 days" (handoff §8) means at most 7 × 24 hours between the last mail and now: a last-mail date in the future or one that does not parse counts as recent, the safe side for the delete question, and an alias with no mail is quiet.
 
-#### R108 · Ruling
+#### R111 · Ruling · Step 5 · Active
 
-Held rows. Each row the user acts on is held: it stays in the list although it no longer matches the filter or search, until the view changes (filter, sort or search) or the popup closes. Counts in the funnel menu and in the group headers are computed without held-only rows, so they update at once (handoff §6). The fade and its timers are step 6; step 5 holds without fading. An expired undo bar releases its row at once.
+The row note editor is its own small component, not the Create panel's line editor, which cannot tell Esc (cancel) from Enter (save) and is that panel's 34 px line where the row field is 30 px: Enter and blur save, Esc cancels, the text is trimmed, an unchanged note sends nothing, and the field takes at most 200 characters with a counter from 180. Deleted rows show the note as plain text, the note button's accessible name follows R90 ("Edit note: <text>"), and whether a real Esc in the real toolbar popup reaches the field first is unverified (P15).
 
-- **Why:** Handoff §6 forbids the list jumping; O16 puts the fade in step 6.
-- **Cost if wrong:** Between steps 5 and 6 a disabled row stays visible under the Active filter until the view changes.
+#### R112 · Ruling · Step 5 · Amended by R118
 
-#### R109 · Ruling
+The undo window is a 6 s animation of the Undo bar's 2 px line whose end expires the bar, so there is one timer in one place; it pauses while the bar is hovered or keyboard focus is inside it (R118), UI tests shorten it, and under reduced motion the line is hidden while the animation and the 6 s window stay (O39).
 
-Focus. After Delete on a quiet alias focus goes to the Undo button. After Undo it goes to the row's copy target. When the bar expires while focus is inside it, focus moves to the next row's copy target, else the previous row's, else the search field. Cancel in the confirm returns focus to the Delete button; Delete anyway goes to the Undo button. After Restore it goes to the row's copy target. A note edit ends as in the Create panel: Enter and Esc return focus to the note button, blur does not.
+#### R113 · Ruling · Step 5 · Amended by R177
 
-- **Why:** A control that unmounts must not strand focus on the page.
-- **Cost if wrong:** Covered by the UI tests.
+A failed row shows a strip with the role of an alert, reading "Couldn’t enable", "Couldn’t disable", "Couldn’t delete", "Couldn’t save note", "Couldn’t restore" or "Couldn’t undo", with a quiet red Retry and an × named "Dismiss message". The strip reads the popup's copy of the failure, whose stored record was removed when it was first shown (R177): × or using the row (the chevron, the copy target, starting a note edit) drops the copy, a new request for the row hides the strip and drops it once the new change is pending, and a failure whose alias still has a click waiting for its reply shows only once that reply arrives (R179).
 
-#### R110 · Ruling
+#### R114 · Ruling · Step 5 · Amended by R170 and R171
 
-"Mail in the last 7 days" (handoff §8) is `now - lastMessageAt <= 7 * 24 h`. A `lastMessageAt` in the future or that does not parse counts as recent; no mail is quiet.
+The row-action e2e is its own script against the fake Fastmail, sharing the e2e helpers (R170), and covers what the harness cannot: real pointer clicks, the update bodies the fake receives, a change made with the popup closed before the reply, a failure with Retry, and a burst of clicks on one alias, whose "last click wins" check cannot tell with three alternating clicks; the dead-page wake and a sync overlapping a change are node tests only, and a real Esc in the note editor is not e2e-driven (R171, P15). At the end of step 5 every check of the three e2e scripts passed except the list script's 500-alias timing (R120), and the counts are in the measurements archive.
 
-- **Why:** The confirm is the safe side; the prototype rounds to whole days.
-- **Cost if wrong:** An unparseable date asks once more than needed.
+#### R115 · Ruling · Step 5 · Active
 
-#### R111 · Ruling
+The state lock runs each call after every earlier one has finished, one at a time, and a failure reaches only its own caller; it is created once in the background, shared by every service that writes the cached aliases, the change records or the saved icons (R135), and held only around storage reads and writes, never around a request, and startup does not take it because it runs before any request. Saving and clearing the token take it only around the storage writes of their outcome, never around the token check's requests, so a settle in flight finishes first and a later one finds the token changed and writes nothing, and nothing that holds the lock saves or clears the token, so they cannot deadlock.
 
-The row note editor is a new small component, not `EditableLine`. Enter and blur save, Esc cancels, the value is trimmed, an unchanged note sends nothing, and the input has `maxLength` 200 with a counter from 180. Deleted rows show the note as text (as the prototype does). The text button's accessible name follows R90 ("Edit note: <text>").
+#### R116 · Ruling · Step 5 · Amended by R176
 
-- **Why:** `EditableLine` cannot tell Esc (cancel) from Enter (save), and its box is the Create panel's 34 px line (R86) where the row field is 30 px (handoff §5.1).
-- **Cost if wrong:** Two editors with the same Enter/Esc/blur/IME guards.
+An alias has at most one change in flight and one waiting: a new change for an alias with one waiting merges into it (the state and the note each replaced by the newer value, the kind taken from the newer change) and is answered when the merged change ends, a change in flight is never cancelled, and Delete then Undo before the delete was sent sends only the Undo. When the change in flight ends, only the waiting change is sent next, with the token stored at that moment, and it is dropped with its record when there is no token or its alias left the cache; a failure with a change waiting leaves the waiting one pending without the failed field (R176).
 
-#### R112 · Ruling
+#### R117 · Ruling · Step 5 · Active
 
-The undo window is a CSS animation of the `--t-undo` token (6 s) on the bar's 2 px line. `animation-play-state` pauses while the bar is hovered or has focus inside; `animationend` expires it. UI tests override the token with a few milliseconds. Under `prefers-reduced-motion` the line is hidden but the animation and the 6 s window stay (O39). **Amended by R118:** the pause is for hover and for keyboard focus (`:focus-visible`), not for any focus inside the bar.
+The delete question "Still getting mail. Delete anyway?" is a visually hidden alert in the expanded footer, because handoff §11 requires the alert and §5.1 forbids visible extra warning text: the visible signal is the yellow Last mail line, as in the prototype.
 
-- **Why:** One timer in one place, correct pause behaviour for free (O39).
-- **Cost if wrong:** The window is not available to a screen reader that never focuses the bar; Restore still works afterwards.
+#### R118 · Ruling · Step 5 · Active
 
-#### R113 · Ruling
+The Undo line pauses while the bar is hovered or while an element inside it shows keyboard focus, not for any focus inside it, so a pointer user's bar expires 6 s after the click unless hovered, although R109 moves focus to Undo, and a keyboard user's bar waits until focus leaves it. Handoff §5.1's "the line pauses while the pointer or focus is on it" is kept for keyboard focus, whose selector Firefox 140, the minimum, supports.
 
-Strips: the texts are "Couldn’t enable", "Couldn’t disable", "Couldn’t delete", "Couldn’t save note", "Couldn’t restore", "Couldn’t undo"; a quiet red Retry and an × named "Dismiss message"; `role="alert"`. Using the row (switch, chevron, copy, note, delete) replaces or dismisses the strip. A dismiss hides the strip at once in the popup and removes the record through `changes/dismiss`.
+#### R119 · Ruling · Step 5 · Amended by R178
 
-- **Why:** Handoff §7 and the prototype; "enable" is not in §7 but needs a text.
-- **Cost if wrong:** None significant.
+Row behaviours the build chose: (1) a retried delete shows the Undo bar again while the popup still remembers the state before the delete, because a failed delete does not forget it and the bar shows only while the row is shown as deleted, and after a reopen a Retry of the failed delete gives a plain Deleted card (handoff §19); (2) a request in flight hides the row's strip, and one that cannot be delivered brings it back (R178); (3) using a row (the switch, Restore, Retry or a note edit) closes an open delete question, and so does a Delete on another row, but an Undo bar expiring on another row does not. (4) The row keeps its expanded state through the Undo bar, so after Undo an expanded row comes back expanded and a row still shown after its bar expired un-undone is an expanded Deleted card; (5) the Undo bar is as tall as the collapsed card less its borders, not the prototype's about 40 px, so the list does not jump (handoff §6), and its colours use the nearest tokens rather than the prototype's one-off greys.
 
-#### R114 · Ruling
+#### R120 · Ruling · Step 5 · Active
 
-Step 5's e2e is a new script, `spikes/e2e_popup_actions.py` (Marionette port 2855), against the existing fake Fastmail extended with a `MaskedEmail/set` `update` branch. It covers what the harness cannot: real pointer clicks, the update bodies the fake receives, a change made and the popup closed before the reply, and a failure with Retry, and a burst of clicks on one alias (the waiting request is replaced). The dead-page wake and a sync overlapping a change are node tests only. The helpers are copied a third time (P16 candidate 7 stays parked). Measured at 7838176 (2026-11-12): `e2e_popup_actions.py` 83 PASS, 0 FAIL, 0 SKIP; `e2e_popup_create.py` 149 PASS, 0 FAIL, 1 SKIP (its own Esc skip); `e2e_popup_list.py` 71 PASS, 1 FAIL (the 500-alias timing, R120), 2 SKIP (its own). Two limits: it checks Esc in the note editor in a tab, because a real Esc closes the real popup first (R99, P15), and its "last click wins" burst check does not discriminate with three alternating clicks (deferred, minor).
-
-- **Why:** Owner: keep it uncomplicated; the logic is in core.
-- **Cost if wrong:** Two paths are not exercised in a real extension.
-
-#### R115 · Ruling
-
-The state lock is `createLock()` in `src/core/lock.ts`: `run(fn)` runs `fn` after every earlier call has finished, one at a time, and a rejection reaches only its own caller. It is created once in the background and injected into the change service, the create service and the connection service. Held only around storage reads and writes, never around a network request. `startup` does not take it: it runs before any request. `saveToken` and `clearToken` take it around their store writes only (the `remove` and `set` calls of the token, session, aliases, unseen marker and change records, and the connection record), never around the token check's requests; so a settle in flight finishes first, and a settle that comes later finds the token changed (its token check is inside the lock) and writes nothing. Nothing that holds the lock calls either of them, so they cannot deadlock.
-
-- **Why:** Concurrent jobs interleave at every `await`; without it two read-modify-writes of `aliases` can lose an update (P13 is one such window).
-- **Cost if wrong:** Three services take one more dependency.
-
-#### R116 · Amended by R176
-
-Per-alias queue (`createAliasQueues()` in `src/core/changes/queues.ts`): an alias has at most one running and one waiting job. A new request for an alias with a waiting job merges into it (`description` and `state` each replaced by the newer value, the kind taken from the newer request) and its caller gets the merged job's completion; with no waiting job it becomes the waiting job (or runs at once if none is running). A running job is never cancelled. A request that merges away a whole earlier intent is still correct: Delete then Undo before the delete started sends only the Undo.
-
-- **Why:** Latest-wins without sending requests that would be overwritten at once.
-- **Cost if wrong:** A failure strip names the latest kind even if the failed request also carried an earlier field.
-
-#### R117 · Ruling
-
-The delete confirm question ("Still getting mail. Delete anyway?") is a visually hidden `role="alert"` in the expanded footer. The visible signal is the yellow Last mail line (handoff §5.1); there is no extra warning text.
-
-- **Why:** Handoff §5.1 forbids visible extra warning text; handoff §11 requires the alert. The prototype does the same.
-- **Cost if wrong:** A sighted user who misses the highlight has no text explaining why Delete asked. One CSS and test change makes it visible.
-
-#### R118 · Ruling
-
-**Amends R112.** The Undo line pauses while the bar is hovered, or while a `:focus-visible` element is inside it (`:has(:focus-visible)`), not on `:focus-within`. A pointer user's bar expires 6 s after the click unless hovered; a keyboard user's bar stays until focus leaves it. Firefox 140 is the minimum, so `:has` is available. Handoff §5.1 ("The line pauses while the pointer or focus is on it") is kept for keyboard focus.
-
-- **Why:** R109 moves focus to Undo after Delete. With `:focus-within` that focus paused the line, so after a pointer Delete the bar never expired (found by the real-popup e2e).
-- **Cost if wrong:** A screen-reader or switch user who never gets `:focus-visible` on the bar sees it expire after 6 s; Restore still works afterwards.
-
-#### R119 · Amended by R178
-
-Row behaviours the build chose. (1) A retried delete shows the Undo bar again while the reducer's `undo[id]` entry survives (a failed delete does not clear it; the bar renders only while the displayed alias is `deleted`); after a popup reopen, Retry of a persisted failed delete gives a plain Deleted card with no bar (handoff §19). (2) A request in flight hides that row's failure strip (`hidden`, cleared by the next send); a rejected send brings the old strip back. (3) Using a row (switch, restore, retry, note edit) closes an open delete confirm, a Delete on another row included (`deleteNow` clears `confirmId`); an Undo bar expiring on another row does not. (4) After Undo an expanded row comes back expanded; a row whose bar expired un-undone is an expanded Deleted card under the All filter. (5) The Undo bar is as tall as the collapsed card (the row height less the borders), not the prototype's about 40 px, so the list does not jump when a row turns into the bar (handoff §6); its colours use the nearest tokens, not the prototype's one-off greys.
-
-- **Why:** The handoff and the plan are silent on these; each is the smallest rule that keeps the row consistent with R104, R107 and R113.
-- **Cost if wrong:** Small visual differences from a designer's expectation; none loses data. Known limits are in P21.
-
-#### R120 · Ruling
-
-Step 5 makes the popup open slower, and the plan reports it instead of fixing it (O23). Measured with `spikes/e2e_popup_list.py`, 500 aliases, median open-to-first-paint, interleaved, step 4 merge `b978d97` against step 5 HEAD, three pairs: 92/109, 96/112, 96/109 ms (means 94.7 and 110.0 ms). Every pair is 13 to 17 ms slower, so it is not machine load. The popup chunk grew from 491.20 to 502.06 kB and the `storage` chunk from 6.71 to 8.68 kB. The cause is not profiled (probably per-row render work). Owner decision in P20.
-
-- **Why:** O23 says report rather than optimise; an optimisation without a profile would be a guess.
-- **Cost if wrong:** The popup misses the 100 ms target by about 10 ms until the owner decides.
+Step 5 made the popup open slower, and the plan reported it instead of fixing it (O23): with 500 aliases against the 100 ms target, step 5 was slower than step 4 in every interleaved pair and missed the target, the cause is not profiled, and the owner accepted it for now (O40, P20); the figures are in the measurements archive.
 
 ### Step 5 known gaps
 
-#### P18
+#### P18 · Gap · Step 5 · Partly closed
 
-Known limits of step 5 as designed: (1) the failure bar for a row that is not on screen, its 9 s timer, "Show", the fade and the "reopen" rule are step 6, so a failed Restore is invisible until the Deleted filter is chosen; (2) a failure strip persists across reopens until dismissed (O34); (3) a record is written when its job starts, so a change queued behind a long request is invisible to a reopened popup (R103); (4) sync consistency rests on the rule "a cached row that changed during the sync was touched by a change" (O37): a change whose patch equals the cached value is a harmless no-op, and a timed-out change that did land after the sync read is repaired by the failure sync and R106. **Items 1 and 2 are closed by step 6 (O41, R121 to R125, R128); item 3 is closed by R176; item 4 stays.**
+Of step 5's known limits as designed, the first three are closed: the failure bar for a row that is not shown, Show, the fade and handoff §7's reopen rule came with step 6 (R123, R124, R125), a failure is now shown once and does not come back after a reopen (O60, R177), and a change waiting behind a long request is in its alias's record from the start (R176). Still parked: sync consistency rests on the rule that a cached row that changed during a sync was touched by a change (O37), so a change whose patch equals the cached value is a harmless no-op, and a timed-out change that landed after the sync's read is repaired by the failure sync and the reconcile (R106).
 
-- **Status:** Parked (the owner accepted items 1 to 3 as first listed; the first plan's items 4 and 5 were superseded by O37 and O39, and item 4 above comes from O37)
+#### P19 · Gap · Step 5 · Open
 
-#### P19
+The live account has confirmed only deleted to enabled and the rejection of enabled to pending (the spike report, §3); enable, disable, delete and clearing a note through Fastmail's update are unverified against live Fastmail. Open: the owner's live check should include one switch, one note edit (clearing it too), one delete and one restore.
 
-The live account has confirmed only deleted to enabled and the rejection of enabled to pending (`spikes/REPORT.md` §3). Enable, disable, delete and clearing a description through `MaskedEmail/set` update are unverified against live Fastmail.
+#### P20 · Gap · Step 5 · Parked
 
-- **Status:** Open: the owner's live check should include one switch, one note edit (including clearing it), one delete and one restore
+With 500 aliases the popup has opened over the 100 ms target since step 5, which made it slower than step 4 for a cause that is not profiled (R120); the owner accepted it for now (O40), step 6 added no time that could be told from noise (R134), and step 7's open time is P25. Parked as a future consideration: profile the row render when the open time starts to matter, or virtualise the list, which O23 ruled out for now; the figures are in the measurements archive.
 
-#### P20
+#### P21 · Gap · Step 5 · Partly closed
 
-Popup open time with 500 aliases is about 15 ms slower than before step 5: median 110.0 ms against 94.7 ms (R120), over the 100 ms target by about 10 ms; popup chunk 502.06 kB (P8). The cause is not profiled.
-
-- **Status:** Parked: future consideration (O40): profile the row render when the open time starts to matter, or virtualise (O23 ruled that out for now); re-measured after step 6 in R134
-
-#### P21 · Parked
-
-Known limits of the row wiring (R119): (a) focus is stranded on `body` if a delete fails while focus is on the Undo button (a short effect in `AliasRow` would restore it to the copy target; a candidate for step 8, the accessibility pass); (b) a stale `undo[id]` shows an unexpected Undo bar if a failed delete (for example a timeout) actually landed later. **Item (a) is closed by step 6 (O42, R127, R132); (b) and (c) stay parked.**
+Of the known limits of the row wiring (R119), (a), focus stranded on the page body when a delete fails while focus is on Undo, is closed by step 6 (O42, R127). Still parked (O42): (b) a remembered pre-delete state shows an unexpected Undo bar if a failed delete, a timeout for example, landed after all, which conflicts with R119 (1); and (c) a failed change's strip is lost once a later change for the same alias is pending, and a change that fails while another waits leaves no failure at all (R176, R177), which would need several records per alias, against O32.
 
 ## Step 6 decisions and rulings (failure bar, row fade, seen-handshake)
 
-Plan: `docs/plans/step-6-failure-bar.md` (written 2026-11-13). Built and reviewed on `step-6-failure-bar`; merged into `main` on 2026-11-13 (e2f158d). Rulings R129 to R134 and open items P22 and P23 below came out of the build. Owner decisions O41 to O45 (O41 and O42 asked one at a time; O43 to O45 are the owner's review of the plan); the rulings follow from them, the handoff and the prototype.
+Plan: `docs/archive/plans/step-6-failure-bar.md` (written 2026-11-13). Built and reviewed on `step-6-failure-bar`; merged into `main` on 2026-11-13 (e2f158d). Rulings R129 to R134 and open items P22 and P23 came out of the build; the owner asked O41 and O42 one at a time, and O43 to O45 are the owner's review of the plan. The seen-handshake was replaced in simplification batches 12 and 13 (O60).
 
-#### O41 · Superseded by O60
+#### O41 · Owner · Step 6 · Superseded → O60
 
-The seen-handshake (handoff §7's reopen rule, O34) is a `seen` flag on the failed `changes` record. The popup sets it through a new `changes/seen { ids }` message; the background stays the only writer of `changes`. A reopened popup removes the `failed` + `seen` records (the existing `changes/dismiss`); a view change removes the failed records except those the bar owes (**amended by O43 and R128**: it first removed only `seen` ones). Rejected: a popup-written `failuresSeen` key (a second writer, cleanup of stale ids, a race with reconcile) and no handshake at all (it drops handoff §7's "failure while the popup is closed" rule, so a failed Restore with the popup closed would be lost). Claude recommended A; the owner chose it. **Supersedes O34's reopen part.** (2026-11-13)
+#### O42 · Owner · Step 6 · Active
 
-#### O42 · Owner
+Of the three row-wiring limits in P21, step 6 fixes only (a), the focus stranded on the page body after a delete fails while focus is on Undo; (b), a stale Undo bar when a failed delete lands later, and (c), a failed change's strip lost to a later change for the same alias, stay parked, because (b) conflicts with R119 (1), where Retry of a failed delete shows the Undo bar again, and (c) needs several records per alias, against O32.
 
-Of the three P21 limits step 6 fixes only (a): the focus stranded on `body` after a delete fails while focus is on Undo. (b) a stale Undo bar when a failed delete lands later and (c) a failed change's strip lost when a later change for the same alias succeeds stay parked: (b) conflicts with R119 (1), where Retry of a failed delete shows the Undo bar again, and (c) needs several records per alias, against O32. Claude recommended it; the owner chose it. (2026-11-13)
+#### O43 · Owner · Step 6 · Superseded → O60
 
-#### O43 · Superseded by O60
+#### O44 · Owner · Step 6 · Active
 
-A failure strip counts as seen only after a timeout (9 s on screen), not the moment it appears, so a popup closed early shows it again on the next open. The 9 s is Claude's (the bar's own `--t-failure-bar`). A view change then dismisses every failed record except those the bar owes (R128), so it no longer reads `seen`. Owner: "strips should only count as seen after timeout (not immediately)". Amends O41's view-change rule and the immediate seen mark of Claude's first plan. (2026-11-13)
+The e2e has no check that waits for a step 6 timer (the row fade and the failure bar's 9 s; the seen dwell went with O60): those are UI tests with shortened tokens, because tests must not take an excessive time.
 
-#### O44 · Owner
-
-The step 6 e2e has no check that waits for a timer (the fade, the 9 s bar, the 9 s dwell): those are UI tests with shortened tokens. Owner: "we can't make test take excessive amounts of time". Claude read "face checks" as the fade checks and dropped every timed check. (2026-11-13)
-
-#### O45 · Superseded by O60
-
-"Not on screen" includes a rendered row that is scrolled out of view, so the popup keeps the IntersectionObserver (R122). Claude recommended it over deriving "on screen" from the view alone, which would let a scrolled-out failure be marked seen unseen; the owner agreed. (2026-11-13)
+#### O45 · Owner · Step 6 · Superseded → O60
 
 ### Step 6 rulings
 
-#### R121 · Superseded by O60
+#### R121 · Ruling · Step 6 · Superseded → O60
 
-Seen rules (revised after review, O43). A record is unseen when it has no `seen` field (a step 5 record is unseen). `changes/seen` and `changes/dismiss` touch only `failed` records; a new change for the alias writes a fresh record without `seen`. A strip counts as seen after it has been on screen (R122) for 9 s (`SEEN_AFTER_MS`, the bar's own 9 s): an on-screen unseen id has a timer that leaving the screen, unmounting or closing the popup cancels, and when it fires the popup sends `changes/seen`; a bar counts as seen when it ends (9 s) or is closed with × (~~or is followed with Show~~; **amended by R130**: Show marks nothing, the target's strip counts through its own 9 s). A seen record stays `failed` until a reopen, a view change, Retry, dismissal or a change to the alias. On open, the rows reducer hides the `failed` + `seen` records at once and dismisses them (event `popupOpened`, in a layout effect, so a seen strip never paints).
+#### R122 · Ruling · Step 6 · Superseded → O60
 
-- **Why:** Handoff §7: the strip goes on reopen; the bar returns only if the popup closed before the bar had run its time. The owner wanted the strip to count only after a timeout.
-- **Cost if wrong:** A strip can outlive what the user has read; the handoff's reopen rule applies only to a strip that has had its 9 s.
+#### R123 · Ruling · Step 6 · Amended by R177
 
-#### R122 · Superseded by O60
+The failure bar lists the popup's failure copies (R177) whose alias is still cached, with no request in flight, that were in no bar the user closed or that ran out, and whose row is not rendered (in a collapsed group, filtered or searched out, or Deleted under All; a row scrolled out of view shows its strip instead), oldest first: one reads "<failure text> <the address's local part>", for example "Couldn’t disable github.x7p2q", and several read "N changes didn’t save". It is an alert above the footer, in the list view only, at least 30 px tall in the danger colours, whose whole line is one Show button with an eye icon and the title "Fastmail didn’t accept the change. Show it to try again.", beside an × named "Dismiss message"; it fades over 9 s at full strength for 88 % of the time, pointer movement restarts the fade, keyboard focus inside holds it, reduced motion turns the fade into a blink after the same 9 s (O39), and a changed set of failures, or a return from Settings, shows a new bar with a fresh timer.
 
-"On screen" is the strip's own box intersecting the list's scroll viewport by at least half (`IntersectionObserver`, root = the list). A row that is not rendered (filtered out, search, a Deleted row under All), in a collapsed group (`display: none`) or scrolled away is off screen. A rendered strip whose observer has not answered is neither: no bar, no seen mark, so a visible failure never flashes a bar. **Amended by R131:** the answers for strips that stay in the DOM survive the observer's re-creation, so another strip appearing or going does not reset the bar or the dwell timers.
+#### R124 · Ruling · Step 6 · Amended by R177
 
-- **Why:** Handoff §7 names filtered out, collapsed and scrolled away; one rule covers all three and the prototype's per-view check does not cover scrolling.
-- **Cost if wrong:** A row half covered by the bar counts as on screen only at 50 %.
+Show acts on the oldest failure the bar lists: it sets the filter to All, clears the search, opens both groups, collapses the expanded row, releases Just created, the Undo bars and an open delete question, holds only the target row and outlines it with the prototype's 45 % accent ring until the row is used or the view changes, scrolls it the shortest way into view at once, and focuses its strip's Retry (its copy target if it has none), because the bar unmounts under a keyboard user's focus. It is not a view change, so no failure copy is dropped, and the failures still listed give a new bar.
 
-#### R123 · Amended by R177
+#### R125 · Ruling · Step 6 · Amended by R129
 
-The failure bar. Owed = `failed`, unseen, alias still cached, no request in flight, strip not dismissed here, off screen. Text: one failure "<failure text> <local part of the address>" (for example "Couldn’t disable github.x7p2q"), several "N changes didn’t save"; oldest `at` first. The whole line is one button ("Show", eye icon); × named "Dismiss message". A `role="alert"` container above the footer, 30 px minimum, danger tokens, list view only (none in Settings; it shows when the list is back, with a fresh timer). 9 s CSS animation (`--t-failure-bar`, hold 88 %), pointer movement restarts it, `:has(:focus-visible)` holds it, reduced motion is `0.01s` after the same delay (O39). A changed set of failures (key = ordered `id@at`) shows the bar again and restarts the timer. Hover title: "Fastmail didn’t accept the change. Show it to try again."
+A held row that matches neither the filter nor, while searching, the query is leaving (in the groups view the pinned Just created row never is, while in search results a held Just created row is an ordinary row, R129), and a leaving row with no strip, Undo bar or open delete question fades: from the moment it stops matching, a request in flight included, it holds full strength for 40 % of 2.4 s and then fades out, pointer movement over it restarts the fade but a resting pointer does not, keyboard focus inside holds it, and the end releases it from held, first moving focus to a neighbour if focus was inside it (R109). A failure stops the fade because the strip shows, dismissing the strip of a row that no longer matches lets it fade, reduced motion turns the fade into a blink after 1.5 s (O39), and an expired Undo bar still releases its row at once (R108).
 
-- **Why:** Handoff §7 and the prototype's Popup footer.
-- **Cost if wrong:** The hover wording is mine.
+#### R126 · Ruling · Step 6 · Amended by O44 and R171
 
-#### R124 · Amended by R177
+Step 6's real-popup checks are groups added to the row-action e2e script instead of a new script, and only fast ones (O44): a failure made with the popup closed shows the bar on the next open, whose Show and the row's Retry work, and × closes the bar so that neither it nor the strip comes back after a reopen. The seen and unseen reopen checks went with the seen-handshake (R171); the checks passed at the end of step 6, and the counts are in the measurements archive.
 
-Show acts on the first owed failure. It sets filter All, clears the search, opens both groups, collapses the expanded row, releases Just created, undo bars and an open confirm, holds only the target row, outlines it (the prototype's 45 % accent ring, as a token) until the view changes or the row is used, scrolls it into view (`block: nearest`, instant), and focuses its strip's Retry (the copy target if it has none). It is not a view change in the O41 sense: no failed record is dismissed. The failures still owed give a new bar. Show sends no seen mark for its target (**amended by R130**).
+#### R127 · Ruling · Step 6 · Active
 
-- **Why:** The bar unmounts under a keyboard user's focus, so focus must move; Retry is the next action.
-- **Cost if wrong:** A pointer user sees no focus ring after Show; that is the usual `:focus-visible` rule.
+When a row stops showing its Undo bar while it stays in the list and focus is on the page body or nowhere, focus goes to the row's copy target, while focus on another element is left alone; this closes P21 (a). The popup open time and the sizes were measured and reported at the end of step 6, not fixed (O40), in R134.
 
-#### R125 · Ruling
+#### R128 · Ruling · Step 6 · Superseded → O60
 
-The row fade (supersedes the "no fade" part of R108). The list view reports `leavingIds` (held rows that match neither the filter nor, in results, the query; the pinned Just created row never, **amended by R129** for results mode, where a held Just created row is an ordinary row). A row fades if it is leaving and has no strip, no Undo bar and no open confirm: it starts when it stops matching (a request in flight included), holds full strength 40 % of `--t-row-fade` then fades; pointer movement over it restarts it (a resting pointer does not), `:has(:focus-visible)` holds it; `animationend` releases it from `held`, after moving focus to a neighbour if focus is inside it. A failure cancels the fade (the strip shows). Reduced motion is `0.01s` after 1.5 s. An expired Undo bar still releases its row at once (R108, handoff §5.1). Dismissing the strip of a row that no longer matches lets it fade.
+#### R129 · Ruling · Step 6 · Active
 
-- **Why:** Handoff §6 and the prototype's `.ar.fade`.
-- **Cost if wrong:** A user who dismisses "Couldn’t undo" on a Deleted card under All loses the card after 2.4 s.
+In search results a held Just created row is an ordinary row: the results have no Just created group, so a held row that matches neither the filter nor the query is leaving and may fade like any other, and R125's "Just created never" holds only for the groups view, where the pinned row is never leaving.
 
-#### R126 · Ruling
+#### R130 · Ruling · Step 6 · Superseded → O60
 
-Step 6's e2e adds groups to `spikes/e2e_popup_actions.py` (fade, bar after a closed popup, bar timer and reopen, strip reopen) instead of a new script. This supersedes R114's "new script" for this step only. **Amended by O44:** only fast checks (the bar after a closed popup with Show and Retry, × and its `seen` flag, a seeded `seen` record removed on open, an unseen one kept); no check waits for a timer. Built as four groups, `bar-closed`, `bar-close`, `seen-reopen` and `unseen-reopen`, with 17 new checks (the actions e2e went from 83 to 100 PASS).
+#### R131 · Ruling · Step 6 · Superseded → O60
 
-- **Why:** A fourth copy of the helpers is the P16 candidate 7 cost.
-- **Cost if wrong:** A longer single script.
+#### R132 · Ruling · Step 6 · Active
 
-#### R127 · Ruling
+R127's rule also applies when an Undo bar expires while its row stays in the list and focus is on the page body, and then pulls focus to that row's copy target. Step 6 judged the case unreachable, since a row whose bar expired leaves the list (R108), and added no code for it, but a row can stay shown after its bar expires, the pinned Just created row for example.
 
-P21 (a) mechanism: when a row stops showing the Undo bar while it stays in the list, and focus is on `body` or nothing, focus goes to the row's copy target; focus on another element is left alone. The popup open time and sizes are measured and reported at the end of the step, not fixed (O40); the figures are in R134.
+#### R133 · Ruling · Step 6 · Active
 
-- **Why:** The smallest rule that keeps focus on the page; O40.
-- **Cost if wrong:** A user whose focus was on `body` before the failure gets focus on the copy target.
+Step 6 added design tokens for the failure bar's least height (30 px, handoff §7), the ring of the row Show brought into view (the prototype's 2 px accent ring at 45 %, R124) and, for reduced motion (O39), the row fade's and the failure bar's 0.01 s blink and the row fade's 1.5 s delay, mirroring the create failure's reduced tokens, while the bar's reduced delay is its own 9 s.
 
-#### R128 · Superseded by O60
+#### R134 · Ruling · Step 6 · Active
 
-A view change (filter, sort, search) dismisses every `failed` record except the ones the bar currently owes; the rows reducer's `viewChanged` event carries them as `keep`, and the popup keeps the bar's ids in a ref the event reads. Show is not a view change (R124). As built, the event also skips a record whose strip is already hidden here (its dismissal is already sent).
-
-- **Why:** O43 made `seen` a 9 s fact, so a view change must not depend on it, and an off-screen failure the user has not been told about must survive typing in the search.
-- **Cost if wrong:** A failure the bar owes can still be removed by a view change in two windows: before the list's observer has answered for a strip that has just been rendered (the bar is down until it does), and after the user closed the bar (`closedKey`), when the bar no longer keeps its ids. The view cannot change in Settings, so that is not a window.
-
-#### R129 · Ruling
-
-In results mode (a search is set) a held Just created row is an ordinary row: `buildResults` makes no Just created group, so a held row that matches neither the filter nor the query is in `leavingIds` and may fade like any other. R125's "Just created never" holds for the groups view, where the pinned row is never held-leaving. **Amends R125.**
-
-- **Why:** The groups view pins the row; the results view has no such group, and a special case there would exist only for this alias (Task 4).
-- **Cost if wrong:** A just-created alias held under a search that does not match it fades after 2.4 s like any other row.
-
-#### R130 · Superseded by O60
-
-Show sends no `changes/seen` for its target. The target's row is rendered and on screen after Show, so its strip counts as seen through the normal 9 s dwell (O43). **Amends R121** (a bar counts as seen when followed with Show) and R124.
-
-- **Why:** Marking the record seen at once would let a popup closed a second after Show drop a failure the user has not yet read; the dwell is the one place a strip becomes seen.
-- **Cost if wrong:** A popup closed within 9 s of Show shows the failure again on the next open (the strip, or the bar if it left the screen). It fails safe: nothing is lost.
-
-#### R131 · Superseded by O60
-
-The IntersectionObserver's answers for strips that stay in the DOM survive the observer's re-creation. `AliasList` keeps the answer per strip element; when the set of strips changes the observer is re-created, answers of removed strips are dropped, the kept ones are published at once and new strips are answered as the observer reports them; unmounting publishes an empty map. **Amends R122** and the plan's Task 7 ("reports a fresh empty map first").
-
-- **Why:** A fresh empty map made every strip unanswered for a moment, so a showing bar dropped and its 9 s restarted, and the dwell timers reset, whenever another strip appeared or went (R123, O43). The first plan's literal brief broke them (found in Task 7's review).
-- **Cost if wrong:** A kept strip can show a stale answer until the observer reports again; it reports every observed strip once when it starts observing, so the span is short.
-
-#### R132 · Ruling
-
-The R127 focus rule has an edge it does not handle and that cannot be reached: a bar that expires while the row stays in the list and focus is on `body`. A row can only be deleted from a view that does not show deleted rows, so a row whose Undo bar expired always leaves the list (R108); the rule is only exercised by a failed delete. No code for it (Task 10's review).
-
-- **Why:** An unreachable case is not worth code.
-- **Cost if wrong:** If a view ever shows a deleted row beside a live Undo bar, focus is pulled to that row's copy button when the bar goes.
-
-#### R133 · Ruling
-
-Tokens added to `src/ui/styles/tokens.css` (the plan named a bar height and an outline): `--failure-bar-height` 30px (the bar's least height, handoff §7); `--row-outline` `0 0 0 2px rgb(36 80 211 / 0.45)` (the prototype's ring for the row Show brought into view, R124); and for reduced motion (O39), mirroring `--t-create-failure-reduced` and `-delay`: `--t-row-fade-reduced` 0.01s, `--t-row-fade-delay` 1.5s and `--t-failure-bar-reduced` 0.01s (the bar's own delay is `--t-failure-bar`).
-
-- **Why:** CLAUDE.md: tokens, not magic numbers.
-- **Cost if wrong:** None; five tokens instead of two.
-
-#### R134 · Ruling
-
-Step 6's sizes and popup open time are reported, not fixed (O40, R127). `pnpm build`: popup chunk 508.09 kB, `storage` chunk 8.97 kB, `background.js` 10.44 kB, lazy `platform` chunk 6.03 kB, popup CSS 32.83 kB; the popup loads 517.06 kB (popup plus `storage`). Against step 5 (502.06 / 8.68 / 10.02 / 5.81 kB, loads 510.74 kB) that is +6.03 / +0.29 / +0.42 / +0.22 kB, loads +6.32 kB; a build of the step 5 merge `458543c` made the same day gave 502.09 / 8.70 / 10.12 / 5.81 kB. Open time: `spikes/e2e_popup_list.py`, 500 aliases, median first paint of the real popup, interleaved in a separate worktree, `458543c` against step 6 HEAD `d2f6778`, three pairs: 107/105, 100/110 and 107/110 ms (means 104.7 and 108.3 ms; step 6 minus `458543c`: -2, +10, +3 ms). The pairs do not agree in sign and the spread is as wide as the difference, so step 6 adds about 4 ms on average over three pairs (one pair +10 ms), indistinguishable from noise; the 500-alias open time is at or over the 100 ms target in all six runs (P20, O40). The machine ran `458543c` about 5 ms faster than R120's 110.0 ms.
-
-- **Why:** O40 says report rather than optimise; step 6 adds one pass over `records` and a strip lookup per row.
-- **Cost if wrong:** The open time may be a few ms worse than measured; the three pairs cannot separate it from noise.
+Step 6's sizes and popup open time are reported, not fixed (O40, R127): the bundle grew by a few kB, and with 500 aliases the open time could not be told from step 5's within the run-to-run noise and was at or over the 100 ms target in every run (P20); the figures are in the measurements archive.
 
 ### Step 6 open items
 
-#### P22
+#### P22 · Gap · Step 6 · Open
 
-`spikes/e2e_popup_token.py` aborted once, in Task 11, at its line 48 with "Unable to locate element: .settings__status output"; the cause was not found. The selector is not stale: `Settings.tsx` still renders an `<output>` inside `.settings__status`. At the end of step 6 the script was run twice on the final build and passed both times (it ends after its step 5, "Invalid token" after Enter), so the abort did not reproduce and is not shown to be a step 6 regression. It was not run against `458543c`, because nothing failed to compare. A guess, not verified: it reads the status after a fixed 2 s sleep, so a slow first open could miss the element. Not fixed.
+The token e2e aborted once in step 6 without finding the Settings status element, for a cause not found: the selector was not stale, two later runs on the final build passed, so the abort was not shown to be a step 6 regression, and the guess was that a fixed 2 s sleep missed a slow first open. Those checks are now a group of the create e2e that waits for the status instead of sleeping (R170); still open: if the abort recurs, keep the error text.
 
-- **Status:** Open: rerun it a few times; if it aborts again, keep the error text
+#### P23 · Gap · Step 6 · Parked
 
-#### P23
+The row fade and the failure bar's 9 s have no check in the real popup (O44), only UI tests with shortened tokens, and the fade's restart on pointer movement has no test at all since O61; the e2e also infers a failure recorded while the popup is closed from the fake's answer plus a short wait, because storage cannot be read then. Parked: a timed e2e check if the owner wants one (O44 ruled the cost out for step 6).
 
-The row fade, the 9 s failure bar and the 9 s dwell have no test in the real popup (O44): only UI tests with shortened tokens. The e2e also infers "failed in storage" while the popup is closed (the fake answered, plus 0.6 s), because storage cannot be read then; a real pointer's effect on the fade restart is unchecked in the real popup.
+#### P24 · Gap · Step 6 · Partly closed
 
-- **Status:** Parked: a timed e2e check if the owner wants one (O44 ruled the cost out for step 6)
-
-#### P24
-
-Known limits of the step 6 failure bar found in the final review: (a) × on the failure bar leaves keyboard focus on the page body (the bar cannot expire under keyboard focus, so × is a keyboard user's way to close it); (b) after the open sweep a quick view change can repaint a seen strip for a frame or two until the background removes the record, so R121's "a seen strip never paints" holds only until the first view change; (c) `changes/seen` identifies a record by alias id, not `id@at`, so a `markSeen` sent just before a retry fails again could mark the fresh record seen (a window of milliseconds; the dwell timers are cancelled on retry).
-
-- **Status:** (b) and (c) are closed by R177, since the seen-handshake is gone; (a) stays open as a step 8 item
+Of the limits of the failure bar found in step 6's final review, (b), a seen strip repainting for a frame after a quick view change, and (c), a seen mark landing on a retried record, are closed by R177, since the seen-handshake is gone. Still open as a step 8 item: (a) × on the failure bar leaves keyboard focus on the page body, and × is a keyboard user's way to close the bar, which cannot run out under keyboard focus.
 
 ## Step 7 decisions and rulings (saved site icons)
 
