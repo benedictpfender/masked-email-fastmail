@@ -62,7 +62,7 @@ export type RowsEvent =
   | { type: 'showRow'; id: string }
   /** The row's held state ends, for instance when its failure strip fades out. */
   | { type: 'released'; id: string }
-  /** `keep` holds the ids the failure bar shows; their copies stay (R128's rule). */
+  /** `keep` holds the ids the failure bar shows; their copies stay (R177). */
   | { type: 'viewChanged'; keep: readonly string[] };
 
 export interface RowsResult {
@@ -156,7 +156,8 @@ function dropCopy(state: RowsState, id: string): RowsState {
 
 /**
  * Copies each failed record of a cached alias whose `id@at` this popup has never copied, and
- * dismisses it at once: it counts as seen once shown (O60). Drops a copy whose alias left the
+ * dismisses it at once: it counts as seen once shown (O60). An alias with an overlay entry shows no
+ * strip or bar, so its record waits until the entry clears. Drops a copy whose alias left the
  * cache, whose alias has a newer change pending, or whose change landed (the cache holds its patch).
  */
 function recordsChanged(
@@ -171,7 +172,12 @@ function recordsChanged(
   const handled: string[] = [];
   for (const [id, record] of Object.entries(records)) {
     const key = `${id}@${record.at}`;
-    if (record.status !== 'failed' || cached(id) === undefined || state.handled.includes(key)) {
+    if (
+      record.status !== 'failed' ||
+      cached(id) === undefined ||
+      id in state.overlay ||
+      state.handled.includes(key)
+    ) {
       continue;
     }
     shown[id] = record;

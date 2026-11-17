@@ -283,7 +283,7 @@ async function showSetup(options: { records?: ChangeRecords } = {}) {
   await userEvent.click(page.getByRole('button', { name: 'Filter and sort' }));
   await userEvent.click(page.getByRole('menuitemradio', { name: /^Deleted/ }));
   // The row is now rendered under a collapsed group: wait for the bar to list it again, so the
-  // search below keeps it (R128).
+  // search below keeps it (R177).
   await vi.waitFor(() => {
     expect(stripOf('github.x7p2q')).not.toBeNull();
   });

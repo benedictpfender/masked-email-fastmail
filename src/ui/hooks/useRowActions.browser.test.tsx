@@ -151,6 +151,20 @@ describe('useRowActions failures (O60)', () => {
   });
 
   // Guarantee: decode races
+  it('copies a failure that arrives before its reply only once the reply is in', async () => {
+    const hook = await setup();
+    await hook.act(() => {
+      hook.result.current.actions.onSwitch(aliasOf(hook));
+    });
+    await hook.rerender({ aliases: [makeAlias()], records: FAILED, recordsLoaded: true });
+    expect(hook.dismiss).not.toHaveBeenCalled();
+
+    await reply(hook, 0);
+    expect(hook.dismiss).toHaveBeenCalledExactlyOnceWith(['a1']);
+    expect(hook.result.current.rowState('a1').failure).toBe('Couldn’t disable');
+  });
+
+  // Guarantee: decode races
   it('dismisses once under StrictMode', async () => {
     const fake = makePlatform();
     const hook = await renderHook(

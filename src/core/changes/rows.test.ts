@@ -44,6 +44,7 @@ const note = (id: string, value: string, current = ''): RowsEvent => ({
   current,
   value,
 });
+const idle = (state: RowsState): RowsResult => ({ state, request: null, dismiss: [] });
 const changed = (records: ChangeRecords, aliases: readonly MaskedEmail[]): RowsEvent => ({
   type: 'recordsChanged',
   records,
@@ -534,6 +535,16 @@ describe('recordsChanged', () => {
       changed({ a: record }, [alias('a', { state: 'disabled' })]),
     );
     expect(state.shown).toEqual({});
+    expect(dismiss).toEqual(['a']);
+  });
+
+  it('copies a failure only once its alias has no request in flight in the popup', () => {
+    const record = failed('disable', { state: 'disabled' });
+    const sent = run([sw('a', 'enabled')]).state;
+    expect(transition(sent, changed({ a: record }, [a]))).toEqual(idle(sent));
+    const replied = transition(sent, { type: 'settled', id: 'a', patch: sent.overlay['a']! });
+    const { state, dismiss } = transition(replied.state, changed({ a: record }, [a]));
+    expect(state.shown).toEqual({ a: record });
     expect(dismiss).toEqual(['a']);
   });
 

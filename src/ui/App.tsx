@@ -216,7 +216,7 @@ export function App() {
       }),
     [rowsState, changes, aliases, listView, collapsed, closed],
   );
-  // A layout effect, so a view change never reads a bar older than the last commit (R128).
+  // A layout effect, so a view change never reads a bar older than the last commit (R177).
   useLayoutEffect(() => {
     keepRef.current = bar?.ids ?? [];
   }, [bar, keepRef]);

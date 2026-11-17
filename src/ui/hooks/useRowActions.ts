@@ -26,7 +26,7 @@ export interface RowActionsModel {
   rowState: (id: string) => RowState;
   /** The rows' handlers, one stable object. */
   actions: RowActions;
-  /** The ids the failure bar shows, kept by a view change (R128). */
+  /** The ids the failure bar shows, kept by a view change (R177). */
   keepRef: { current: readonly string[] };
   /** The failure bar's Show: holds and outlines only this row, closes undo bars and the question (R124). */
   showRow: (id: string) => void;
@@ -98,16 +98,18 @@ export function useRowActions({
   );
 
   // While the list is up, a failed record is copied and dismissed in the commit that brings it
-  // (O60). A layout effect, so the copy is there before the paint and before a view change reads
-  // the bar. A second run with the same records finds nothing new, so StrictMode dismisses once.
+  // (O60), or, while its alias has an overlay entry, in the commit that clears the entry. A layout
+  // effect, so the copy is there before the paint and before a view change reads the bar. A second
+  // run with the same records finds nothing new, so StrictMode dismisses once.
+  const { overlay } = state;
   useLayoutEffect(() => {
     if (!active || !recordsLoaded) return;
     dispatch({ type: 'recordsChanged', records, aliases });
-  }, [active, recordsLoaded, records, aliases, dispatch]);
+  }, [active, recordsLoaded, records, aliases, overlay, dispatch]);
 
   const effective = useMemo(
-    () => effectiveAliases(aliases, records, state.overlay),
-    [aliases, records, state.overlay],
+    () => effectiveAliases(aliases, records, overlay),
+    [aliases, records, overlay],
   );
   const { held } = state;
   const heldIds = useMemo(() => new Set(held), [held]);
