@@ -268,7 +268,7 @@ The step 3 and step 4 builds depart from the handoff or the prototype in these p
 The step 5 build departs from the handoff or the prototype in these places. Each is a ruling or an owner decision in `docs/decisions.md`, awaiting the designer's agreement.
 
 - R104, R108: a row you change stays in the list (held) when it no longer matches the filter or search, without the fade of §6, until the view changes. Step 6 adds the fade (R125), so this departure is closed.
-- O34, R113: a failure strip survives a reopen until it is dismissed (§7 clears it on reopen), and "Couldn’t enable" is a new wording. Step 6 replaces the reopen part with the seen rule (O41, R121); "Couldn’t enable" stays.
+- O34, R113: a failure strip survives a reopen until it is dismissed (§7 clears it on reopen), and "Couldn’t enable" is a new wording. Step 6 replaced the reopen part with the seen rule (O41, R121), which O60 and R177 supersede: a failure is shown once, on the next open; "Couldn’t enable" stays.
 - O6, R107: Undo returns an alias to its previous state, enabled or disabled, not always enabled (§16).
 - R110: "mail in the last 7 days" is exactly 7 x 24 hours, not whole days, and a last-mail time in the future or that does not parse counts as recent.
 - R117: the delete confirm question is a hidden alert; the yellow Last mail line is the only visible signal (as in the prototype).
@@ -280,13 +280,14 @@ The step 5 build departs from the handoff or the prototype in these places. Each
 
 The step 6 build departs from the handoff or the prototype in these places. Each is a ruling or an owner decision in `docs/decisions.md`, awaiting the designer's agreement.
 
-- O45, R122, R131: whether a failed row is on screen is decided by an `IntersectionObserver` on its strip (at least half of the strip visible in the list), so a row that is rendered but scrolled away counts as not on screen, as well as one that is filtered out or in a collapsed group. The prototype decides this from the view alone and does not cover scrolling.
-- O41, O43, R121, R130: a failed change record carries a `seen` flag, and a strip counts as seen only after 9 s on screen (§7 says the reopen dismisses the strip). A popup closed sooner shows the failure again. Show sends no seen mark; its target counts through the same 9 s.
-- R124, R130: Show focuses the strip's Retry (the copy target if the row has no strip), because the bar unmounts under keyboard focus, and outlines the row with the prototype's ring until the row is used or the view changes. It is not a view change, so no failed record is dismissed.
+- O45, R122, R131: whether a failed row is on screen is decided by an `IntersectionObserver` on its strip (at least half of the strip visible in the list), so a row that is rendered but scrolled away counts as not on screen, as well as one that is filtered out or in a collapsed group. The prototype decides this from the view alone and does not cover scrolling. Superseded by O60 and R177: there is no observer, and the view alone decides (see the O60 item below).
+- O41, O43, R121, R130: a failed change record carries a `seen` flag, and a strip counts as seen only after 9 s on screen (§7 says the reopen dismisses the strip). A popup closed sooner shows the failure again. Show sends no seen mark; its target counts through the same 9 s. Superseded by O60 and R177: there is no seen flag and no dwell; a failure counts as seen once shown, and the popup removes the stored record at once.
+- R124, R130: Show focuses the strip's Retry (the copy target if the row has no strip), because the bar unmounts under keyboard focus, and outlines the row with the prototype's ring until the row is used or the view changes. It is not a view change, so no failure is dropped (R177; R130's "no failed record is dismissed" is superseded by O60).
 - R125, R129: a changed row that no longer matches fades as §6 says, but a row that has a strip, an Undo bar or an open confirm does not fade, and dismissing the strip of such a row lets it fade. In results mode a held Just created row fades like any other.
 - R123: the bar's hover text, "Fastmail didn’t accept the change. Show it to try again.", is not in the handoff or the prototype.
 - R123: the failure bar always gets a fresh 9 s, on every mount and every changed set of failures, where §19 says it works out how long it has already been shown from a timestamp.
-- R128: a view change dismisses the failed records except those the bar still owes, where §7 says a view change ends the strip.
+- R128: a view change dismisses the failed records except those the bar still owes, where §7 says a view change ends the strip. Superseded by O60 and R177: the stored records are already gone once shown, and a view change drops the popup's copies except those the bar shows.
+- O60, R177: a failure counts as shown once the list view that renders its row is up, so a row scrolled out of view counts as shown: a failure there gets its strip and no bar, and does not come back on the next open. The bar is only for a row that is not rendered (filtered or searched out, in a collapsed group, or Deleted under All). The prototype does not cover scrolling; a failure on a row scrolled out of view can go unnoticed.
 - R133: five tokens are added: `--failure-bar-height`, `--row-outline`, `--t-row-fade-reduced`, `--t-row-fade-delay` and `--t-failure-bar-reduced`.
 
 ### Open conflicts from step 7 (for the designer)

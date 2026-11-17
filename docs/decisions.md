@@ -1004,7 +1004,7 @@ The key `changes` is `Record<aliasId, { kind, patch, status, at }>` with `patch`
 - **Why:** One writer and the lock mean no read-modify-write race (O37). One `set` means a popup never sees the cache and the record disagree.
 - **Cost if wrong:** A change queued behind a long request shows only in the popup overlay: a popup reopened in that wait shows the old value until the job starts.
 
-#### R104 · Ruling
+#### R104 · Amended by R178
 
 What the popup shows for an alias: the overlay patch if there is one, else the patch of its `pending` record, else the cache row; a `failed` record changes nothing in the row (the cache already holds the last confirmed value) and drives the strip. Counts, groups, filter and search all use this effective list. A new request for an alias merges its patch into the alias's overlay entry per field, the newest value winning, and takes a new token (like the background's merge, R116), so a switch followed by a note on the same row shows both until the replies are in, and the older job's reply leaves the entry alone. The overlay entry is dropped when the background replies that the job with the entry's newest token has ended, or when the message cannot be delivered (the row then simply reverts, with no strip).
 
@@ -1109,7 +1109,7 @@ The delete confirm question ("Still getting mail. Delete anyway?") is a visually
 - **Why:** R109 moves focus to Undo after Delete. With `:focus-within` that focus paused the line, so after a pointer Delete the bar never expired (found by the real-popup e2e).
 - **Cost if wrong:** A screen-reader or switch user who never gets `:focus-visible` on the bar sees it expire after 6 s; Restore still works afterwards.
 
-#### R119 · Ruling
+#### R119 · Amended by R178
 
 Row behaviours the build chose. (1) A retried delete shows the Undo bar again while the reducer's `undo[id]` entry survives (a failed delete does not clear it; the bar renders only while the displayed alias is `deleted`); after a popup reopen, Retry of a persisted failed delete gives a plain Deleted card with no bar (handoff §19). (2) A request in flight hides that row's failure strip (`hidden`, cleared by the next send); a rejected send brings the old strip back. (3) Using a row (switch, restore, retry, note edit) closes an open delete confirm, a Delete on another row included (`deleteNow` clears `confirmId`); an Undo bar expiring on another row does not. (4) After Undo an expanded row comes back expanded; a row whose bar expired un-undone is an expanded Deleted card under the All filter. (5) The Undo bar is as tall as the collapsed card (the row height less the borders), not the prototype's about 40 px, so the list does not jump when a row turns into the bar (handoff §6); its colours use the nearest tokens, not the prototype's one-off greys.
 
@@ -1681,3 +1681,7 @@ The popup keeps its own copy of each failure it shows while the list is up and a
 #### R178 · Ruling
 
 The minimal overlay holds per alias the merged patch of the latest clicks and is cleared when the reply to the newest of them arrives, so a click that cannot be delivered leaves no change shown and brings back any strip the row had.
+
+#### R179 · Ruling
+
+A failure whose alias still has a click waiting for its reply in the popup is not shown (the row shows the click), so it is neither copied nor removed from storage until that reply arrives; it then shows as its strip or the bar. A popup closed in that window shows the failure on the next open.
