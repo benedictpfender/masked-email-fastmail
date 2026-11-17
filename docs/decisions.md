@@ -733,7 +733,7 @@ The state lock runs each call after every earlier one has finished, one at a tim
 
 #### R116 · Ruling · Step 5 · Amended by R176
 
-An alias has at most one change in flight and one waiting: a new change for an alias with one waiting merges into it (the state and the note each replaced by the newer value, the kind taken from the newer change) and is answered when the merged change ends, a change in flight is never cancelled, and Delete then Undo before the delete was sent sends only the Undo. When the change in flight ends, only the waiting change is sent next, with the token stored at that moment, and it is dropped with its record when there is no token or its alias left the cache; a failure with a change waiting leaves the waiting one pending without the failed field (R176).
+An alias has at most one change in flight and one waiting: a new change for an alias with one waiting merges into it (the state and the note each replaced by the newer value, the kind taken from the newer change) and is answered when the merged change ends, a change in flight is never cancelled, and Delete then Undo before the delete was sent sends only the Undo. When the change in flight ends, only the waiting change is sent next, with the token stored at that moment, and it is dropped with its record when there is no token or its alias left the cache; a failure with a change waiting leaves the waiting change alone in the record, still pending, so what only the failed change asked for drops out of it (R176).
 
 #### R117 · Ruling · Step 5 · Active
 
@@ -961,7 +961,7 @@ The list e2e's 14-alias open runs on a site with aliases and so saves an icon, w
 
 The icon service and the account wipe share one shape check of the stored icons, a non-empty account and an object of sites whose entries are checked where they are used. The icon service writes nothing without a connected account, rasterises outside the lock and replaces a malformed or other-account value by the one site, and an accepted token or a written sync result removes stored icons that are malformed or another account's unless the stored connection already names the session's account (R159); clearing the token and a token that is rejected or cannot be verified keep them, and a schema change removes them.
 
-#### R154 · Ruling · Step 7 · Amended by O57
+#### R154 · Ruling · Step 7 · Active
 
 The popup checks the saved icons where it reads them, keeping an entry only when its key has the site-key shape and its value is a PNG `data:` URL of at most 16 384 characters, and works this out again only when the stored value changes; the row and header share one tile, which tries again when a different icon arrives after one failed to decode; and the open-time save waits until the popup's first view has rendered. The preview platform's icon seeding went with the preview (O57).
 
@@ -1061,7 +1061,7 @@ Simplification batches 4 to 11 were approved to go ahead without a stop between 
 
 #### O60 · Owner · Simplification · Active
 
-A failed change counts as seen once it is shown: a failure of a cached alias, one recorded while the popup was closed included, shows while the list is up, never in Settings, as its row's strip or, when its row is not rendered in the current view, as the failure bar (a rendered row scrolled out of sight counts as shown), and a failure whose alias still has a click waiting for its reply waits for that reply (R179). The popup asks the background to remove the stored record as soon as it shows it (R177), a removed failure does not come back, and there is no on-screen dwell time and no separate seen message; this replaced the seen-handshake of O41, O43, O45, R121, R122, R128, R130 and R131 in batches 12 and 13.
+A failed change counts as seen once it is shown: a failure of a cached alias, one recorded while the popup was closed included, shows while the list is up, never in Settings, as its row's strip or, when its row is not rendered in the current view, as the failure bar (a rendered row scrolled out of sight counts as shown), and a failure whose alias still has a click waiting for its reply waits for that reply (R179). Within one popup a failure is copied only once (R177), and the popup asks the background to remove the stored record as soon as it shows it, without waiting for an answer, so a later open does not show it again once that removal has reached the background, but shows it again if the popup closed before then; there is no on-screen dwell time and no separate seen message, and this replaced the seen-handshake of O41, O43, O45, R121, R122, R128, R130 and R131 in batches 12 and 13.
 
 #### P30 · Gap · Simplification · Parked
 
@@ -1097,7 +1097,7 @@ Since batch 12 every row failure text has a core test, while no core test pins t
 
 #### R170 · Ruling · Simplification · Active
 
-The e2e scripts share one helper module, keep only the groups that need a real browser and wait for a condition wherever one can be polled, keeping fixed waits only for an absence, the real Undo window, a failure written while the popup is closed and short pauses around opening a page; the timing measurements run only on request (O61). Each icons group writes its own starting state, which closes that part of P29.
+The e2e scripts share one helper module, keep only the groups that need a real browser and wait for a condition wherever one can be polled, keeping fixed waits only for an absence, the real Undo window, a failure or a created alias that the background writes while the popup is closed, a short pause after each keystroke and short pauses around opening a page; the timing measurements run only on request (O61). Each icons group writes its own starting state, which closes that part of P29.
 
 #### R171 · Ruling · Simplification · Active
 
@@ -1157,7 +1157,7 @@ Plan: `docs/plans/simplify-batch-14.md`, which moves to `docs/archive/plans/` on
 
 #### O65 · Owner · Simplification · Active
 
-An amending ruling also rewrites the amended block: its status, and its sentence restated as the amended rule, in the same commit. This amends O58's "by changing its heading only" (2026-11-17).
+An amending ruling also rewrites the amended block: its status, and its sentence restated as the amended rule, in the same commit. This amends O58's rule that an amendment changed only the amended block's heading (2026-11-17).
 
 #### O66 · Owner · Simplification · Active
 
@@ -1169,7 +1169,7 @@ The decisions log is an index of current rules, one block per ID with kind, step
 
 #### R181 · Ruling · Simplification · Active
 
-Where the archive text and the code disagreed and no later block explained it, the index states what the code does; no behaviour changed. The IDs so corrected are O11, O17, O62, R14, R26, R29, R30, R31, R34, R35, R39, R57, R61, R64, R72, R73, R76, R77, R80, R84, R85, R89, R91, R94, R95, R101, R103, R106, R113, R115, R119, R125, R129, R132, R141, R149, R150, R154, R161, R170, R176, R179, P22 and P32.
+Where the archive text and the code disagreed and no later block explained it, the index states what the code does; no behaviour changed. The IDs so corrected are O11, O17, O60, O62, R14, R26, R29, R30, R31, R34, R35, R39, R57, R61, R64, R72, R73, R76, R77, R80, R84, R85, R89, R91, R94, R95, R101, R103, R106, R113, R115, R119, R125, R129, R132, R141, R149, R150, R154, R161, R170, R176, R179, P22 and P32.
 
 #### P34 · Gap · Simplification · Open
 
@@ -1177,4 +1177,4 @@ O62 keeps a local check for a tab host that is not a legal host name, but the ba
 
 #### P35 · Gap · Simplification · Open
 
-A running change that fails while another change waits for the same alias shows no failure strip, because the waiting change goes on (R176). The owner decides whether it should.
+A running change that fails while another change waits for the same alias leaves no failed record, so neither its strip nor the failure bar shows, because the waiting change goes on (R176). The owner decides whether it should.
