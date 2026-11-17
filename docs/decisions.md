@@ -8,7 +8,7 @@ Each block is a heading `#### <ID> · <Kind> · <Step> · <Status>` followed by 
 - **Step:** the step whose build or review raised the entry: `Spike`, `Step 2` to `Step 7`, `UI harness`, `Step 4 simplification` or `Simplification`.
 - **Status:**
   - `Active`: the rule holds as written.
-  - `Amended by X`: the later block X changed the rule; the sentence here already states the amended rule.
+  - `Amended by X`: the later block X changed the rule; X may be a list (for example "Amended by R153 and R156"), and the sentence here already states the amended rule.
   - `Superseded → X`: the block X replaced the rule; read X.
   - `Open`: a decision or an action is still needed.
   - `Parked`: a known gap, deliberately deferred.
@@ -63,37 +63,37 @@ The data-collection declaration in the manifest is provisional and must be settl
 
 The extension ID is a placeholder and must be replaced by the permanent ID before the first AMO submission.
 
-#### O10 · Owner · Spike · Superseded → O11
+#### O10 · Owner · Step 2 · Superseded → O11
 
-#### O11 · Owner · Spike · Active
+#### O11 · Owner · Step 2 · Active
 
 With no token submitted, the Settings token field is open, shows what is pasted or typed as dots, and sends the token on Enter or when focus leaves the field with text in it, with no minimum length. From then on, also after a reopen, the row shows fixed dots with a Clear (×) button whether the check is running, passed or failed (a rejected token's dots are red and Status shows the error), and only Clear, which also clears the error and returns the status to Not set up, brings the open field back.
 
-#### O12 · Owner · Spike · Active
+#### O12 · Owner · Step 2 · Active
 
 The Settings row for the address domain is labelled "Domain", both as its visible label and as the field's name, and setup step 4 reads "then enter it as Domain above".
 
-#### O13 · Owner · Spike · Active
+#### O13 · Owner · Step 2 · Active
 
 Linting and formatting use oxlint (type-aware) and oxfmt, the Oxc tools, not Biome and not ESLint with Prettier; the full Vite+ toolchain is deferred because WXT owns the Vite and Vitest loop.
 
-#### O14 · Owner · Spike · Active
+#### O14 · Owner · Step 2 · Active
 
 The package manager is pnpm 12, pinned, with a 14-day minimum release age and dependency install scripts blocked; not npm or Bun.
 
-#### R20 · Ruling · Spike · Active
+#### R20 · Ruling · Step 2 · Active
 
 oxfmt formats with a print width of 100, single quotes and trailing commas, the settings closest to the code as it was.
 
-#### O15 · Owner · Spike · Active
+#### O15 · Owner · Step 3 · Active
 
-The Claude Code Stop hook is one inline command that runs oxfmt and then type-aware oxlint with warnings failing, on the whole repo, and exits 2 on a failure; there is no script, no per-edit hook and no check of the hook's re-entry flag. Typecheck and tests stay out of it, because the TypeScript language server shows type errors and the pre-commit hook runs the full check (R37).
+The hook that runs at the end of each Claude Code turn is one inline command that runs oxfmt and then type-aware oxlint with warnings failing, on the whole repo, and exits 2 on a failure; there is no script, no per-edit hook and no check of the hook's re-entry flag. Typecheck and tests stay out of it, because the TypeScript language server shows type errors and the pre-commit hook runs the full check (R37).
 
-#### R21 · Ruling · Spike · Active
+#### R21 · Ruling · Step 3 · Active
 
 The lint config turns off the effect-dependency rule that duplicates the hooks rule, applies the test override to TSX tests too, and bans React, WXT and extension-API imports in core at edit time, with the core purity test kept as the backstop.
 
-#### R37 · Ruling · Spike · Active
+#### R37 · Ruling · Step 3 · Active
 
 A git pre-commit hook, switched on by the install step, runs the full check on every commit; there is no husky, lefthook or lint-staged, and lefthook is the fallback if the hook grows slow. The number skips R22 to R36, which the step 3 plan had reserved.
 
@@ -137,11 +137,11 @@ The footer's Settings gear keeps the tooltip "Settings"; the sync tooltip belong
 
 #### R10 · Ruling · Step 2 · Active
 
-The footer's announcements come from two hidden live regions outside the buttons, a status region and an alert region for the sync and token errors, each with one fixed message per state, so the changing relative time is never re-announced. While the automatic retry cycles from a sync error, the sync error stays the announced state, so the alert does not fire again (P3).
+The footer's announcements come from two hidden live regions outside the buttons, a status region and an alert region for the sync and token errors, each with one fixed message per state, so the changing relative time is never re-announced. A retry that follows a sync error, automatic or manual, keeps the sync error as the announced state while it runs, so the alert does not fire again (P3).
 
 #### R11 · Ruling · Step 2 · Active
 
-While a sync runs, the footer's sync button is marked disabled for assistive technology only, never with the disabled attribute, so it keeps keyboard focus.
+While a sync runs, the footer's sync button ignores presses and is marked disabled for assistive technology only, never with the disabled attribute, so it keeps keyboard focus.
 
 #### R12 · Ruling · Step 2 · Superseded → O11
 
@@ -151,7 +151,7 @@ Moving focus from the token field to its own buttons (show or hide, clear the ty
 
 #### R14 · Ruling · Step 2 · Active
 
-Settings styles take their colours, radii and gutter from the design tokens, with only small gaps and hairline borders in literal pixels. A rejected token shows as red dots, not as a red field border (O11).
+Settings styles take their colours, radii and gutter from the design tokens, with spacing (gaps, paddings, margins) and borders in literal pixels. A rejected token shows as red dots, not as a red field border (O11).
 
 #### R15 · Ruling · Step 2 · Superseded → O57
 
@@ -211,7 +211,7 @@ Every e2e run writes alias addresses to the real system clipboard; each script s
 
 #### P10 · Gap · Step 3 · Parked
 
-Not e2e-tested: keyboard use of the list in the real toolbar popup (the browser tests cover it, R170), a real Esc in the popup (P15), the Address sort, collapsing Other aliases and the "Couldn’t copy" path. The create flow and the create panel's keys in the real popup, the Just created group and the create footer's failure path are e2e-tested.
+Not e2e-tested: keyboard use of the list in the real toolbar popup (the browser tests cover it only in the harness, R99), a real mouse click on the funnel in the real toolbar popup (R98), a real Esc in the popup (P15), the Address sort, collapsing Other aliases and the "Couldn’t copy" path. The create flow and the create panel's keys in the real popup, the Just created group and the create footer's failure path are e2e-tested.
 
 #### P11 · Gap · Step 3 · Parked
 
