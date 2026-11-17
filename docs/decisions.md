@@ -1,285 +1,225 @@
-# Decisions log
+# Decisions index
 
-One block per ID (`#### ID · Status`; a status longer than 40 characters goes in a closing `- **Status:**` line instead), never a table: oxfmt pads table columns, and the padding was 59 % of this file (R162).
+This file is the index of the project's current rules: one block per decision ID, each stating the rule as it stands now with every later amendment folded in, so a reader never follows a chain. Where a block conflicts with `design/handoff.md` or a plan, the block wins until the handoff is updated.
 
-Where a decision here conflicts with `design/handoff.md` or a plan in `docs/plans/`, this log wins until the handoff is updated. Add new decisions at the end of the relevant section, and never delete one: mark it superseded instead.
+Each block is a heading `#### <ID> · <Kind> · <Step> · <Status>` followed by the current rule in one or two sentences; a superseded block is the heading alone. Blocks are never tables, because oxfmt pads table columns (R162).
 
-Each new block is at most three sentences and states behaviour: no function or event names, file paths, sizes or commit hashes (those go in the commit message or the plan). Amend or supersede by changing the old block's heading (O58).
+- **Kind:** `Owner` (an O block, decided by the project owner), `Ruling` (an R block, decided by Claude while building) or `Gap` (a P block, a known gap).
+- **Step:** the step whose build or review raised the entry: `Spike`, `Step 2` to `Step 7`, `UI harness`, `Step 4 simplification` or `Simplification`.
+- **Status:**
+  - `Active`: the rule holds as written.
+  - `Amended by X`: the later block X changed the rule; the sentence here already states the amended rule.
+  - `Superseded → X`: the block X replaced the rule; read X.
+  - `Open`: a decision or an action is still needed.
+  - `Parked`: a known gap, deliberately deferred.
+  - `Closed`: a gap that is resolved.
+  - `Partly closed`: a gap with several items, some resolved; the block says which items are still open.
 
-Status values: **Owner** (decided by the project owner), **Ruling** (decided by Claude while building, awaiting owner review), **Parked** (a known gap, deliberately deferred), **Open** (needs a decision).
+The full text of every block as it stood before this index is frozen in `docs/archive/decisions-full.md`, one anchor per ID (`docs/archive/decisions-full.md#<ID>`, for example `#O11`); it is never edited. The measurement logs are in `docs/archive/measurements.md`.
+
+To change the log, never delete an ID:
+
+- **Add** a block at the end of the relevant section, with the next free number: at most three sentences of behaviour, with no function or event names, file paths, sizes or hashes, which go in the commit message or the plan (O58).
+- **Amend** a rule with a new block and, in the same commit, set the amended block's status to `Amended by <new ID>` and restate its sentence as the amended rule (O65).
+- **Supersede** a rule with a new block and, in the same commit, change the old block's heading to `Superseded → <new ID>` and remove its body.
 
 ## Owner decisions (2026-11-10)
 
 The full reasoning and evidence are in `spikes/REPORT.md` §4.
 
-#### O1 · Owner
+#### O1 · Owner · Spike · Active
 
-The handoff wins over the prototypes; conflicts get flagged. (Handoff §1 updated.)
+The handoff wins over the prototypes, and every conflict between them is flagged.
 
-#### O2 · Owner
+#### O2 · Owner · Spike · Active
 
-The "Address domain" setting stays, as a display-only value for the Create button preview. The API cannot choose the domain.
+The Domain setting stays, as a display-only value for the Create button's address preview, because the API cannot choose the domain of a new alias.
 
-#### O3 · Owner
+#### O3 · Owner · Spike · Active
 
-Create aliases with `state: "enabled"` and `forDomain: "https://<host>"`. Read `forDomain` in both origin and bare-host form, because Fastmail stores whatever a client sends. Fastmail's own interface cannot set `forDomain`, so aliases made there have no site.
+Aliases are created enabled, with the site stored as an https origin whenever the create has a domain; a stored site is read in both origin and bare-host form, because Fastmail keeps whatever a client sends. Aliases made in Fastmail's own interface have no site, because it cannot set one.
 
-#### O4 · Owner
+#### O4 · Owner · Spike · Active
 
-`pending` aliases (created by other clients) are hidden from the list and the counts.
+Aliases in the pending state (created by other clients) are hidden from the list and from the counts.
 
-#### O5 · Owner
+#### O5 · Owner · Spike · Active
 
-Prefixes are lower case only (Fastmail rejects upper case): lower-case the input as the user types.
+Prefixes are lower case only, because Fastmail rejects upper case, so the prefix field lower-cases the input as the user types.
 
-#### O6 · Owner
+#### O6 · Owner · Spike · Active
 
-Undo restores the previous state (enabled or disabled), replacing "back to enabled" in handoff §16. Restore from the Deleted filter sets `enabled`.
+Undo after a delete restores the state the alias had before (enabled or disabled), replacing handoff §16's "back to enabled"; Restore from the Deleted filter sets enabled.
 
-#### O7 · Owner
+#### O7 · Owner · Spike · Active
 
-Requests time out quickly and pending records are reconciled on every wake; no heartbeat. (Implemented as 12 s, see R1.)
+Requests time out quickly (R1) and the background reconciles pending change records every time it wakes; there is no heartbeat.
 
-#### O8 · Open
+#### O8 · Owner · Spike · Open
 
-Data-collection declaration: deferred. It must be settled before the first AMO submission.
+The data-collection declaration in the manifest is provisional and must be settled before the first AMO submission.
 
-#### O9 · Open
+#### O9 · Owner · Spike · Open
 
-Extension ID: deferred. Replace the placeholder `masked-email@placeholder.invalid` before the first AMO submission.
+The extension ID is a placeholder and must be replaced by the permanent ID before the first AMO submission.
 
-#### O10 · Superseded
+#### O10 · Owner · Spike · Superseded → O11
 
-~~Token field: paste only fills the field; Enter or leaving it (16+ characters) sends it; the text stays editable after a rejection and the error clears on edit.~~ **Superseded by O11.**
+#### O11 · Owner · Spike · Active
 
-#### O11 · Owner
+With no token submitted, the Settings token field is open, shows what is pasted or typed as dots, and sends the token on Enter or when focus leaves the field with text in it, with no minimum length. From then on, also after a reopen, the row shows fixed dots with a Clear (×) button whether the check is running, passed or failed (a rejected token's dots are red and Status shows the error), and only Clear, which also clears the error and returns the status to Not set up, brings the open field back.
 
-Token field: with nothing submitted, the field is open; pasting or typing fills it and shows the token as dots. Enter, or leaving the field with any text, accepts and sends it. From then on the row shows fixed dots with a Clear (×) button, whether the check is running, passed or failed; a rejected token's dots are red and Status shows the error. The only way back is Clear, which also clears the error (status returns to Not set up). This also holds after reopening the popup. Replaces handoff §9's open red field for a bad token and the 16-character blur minimum. (2026-11-10)
+#### O12 · Owner · Spike · Active
 
-#### O12 · Owner
+The Settings row for the address domain is labelled "Domain", both as its visible label and as the field's name, and setup step 4 reads "then enter it as Domain above".
 
-The Settings row "Address domain" is labelled "Domain" (visible label, field name and setup step 4: "then enter it as Domain above"). (2026-11-10)
+#### O13 · Owner · Spike · Active
 
-#### O13 · Owner
+Linting and formatting use oxlint (type-aware) and oxfmt, the Oxc tools, not Biome and not ESLint with Prettier; the full Vite+ toolchain is deferred because WXT owns the Vite and Vitest loop.
 
-Lint and format with oxlint (type-aware via oxlint-tsgolint) and oxfmt, the VoidZero Oxc tools; not Biome, not ESLint + Prettier. Full Vite+ deferred because WXT owns the Vite/Vitest loop. (2026-11-10)
+#### O14 · Owner · Spike · Active
 
-#### O14 · Owner
+The package manager is pnpm 12, pinned, with a 14-day minimum release age and dependency install scripts blocked; not npm or Bun.
 
-Package manager is pnpm 12 (pinned), with a 14-day minimum release age and blocked install scripts; not npm or Bun. (2026-11-10)
+#### R20 · Ruling · Spike · Active
 
-#### R20 · Ruling
+oxfmt formats with a print width of 100, single quotes and trailing commas, the settings closest to the code as it was.
 
-oxfmt `printWidth` 100, single quotes, trailing commas. Why: closest to the existing code (fewer than 120 needs far less rewrapping than 80). Cost if wrong: one reformat commit.
+#### O15 · Owner · Spike · Active
 
-#### O15 · Owner
+The Claude Code Stop hook is one inline command that runs oxfmt and then type-aware oxlint with warnings failing, on the whole repo, and exits 2 on a failure; there is no script, no per-edit hook and no check of the hook's re-entry flag. Typecheck and tests stay out of it, because the TypeScript language server shows type errors and the pre-commit hook runs the full check (R37).
 
-The Claude Code `Stop` hook is one inline command in `.claude/settings.json`: oxfmt, then type-aware oxlint with warnings failing, on the whole repo; a failure exits 2. No script, no per-edit hook, no `jq`. Why: the whole run takes about 0.5 s, so scoping to changed files saves nothing; formatting at Stop also covers files changed by Bash, which a `PostToolUse` hook on `Edit|Write` never sees; and there is no state to go wrong. `stop_hook_active` is deliberately not checked: lint errors are fixable and Claude Code ends any loop after 8 consecutive Stop continuations. Typecheck and tests stay out (the TypeScript LSP covers type errors; the pre-commit hook, R37, runs `pnpm check`). (2026-11-10)
+#### R21 · Ruling · Spike · Active
 
-#### R21 · Ruling
+The lint config turns off the effect-dependency rule that duplicates the hooks rule, applies the test override to TSX tests too, and bans React, WXT and extension-API imports in core at edit time, with the core purity test kept as the backstop.
 
-oxlint config: `react/exhaustive-effect-dependencies` off (duplicates `react-hooks/exhaustive-deps`); the test override also covers `*.test.tsx`; `no-restricted-imports` in `src/core` bans React, WXT and `#imports` at edit time (`purity.test.ts` stays as the backstop). Why: the architecture rules should fail in the editor, not only in a test run. Cost if wrong: a legitimate core import needs a reasoned `oxlint-disable`.
+#### R37 · Ruling · Spike · Active
 
-#### R37 · Ruling
-
-A git pre-commit hook (`.githooks/pre-commit`, enabled by the `prepare` script setting `core.hooksPath`) runs `pnpm check`. No husky, lefthook or lint-staged. Why: CLAUDE.md said to run `pnpm check` before every commit but nothing enforced it; the whole check takes about 2 s, so staged-file tooling buys nothing, and the dependency rule says keep dependencies minimal. Numbered R37 because R22-R36 are reserved by the step 3 plan. Cost if wrong: a slower hook as the repo grows; then adopt lefthook.
+A git pre-commit hook, switched on by the install step, runs the full check on every commit; there is no husky, lefthook or lint-staged, and lefthook is the fallback if the hook grows slow. The number skips R22 to R36, which the step 3 plan had reserved.
 
 ## Step 2 rulings (Settings, JMAP client, cached list, footer)
 
-Made during subagent-driven development of `docs/plans/step-2-settings-sync.md`. The rulings that changed the plan's text supersede it; the plan is kept as written for history.
+Made while building `docs/archive/plans/step-2-settings-sync.md`; where a ruling changed the plan's text, the ruling wins.
 
-#### R1 · Ruling
+#### R1 · Ruling · Step 2 · Active
 
-Request timeout is 12 s, not the approved "about 15 s" (`REQUEST_TIMEOUT_MS`).
+Each request to Fastmail times out after 12 seconds, not the approved "about 15", so a token check's two sequential requests fit Firefox's 30-second idle window for the event page.
 
-- **Why:** A token check is two sequential requests and must fit Firefox's 30 s event-page idle window.
-- **Cost if wrong:** A Fastmail response taking 12–15 s shows as a sync error.
+#### R2 · Ruling · Step 2 · Active
 
-#### R2 · Ruling
+When nothing is set up, the popup opens on Settings instead of the list, because the first-run main popup is undesigned.
 
-The first run (status `not-set-up`) opens Settings automatically.
+#### R3 · Ruling · Step 2 · Active
 
-- **Why:** Handoff §20 suggests it; the first-run main popup is undesigned.
-- **Cost if wrong:** The designer may want a "Connect Fastmail" empty state instead.
+The footer uses the long relative-time form of the handoff's wording table ("Synced 2 hours ago", "Sync error · last synced 2 hours ago"), not "2 h ago".
 
-#### R3 · Ruling
+#### R4 · Ruling · Step 2 · Active
 
-The footer uses the §8 long form ("last synced 2 hours ago"), not "2 h ago".
+While the popup is open and shows a sync error, it retries the sync every 30 seconds; nothing retries while it is closed, so the extension needs no alarms permission.
 
-- **Why:** §8 is the wording table; §12.3 asks for consistent wording.
-- **Cost if wrong:** A one-line change in `presentation.ts`.
+#### R5 · Ruling · Step 2 · Active
 
-#### R4 · Ruling
+A submitted token that Fastmail rejects (unauthorised, or without Masked Email permission) is discarded with its session, and the cached list stays. A token that cannot be checked (Fastmail unreachable, slow or answering oddly) is stored, so a later sync can use it.
 
-Sync-error auto-retry runs every 30 s only while the popup is open. No `alarms` permission.
+#### R6 · Ruling · Step 2 · Active
 
-- **Why:** Background refresh is optional in the handoff; permissions stay minimal.
-- **Cost if wrong:** The cache stays stale between popup opens.
+The cached list is stale 60 seconds after the last successful sync, and opening the popup on a stale list (or one never synced) starts a sync unless nothing is set up or a sync is already running.
 
-#### R5 · Ruling
+#### R7 · Ruling · Step 2 · Superseded → O12
 
-A rejected pasted token (401 or no permission) is discarded. A token that can't be checked (network failure) is stored.
+#### R8 · Ruling · Step 2 · Active
 
-- **Why:** The handoff says only that the field is open and empty for a bad token.
-- **Cost if wrong:** Someone offline at paste time keeps an unchecked token that later shows Token error.
+When a submitted token cannot be checked, the stored session is removed as well, because a session belongs to the token that fetched it and may be the previous account's.
 
-#### R6 · Ruling
+#### R9 · Ruling · Step 2 · Active
 
-The cache is stale after 60 s, which triggers sync-on-open.
+The footer's Settings gear keeps the tooltip "Settings"; the sync tooltip belongs to the sync button only.
 
-- **Why:** The handoff gives no number.
-- **Cost if wrong:** More or fewer requests than wanted.
+#### R10 · Ruling · Step 2 · Active
 
-#### R7 · Superseded
+The footer's announcements come from two hidden live regions outside the buttons, a status region and an alert region for the sync and token errors, each with one fixed message per state, so the changing relative time is never re-announced. While the automatic retry cycles from a sync error, the sync error stays the announced state, so the alert does not fire again (P3).
 
-~~Setup step 4 says "Address domain above".~~ **Superseded by O12.**
+#### R11 · Ruling · Step 2 · Active
 
-- **Why:**
-- **Cost if wrong:**
+While a sync runs, the footer's sync button is marked disabled for assistive technology only, never with the disabled attribute, so it keeps keyboard focus.
 
-#### R8 · Ruling
+#### R12 · Ruling · Step 2 · Superseded → O11
 
-When a pasted token can't be checked, the stored session is also removed. **Supersedes the plan.**
+#### R13 · Ruling · Step 2 · Active
 
-- **Why:** A session belongs to the token that fetched it; a mismatched one would fail every retry.
-- **Cost if wrong:** One extra session request.
+Moving focus from the token field to its own buttons (show or hide, clear the typed text) does not submit the token.
 
-#### R9 · Ruling
+#### R14 · Ruling · Step 2 · Active
 
-The footer gear keeps the tooltip "Settings" instead of the sync tooltip.
+Settings styles take their colours, radii and gutter from the design tokens, with only small gaps and hairline borders in literal pixels. A rejected token shows as red dots, not as a red field border (O11).
 
-- **Why:** A gear titled with sync text would mislabel it.
-- **Cost if wrong:** One attribute.
+#### R15 · Ruling · Step 2 · Superseded → O57
 
-#### R10 · Ruling
+#### R16 · Ruling · Step 2 · Active
 
-Footer announcements live in hidden `role="status"` and `role="alert"` regions outside the buttons, with a fixed message per state. **Supersedes the plan.**
+A sync with no stored token resets the connection to Not set up only from Connected, Checking or Sync error; Invalid token, No permission and Not set up are left alone, so a rejected-token error stays until it is fixed. The cost is P1.
 
-- **Why:** Text inside a button isn't reliably announced; changing relative-time text re-announced every tick.
-- **Cost if wrong:** Announcements differ from the plan text.
+#### R17 · Ruling · Step 2 · Active
 
-#### R11 · Ruling
+When the background starts, it clears any leftover marker of a running sync, which can only belong to a killed page, and syncs again if a token is stored.
 
-Footer buttons use `aria-disabled` while syncing and keep keyboard focus.
+#### R18 · Ruling · Step 2 · Active
 
-- **Why:** Handoff §14 requires keyboard-only operation.
-- **Cost if wrong:** A minor focus-behaviour difference.
+A token error is announced as an alert, and a sync does nothing while a token check is running, apart from the first-run reset of R16 (P1). Esc in Settings goes back to the list unless a field uses it first: in the token field it discards typed text, so only an Esc in an empty token field leaves Settings.
 
-#### R12 · Superseded
+#### R19 · Ruling · Step 2 · Active
 
-~~While a token is being checked, Settings shows the token field disabled and empty.~~ **Superseded by O10, then O11**: a submitted token shows as dots that can only be cleared.
-
-- **Why:** The dots would claim a saved token that may still be rejected.
-- **Cost if wrong:** A brief visual difference during the check.
-
-#### R13 · Ruling
-
-Tabbing from the token field to its own Show or Clear buttons doesn't submit the token.
-
-- **Why:** Handoff §14 requires keyboard-only operation.
-- **Cost if wrong:** None significant.
-
-#### R14 · Ruling
-
-Settings CSS uses tokens only; the red field border keeps a constant width.
-
-- **Why:** `CLAUDE.md`: tokens, not magic numbers.
-- **Cost if wrong:** None significant.
-
-#### R15 · Superseded by O57
-
-The preview platform (sample data for screenshots) loads through a dynamic import, only outside the extension. It stays in the build as an inert 2.2 KB chunk.
-
-- **Why:** Screenshots of the production build need it; the extension never loads it.
-- **Cost if wrong:** AMO reviewers see an unused chunk with sample data.
-
-#### R16 · Ruling
-
-`sync()` with no stored token resets the state only from `connected`, `checking` or `sync-error`; `invalid-token`, `no-permission` and `not-set-up` are left alone. **Supersedes the plan.**
-
-- **Why:** A rejected-token error must persist until fixed (handoff §14); the plan's version erased it when the popup reopened.
-- **Cost if wrong:** A stale error could survive an outside token removal, which nothing does today.
-
-#### R17 · Ruling
-
-`startup()` always clears a leftover `syncingSince` marker and re-syncs if a token exists.
-
-- **Why:** On startup any such marker belongs to a killed background page.
-- **Cost if wrong:** One extra sync after a kill.
-
-#### R18 · Ruling
-
-Token error is announced as an alert. `sync()` does nothing while a token check is running. Esc in an empty token field leaves Settings.
-
-- **Why:** Handoff §11.
-- **Cost if wrong:** Small.
-
-#### R19 · Ruling
-
-The token field keeps `autocomplete="off"`, as handoff §18 says.
-
-- **Why:** It's in the spec.
-- **Cost if wrong:** Firefox ignores it on password fields; its password manager may offer to save the token.
+The token field sets autocomplete off, as handoff §18 says, although Firefox ignores that on password fields and its password manager may offer to save the token.
 
 ## Known gaps
 
-#### P1 · Parked (about a 1 s flicker)
+#### P1 · Gap · Step 2 · Parked
 
-Reopening the popup during a first-run token check can briefly show "Not set up" (R16 lists `checking` as a resetting state).
+Reopening the popup while a first-run token check is running can briefly show Not set up, because a sync with no stored token resets the Checking state (R16).
 
-#### P2
+#### P2 · Gap · Step 2 · Parked
 
-The first-run auto-open focuses the Back button, not the token field.
+The first-run opening of Settings focuses the Back button, not the token field; parked until the step 8 accessibility pass.
 
-- **Status:** Parked until the step-8 accessibility pass
+#### P3 · Gap · Step 2 · Parked
 
-#### P3 · Parked (trade-off for R10)
+A manual retry from a sync error is silent to screen readers until it ends, the trade-off of keeping one announced state per error (R10).
 
-A manual retry from a sync error is silent to screen readers until it finishes.
+#### P4 · Gap · Step 2 · Partly closed
 
-#### P4
+The UI test harness exists (O28 to O31) and covers the list and its rows, the Create panel, the funnel menu's keyboard path, the row actions, the undo and failure bars and the site tiles. Still open: the Settings page, the sync footer, the search field and the command list have no component tests of their own, and the token field's lock to dots is checked only by the e2e.
 
-There are no UI component tests. Focus and announcement logic is verified only by reading the code and by `spikes/e2e_popup_token.py`.
+#### P5 · Gap · Step 2 · Closed
 
-- **Status:** Partly closed (2026-11-11): the harness exists (O28–O31, `pnpm test:ui`) and covers `EditableLine`, `CreateBar` (the Create panel), `useCreate` and the funnel menu's keyboard path. The other components are not covered
+The flat step 2 list (no groups, sort, filter or search, and no tooltip on a truncated address) was replaced in step 3, with the truncation tooltips in R32.
 
-#### P5
+#### P6 · Gap · Step 2 · Open
 
-The step 2 list is flat: no groups, sort, filter or search, and truncated addresses have no tooltip.
+The extension has not yet been run with a real token that has Masked Email access only; the owner's live check settles it.
 
-- **Status:** Closed: done in step 3 (`docs/plans/step-3-list.md`)
+#### P7 · Gap · Step 3 · Parked
 
-#### P6 · Open
+Disabled versus Deleted is explained only in an expanded row and in the command list (Deleted only); the funnel menu has no explanation, by owner decision (O22, handoff §12.6).
 
-Not yet run with a real Masked-Email-only token through the extension.
+#### P8 · Gap · Step 3 · Open
 
-#### P7
+The target is a popup open-to-first-paint under 100 ms with 500 aliases (O23): the warm median met it at step 3 but the first cold open did not, and the step 5 regression is P20. The popup bundle grew with the public-suffix library and Radix in step 3 and since then without a new dependency, and the background no longer loads the public-suffix library (R94); still open is the owner's choice to accept the bundle, switch to that library's smaller ICANN-only build or optimise, and the figures are in the measurements archive.
 
-Disabled vs Deleted is explained only in an expanded row and in the `:` list (Deleted only); the funnel menu has no explanation (O22, handoff §12.6).
+#### P9 · Gap · Step 3 · Parked
 
-- **Status:** Parked (owner: no explanations on the filters)
+Every e2e run writes alias addresses to the real system clipboard; each script says so.
 
-#### P8
+#### P10 · Gap · Step 3 · Parked
 
-Real action popup, 500 aliases: median open-to-first-paint 93 ms (meets the 100 ms target), but the first (cold) open after a trigger took 116–125 ms (misses it); 14 aliases: about 32 ms. O23 says report rather than virtualise. The popup chunk is 476 KB (238 KB before step 3: tldts and Radix). Step 4 re-measurement (2026-11-11): the 500-alias median open-to-paint is 91 ms with the Create bar present (runs 127/88/91 ms) against 93 ms before. The popup chunk (`chunks/popup-*.js`) is now 359.24 kB, which is not comparable with “476 KB”: a build of the step 3 merge (e4a1330) gives a popup chunk of 476.52 kB plus a 4.07 kB `storage` chunk, so 476 KB was right for step 3. Since then the bundler has moved about 132 kB (tldts and shared core code) out of the popup chunk into the shared `storage` chunk (now 136.25 kB), most likely because the background now imports `core/create/domain` (via `shell/extension/messages.ts`), which imports `core/site`. The JavaScript the popup loads (popup plus the preloaded `storage` chunk) is 495.49 kB now against 480.59 kB at step 3, up 14.9 kB; the Task 7 wiring alone added 11.2 kB (348.06 to 359.24 kB), no new dependency. The background import of `core/create/domain` was the cause, and R94 removes it: the host-shape helpers moved to `core/create/host.ts`, which does not import `tldts`, and the background import graph is now guarded by a test. After that split (final build of step 4): popup chunk 488.56 kB, `storage` chunk 7.57 kB (was 136.25 kB), so the JavaScript the popup loads is 496.13 kB against 495.49 kB before the split and 480.59 kB at step 3 (up 15.5 kB, no new dependency), and `background.js` is 6.05 kB. The background now loads only `background.js` plus the 7.57 kB `storage` chunk (13.6 kB, against about 142 kB before the split); the popup also has a 5.09 kB `platform` chunk, loaded lazily. The background's wake time was not measured. Step 5 measurement (2026-11-12, `pnpm build` at 7838176): popup chunk 502.06 kB, `storage` chunk 8.68 kB, `background.js` 10.02 kB, the lazy `platform` chunk 5.81 kB, and no other chunk (Task 6's small `display` chunk was folded into `storage` later). Against the step 4 figures above (488.56 / 7.57 / 6.05 kB) that is +13.50 / +1.11 / +3.97 kB. Against a build of the step 4 merge `b978d97` measured just before step 5 (491.20 kB popup, 6.71 kB `storage`) it is +10.86 / +1.97 kB. The JavaScript the popup loads (popup plus `storage`) is 510.74 kB, against 497.91 kB at `b978d97` (+12.83 kB) and 496.13 kB in the step 4 figures (+14.61 kB). The background loads `background.js` plus `storage`: 18.70 kB, against 13.62 kB in the step 4 figures. No new dependency, no new permission. The open-time regression that came with it is R120 and P20.
+Not e2e-tested: keyboard use of the list in the real toolbar popup (the browser tests cover it, R170), a real Esc in the popup (P15), the Address sort, collapsing Other aliases and the "Couldn’t copy" path. The create flow and the create panel's keys in the real popup, the Just created group and the create footer's failure path are e2e-tested.
 
-- **Status:** Open: owner to decide (accept, swap to `tldts-icann` for about −45 KB, or optimise); the step 5 open-time regression is P20
+#### P11 · Gap · Step 3 · Parked
 
-#### P9 · Parked (disclosed in the script)
+At 380 px the open funnel menu covers the site group's sort chip; left to the designer.
 
-The e2e script writes an alias address to the real system clipboard on every run.
+#### P12 · Gap · Step 3 · Parked
 
-#### P10 · Parked
-
-Keyboard behaviour inside the real action popup panel is not e2e-tested (only in the page opened as a tab); the Address sort, collapsing Other aliases and the "Couldn’t copy" path are not e2e-tested. Step 4 update: the create flow, the Just created group and the footer failure path are now e2e-tested by `spikes/e2e_popup_create.py`; a real Esc in the popup still is not (P15).
-
-#### P11 · Parked (designer)
-
-The open funnel menu covers the site group's sort chip at 380 px.
-
-#### P12 · Parked
-
-A search highlight can be cut off by the note's ellipsis.
+A search match late in a long note can be hidden by the note's ellipsis.
 
 ## Step 3 decisions and rulings (the list)
 
