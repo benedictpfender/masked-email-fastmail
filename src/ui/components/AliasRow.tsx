@@ -4,6 +4,7 @@ import { highlight } from '../../core/list/search';
 import { formatDateTime, relativeLong, relativeShort } from '../../core/relativeTime';
 import { siteHost, tileLetterFromKey } from '../../core/site';
 import { tileColour } from '../../core/tile';
+import type { RowState } from '../../core/changes/display';
 import { CONFIRM_TEXT } from '../../core/changes/wording';
 import {
   BlockIcon,
@@ -20,19 +21,7 @@ import { SiteTile } from './SiteTile';
 import { UndoBar } from './UndoBar';
 import './AliasRow.css';
 
-/** What a row shows beyond the alias itself (R104, R107, R113); the hook computes it. */
-export interface RowState {
-  /** The Undo bar replaces the card. */
-  undo: boolean;
-  /** The "Still getting mail" confirmation is open. */
-  confirming: boolean;
-  /** The strip's wording, or null for no strip. */
-  failure: string | null;
-  /** The failure bar's Show brought this row into view: ring it until it is used (R124). */
-  outlined: boolean;
-  /** Counts the Shows of this row while it is outlined, so a repeated Show scrolls and focuses again. */
-  showSeq: number;
-}
+export type { RowState } from '../../core/changes/display';
 
 /**
  * Everything a row can do. One stable object (not a closure per render) so `memo` can skip rows

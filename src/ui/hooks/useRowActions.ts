@@ -7,7 +7,7 @@ import {
   type RowsEvent,
   type RowsRequest,
   type RowsState,
-} from '../../core/changes/rows';
+} from '../../core/changes/rows-old';
 import type { ChangeRecords } from '../../core/changes/types';
 import { failureText } from '../../core/changes/wording';
 import type { MaskedEmail } from '../../core/types';
