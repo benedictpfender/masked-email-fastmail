@@ -453,289 +453,193 @@ Choosing the filter that is already selected is not a view change: it neither co
 
 ## Step 4 decisions and rulings (the create flow)
 
-Plan: `docs/plans/step-4-create.md`. The plan was approved by the owner and is implemented.
+Plan: `docs/archive/plans/step-4-create.md`. The plan was approved by the owner and is implemented.
 
-#### O24 · Owner
+#### O24 · Owner · Step 4 · Active
 
-The Create panel's default linked domain is the tab's full host with a leading `www.` stripped (`login.github.com`, not `github.com`), and the `forDomain` written to Fastmail is `https://<host>`: always `https`, never the tab's scheme or port. The expanded row can then show the real host (O17), and the alias still groups under the registrable domain. The prefix comes from `siteKey` (`github`). (2026-11-11)
+The Create panel's default linked domain is the tab's full host less a leading `www.` (login.github.com, not github.com), and the site sent to Fastmail is always `https://<host>`, never the tab's scheme or port. The expanded row can then show the real host (O17), the alias still groups under its registrable domain, and the automatic prefix comes from the grouping key (R72).
 
-#### O25 · Owner
+#### O25 · Owner · Step 4 · Active
 
-When Create succeeds while a search query is active, the search is cleared (the filter is kept) before the alias is pinned under Just created, because Just created is hidden while searching (R25) and clearing the query would otherwise release it (R36). (2026-11-11)
+When Create succeeds while a search is active, the search is cleared and the filter kept before the alias is pinned under Just created, because Just created is hidden while searching (R25) and clearing the query the usual way would release it (R36).
 
-#### O26 · Owner
+#### O26 · Owner · Step 4 · Active
 
-A create failure is decided by the response alone: a `created` answer is success; a `notCreated` answer, a 4xx or a method error is a definite failure. After a timeout or network error there is no check for a matching new alias and no stored pending record: the user sees "Couldn’t create the alias. Try again." and can press Create at once. **Supersedes handoff §16** ("refetch the list and look for a new alias matching the same site and note before offering Create again"). Known cost, accepted: a timed-out create that did reach Fastmail can leave a duplicate (P13). Claude recommended an inline refetch-and-match. (2026-11-11)
+A create's outcome is decided by its response alone: a created answer is success, and a not-created answer, an error status or a method error is a failure; after a timeout or a network error there is no check for a matching new alias and no stored pending record, so the user sees "Couldn’t create the alias. Try again." and can press Create at once, which replaces handoff §16's refetch-and-match. The accepted cost is that a timed-out create that did reach Fastmail can leave a duplicate (P13).
 
-#### O27 · Owner
+#### O27 · Owner · Step 4 · Active
 
-If the popup closed before a create finished, the new alias is pinned under Just created the next time the popup opens. It is not copied (the clipboard needs the popup's own user gesture). **Supersedes R81 in part** (the alias is pinned, not just listed). The owner also amended R84: edits to the Create panel are blocked while a create is running. Popup open-time (P8) stays deferred. (2026-11-11)
+If the popup closed before a create finished, the new alias is pinned under Just created the next time the popup opens but is not copied, because the clipboard needs the popup's own user gesture (R96). Edits to the Create panel are blocked while a create runs (R84).
 
 ### Step 4 rulings
 
-#### R72 · Ruling
+#### R72 · Ruling · Step 4 · Active
 
-The automatic prefix is the first label of the domain's `siteKey` with every character outside `a-z`, `0-9` and `_` removed, cut to 64. IP addresses give no prefix (the button reads "New alias"). **Fixes the prototype**, which takes `domain.split('.')[0]` and so gives `login` for `login.github.com`.
+The automatic prefix is the first label of the linked domain's grouping key with every character outside a–z, 0–9 and \_ removed, cut to 64 characters, so login.github.com gives `github` and my-site.com gives `mysite` (the prototype took the host's first label and gave `login`); an IP address gives no prefix and the button reads "New alias". Until the user edits the prefix it follows the domain line.
 
-- **Why:** Same function as the grouping key (the step 3 plan said so); `my-site.com` gives `mysite`.
-- **Cost if wrong:** A prefix some users would rather not have; they edit it.
+#### R73 · Ruling · Step 4 · Amended by R89
 
-#### R73 · Ruling
+Domain text is normalised when its field ends (Enter, Esc or blur): trimmed, lower-cased and stripped of a leading `www.`, with non-ASCII text converted to punycode, and text containing `/ : ? # @` is parsed as a URL and reduced to its host with the grey line "Trimmed to the site’s domain". A domain is valid when it is empty (no site), when it is the tab's own host whatever its shape (R89), or when it is a legal host with a dot, `localhost`, or an IPv4 or bracketed IPv6 address, so the default from the tab is never invalid, unlike the prototype's check.
 
-Domain input is normalised when the line is committed (Enter or blur): trimmed, lower-cased, a leading `www.` removed; text containing `/ : ? # @` is parsed as a URL and reduced to its host, with the grey line "Trimmed to the site’s domain". Valid means a legal host with a dot, `localhost`, an IPv4 or bracketed IPv6 address, or the tab's own host. Empty is valid (no site). **Fixes the prototype**, whose regex rejects `localhost`, IP addresses, punycode TLDs and single-label intranet hosts, so Create would be greyed out by default on those tabs (R27).
+#### R74 · Ruling · Step 4 · Active
 
-- **Why:** The default from the tab must never be invalid; typed input is where typos need catching.
-- **Cost if wrong:** An odd host typed by hand is rejected.
+A create sends the state enabled, the site as `https://<host>` only when a domain is set, the note only when its trimmed text is not empty and the prefix only when it is not empty; nothing is sent as an empty string (O3).
 
-#### R74 · Ruling
+#### R75 · Ruling · Step 4 · Active
 
-Create arguments: `state: "enabled"`; `forDomain: "https://<host>"` only when a domain is set; `description` only when the trimmed note is not empty; `emailPrefix` only when the prefix is not empty. Nothing is sent as an empty string.
+The prefix message reads "Letters, numbers and \_ only (max 64)", not the spike report's "Lowercase letters…", because capitals are lower-cased as they are typed (O5).
 
-- **Why:** O3; Fastmail stores what it is sent (spike).
-- **Cost if wrong:** None significant.
+#### R76 · Ruling · Step 4 · Active
 
-#### R75 · Ruling
+Create's disabled reason, given as its tooltip and its hidden description, is "Fix the Fastmail token in settings to create aliases" for a rejected token or missing permission (§5.2), "Add a Fastmail token in settings to create aliases" when not set up, "Checking the Fastmail token…" while checking, "Fix the address prefix to create" for an invalid prefix and "Enter a valid domain to create" for an invalid domain, the first that applies in that order. A sync error, offline included, does not disable Create; an offline create is an ordinary failure.
 
-The prefix message reads "Letters, numbers and _ only (max 64)", not the spike report's "Lowercase letters…". **Differs from `spikes/REPORT.md` §4 item 4.**
+#### R77 · Ruling · Step 4 · Active
 
-- **Why:** Capitals are lower-cased as typed (O5), so upper case never reaches validation and "lowercase" would tell the user to do what the field already did.
-- **Cost if wrong:** The word "lowercase" never appears; users may not learn why capitals changed.
+Only the connection reasons (the token, not set up, checking) grey the chevron, which then ignores presses and hides the panel; an invalid prefix or domain greys only the main button, so the panel stays open to fix it, unlike the prototype. A press on the greyed main button sends nothing, but when the domain is the reason it shows the domain problem.
 
-#### R76 · Ruling
+#### R78 · Ruling · Step 4 · Active
 
-Disabled reasons (tooltip and hidden description): token rejected or no permission: "Fix the Fastmail token in settings to create aliases" (§5.2); not set up: "Add a Fastmail token in settings to create aliases"; checking: "Checking the Fastmail token…"; invalid prefix: "Fix the address prefix to create"; invalid domain: "Enter a valid domain to create". A sync error does not disable Create.
+The button reads "Create <prefix>.xxxxx@<domain>" while the prefix is not empty, else "New alias"; the domain is the Domain setting's display value (O2), ".xxxxx" is illustrative (P14), the suffix is white at 85 % on the blue button (§12.2), and the button's focus ring is ink, because an accent ring on accent is invisible.
 
-- **Why:** §5.2 gives the first; the rest follow the prototype's wording. Offline is a normal create failure.
-- **Cost if wrong:** One string each.
+#### R79 · Ruling · Step 4 · Amended by O37
 
-#### R77 · Ruling
+When a sync finishes, the merge keeps every cached alias that entered the cache after the sync started, so a create that overlaps a sync is not lost, and keeps the current cached row of any alias whose cached row changed since the sync began (O37).
 
-Only token reasons grey the chevron. Invalid options grey the main button only, so the panel stays open to fix them. **Differs from the prototype**, which greys both and then lets the chevron work anyway.
+#### R80 · Ruling · Step 4 · Active
 
-- **Why:** A greyed control that still works misleads, and a locked panel could not be fixed.
-- **Cost if wrong:** The chevron looks active while the button is greyed.
+After a create fails in the background, the background starts the ordinary sync, with no matching logic (O26): it refreshes the list and, on a rejected token, sets the token-error state that greys Create, and the reply does not wait for it (R95). A create that the message check refuses (O62) sends no request and starts no sync.
 
-#### R78 · Ruling
+#### R81 · Ruling · Step 4 · Amended by O27 and R172
 
-The button label is "Create <prefix>.xxxxx@<domain>" while the prefix is not empty, else "New alias". The domain is the O2 display value (`addressDomain`); ".xxxxx" is illustrative (the spike saw one sample of the address shape, P14). The suffix is at 85% white, not 70% (§12.2). The focus ring on the blue button is `--ink`, as in the prototype, because an accent ring on accent is invisible.
+A create runs in the background, which writes the new alias to storage and replies with the alias only, never the token or the session; the popup counts any reply other than a success carrying an alias as a failure and checks the alias no further (R172). The popup that sent the create copies the address, because the clipboard needs its user gesture and a background write would need a new permission; if it closed first, the alias is pinned but not copied on the next open (O27, R96), and whether a create slower than Firefox's user-activation window still copies is unverified (it would show "Created" and "Couldn’t copy", R83).
 
-- **Why:** §4, §12.2.
-- **Cost if wrong:** The real suffix may differ from "xxxxx".
+#### R82 · Ruling · Step 4 · Active
 
-#### R79 · Ruling
+A new alias's cached row is the create response with the create's state, site and note merged in, because Fastmail echoes none of them; the next sync replaces it with Fastmail's own row.
 
-A sync that finishes while a create is in flight keeps every cached alias that was added after that sync started (pure `mergeSyncResult`). Opening the popup starts a sync when the cache is stale, and Create can be pressed straight away, so the overlap is real. **Amended by O37 (2026-11-12):** step 5 generalises the merge: it also keeps the current cached row of any alias whose cached row changed since the sync began.
+#### R83 · Ruling · Step 4 · Active
 
-- **Why:** Otherwise the sync's older list overwrites the new alias, Just created points at nothing and the alias vanishes until the next sync (§16: pending changes must not flicker).
-- **Cost if wrong:** A small merge function the sync path now depends on; step 5's pending changes will reuse it.
+If the copy fails after a successful create, the alias is still pinned, the row shows the red "Couldn’t copy" (R33) and the button shows "Created" with a check instead of "Copied"; the user can click the row to copy it.
 
-#### R80 · Ruling
+#### R84 · Ruling · Step 4 · Amended by O27
 
-After any create failure the background runs the ordinary sync. No matching logic (O26). It refreshes the list and, on a 401, sets the token-error state, which greys Create.
+Success resets the options (the domain and the automatic prefix from the tab as it was at the press, an empty note) and closes the panel; a failure keeps the options and the panel as they were and shows the red footer, which fades out and is gone after 6 s (reduced motion: no fade, gone after 5 s, O39). While a create runs the panel stays open and its edits are blocked: the three text lines and the × are `aria-disabled` and ignore presses (never the `disabled` attribute, R11), no field opens, the panel does not toggle and option edits are ignored, and a failure leaves the lines editable again with the options unchanged.
 
-- **Why:** A rejected token is otherwise only found on the next sync; a timed-out create that did land becomes visible in the list. The sync runs after the reply and the reply does not wait for it (R95): the popup is never held for it.
-- **Cost if wrong:** One extra request after a failure.
+#### R85 · Ruling · Step 4 · Active
 
-#### R81 · Ruling
+In a panel field, Enter and Esc end the edit and put focus on that line's button; both keys go no further than the field and their default action is cancelled (during an IME composition they are left to the IME), so the first Esc does not also close the popup (as R70), and the domain line commits its text on either key as on blur (R73). Whether a real Esc in the real toolbar popup reaches the page first is unverified (P15).
 
-The create request returns its result as the message reply (the alias only, never the token or session) and also writes the alias to `storage.local`. The popup then copies the address: the clipboard needs the popup's user gesture, and a background write would need a new `clipboardWrite` permission. If the popup closed first, the alias is created and listed but neither copied nor pinned (P13). **Amended by O27 (2026-11-11):** it is then pinned, not copied, the next time the popup opens (R96); the sentence above is kept as the original ruling. Unverified: the popup copies after the reply and `navigator.clipboard.writeText` needs transient user activation (about 5 s in Firefox, by recollection), so a create slower than that may land on the “Created” + “Couldn’t copy” path (R83); the e2e fake answers instantly.
+#### R86 · Ruling · Step 4 · Active
 
-- **Why:** CLAUDE.md permission rule; §16 says the popup renders from storage.
-- **Cost if wrong:** A create finished after the popup closed is not copied (it is pinned on the next open, O27).
+Panel lines are 34 px tall both as text and as fields, the note placeholder is "Add a note" in both modes, and a validation line adds height under its own line (settles §12.5); the screenshot check covers the line height, not a pinned test (O61).
 
-#### R82 · Ruling
+#### R87 · Ruling · Step 4 · Active
 
-The cached row is the create response merged with the arguments (`state: enabled`, `forDomain`, `description`), because Fastmail echoes neither. The next sync replaces it with Fastmail's own row.
+While the request runs, a hidden status region says "Creating alias…", because text inside the button is unreliable (R10); the outcome uses the popup's copy status and alert regions (R56), the red footer is an alert, and the disabled reasons are also the buttons' descriptions, because a tooltip does not show on keyboard focus.
 
-- **Why:** Spike: "Create response".
-- **Cost if wrong:** A field Fastmail changes on write shows its old value until the next sync.
+#### R88 · Ruling · Step 4 · Active
 
-#### R83 · Ruling
+After a pin the list jumps to the top at once, because Just created is the first group; the Just created alias is replaced by the next create and released by the usual view changes (R36).
 
-If the clipboard write fails after a successful create, the alias is still pinned; the row shows the red "Couldn’t copy" (R33) and the button shows "Created" with a check instead of "Copied". The user can click the row to copy.
+#### R89 · Ruling · Step 4 · Active
 
-- **Why:** The alias exists; the failure is only the copy.
-- **Cost if wrong:** One more label.
+The tab's own host is always a valid linked domain, even when typed text of its shape would be rejected (an underscore, a trailing dot, a single label), while typed text is validated strictly (R73). A create whose tab host is not a legal host name (an underscore, a trailing dot) fails locally with no request and shows the generic footer (O62); a single-label tab host is sent to Fastmail.
 
-#### R84 · Ruling
+#### R90 · Ruling · Step 4 · Active
 
-Success resets the options (domain from the tab, automatic prefix, empty note) and closes the panel, as the prototype does; failure keeps the options and the panel as they were and shows the red footer, which fades after about 6 s (reduced motion: removed after 5 s). ~~Edits typed in the panel while a create is running are discarded when it succeeds (the options reset); the panel is not locked while creating.~~ **Amended by O27 (2026-11-11):** edits are blocked while a create is running. The three text lines and the × are `aria-disabled` and ignore presses (never the `disabled` attribute, R11), a field cannot be opened, and the option handlers in `useCreate` are no-ops until the create ends. The panel stays open and visible; a failure leaves the lines editable again with the options unchanged.
+Each panel line button's accessible name is "<action>: <visible text>" (for example "Edit note: Receipts" or "Edit address prefix: github.xxxxx@fastmail.com"), so the visible text is in the name (WCAG 2.5.3, as R55); the row note editor follows the same rule (R111).
 
-- **Why:** §5.2 and the prototype.
-- **Cost if wrong:** None significant.
+#### R91 · Ruling · Step 4 · Active
 
-#### R85 · Ruling
+While the user has edited none of the options, they follow the current tab's origin once it arrives, because the tab is read asynchronously; after any edit, none of them changes with the tab. Typing in the domain field hides the "Trimmed…" line until the next commit.
 
-In a panel field, Enter and Esc return to the text line and put focus on that line's button; both call `preventDefault`, so the first Esc does not also close the popup (as R70). The prototype loses focus to the page when the field unmounts.
+#### R92 · Ruling · Step 4 · Active
 
-- **Why:** §14 keyboard-only operation.
-- **Cost if wrong:** None significant.
+The sync merge (R79) runs only in a sync, not when a token is entered again: a token re-entry may switch account, so it replaces the whole cache.
 
-#### R86 · Ruling
-
-Panel lines are 34 px tall as text and as fields, and the note placeholder is "Add a note" in both. Validation lines still add height under their own line. **Settles §12.5.**
-
-- **Why:** §12.5; the prototype has a 30 px line and a 34 px field and two placeholders.
-- **Cost if wrong:** A validation line still moves the lines under it by one line.
-
-#### R87 · Ruling
-
-Announcements: a hidden `role="status"` region says "Creating alias…" while the request runs (text inside the button is unreliable, R10); the outcome uses the existing copy status and alert regions; the red footer is `role="alert"`. The tooltip reasons are also exposed through `aria-describedby`, because `title` does not show on keyboard focus.
-
-- **Why:** §11; R10, R56.
-- **Cost if wrong:** One more hidden element.
-
-#### R88 · Ruling
-
-After a pin, the list scrolls to the top instantly (Just created is the first group). The Just created alias is replaced by the next create and released by the usual view changes (R36).
-
-- **Why:** §5.2.
-- **Cost if wrong:** None significant.
-
-#### R89 · Ruling
-
-The tab's own host is always a valid linked domain, even when it is not a legal host (underscore, trailing dot, single label); typed text is validated strictly. **Refines R73.**
-
-- **Why:** R73: the default from the tab must never be invalid. Found in the Task 1 review.
-- **Cost if wrong:** A tab host Fastmail rejects fails at create time with the generic footer.
-
-#### R90 · Ruling
-
-Each panel line button's accessible name is "<action>: <visible text>" (for example "Edit note: Receipts", "Edit address prefix: github.xxxxx@fastmail.com"), built by `lineButtonName` in the core wording module, so the visible text is in the name. **Supersedes the plan's bare `aria-label` text.**
-
-- **Why:** WCAG 2.5.3 (label in name), as R55.
-- **Cost if wrong:** Slightly longer announcements.
-
-#### R91 · Ruling
-
-Options the user has not touched follow the current-tab origin once it arrives (`useCreate` runs before App's loaded gate, so the first render has no origin). Edited options never change. Typing in the domain field also hides the "Trimmed…" line until the next commit.
-
-- **Why:** The default must come from the tab even though the tab is read asynchronously.
-- **Cost if wrong:** An option the user meant to keep but did not edit still changes when the tab arrives.
-
-#### R92 · Ruling
-
-`mergeSyncResult` (R79) is wired into `sync()` only, not `saveToken()`, because a token re-entry may switch account and must replace the whole cache. **Corrects the plan's "used by sync() and saveToken()".**
-
-- **Why:** Merging the old account's aliases into the new account's list would be wrong.
-- **Cost if wrong:** An alias created during a token re-entry vanishes until the next sync.
-
-#### R93 · Ruling
+#### R93 · Ruling · Step 4 · Active
 
 All step 4 subagents (implementers, task reviewers and the final review) ran on Sonnet, as the owner asked.
 
-- **Why:** Owner instruction; same as R49.
-- **Cost if wrong:** Subtle issues a stronger reviewer would catch can slip.
+#### R94 · Ruling · Step 4 · Amended by R172
 
-#### R94 · Ruling
+The background's import graph must not reach the public-suffix library, the site helpers that load it, React, Radix or the popup's UI code; a test walks the background's static imports and prints the chain on a failure. The background's message check takes its legal-host check from a host module that loads no public-suffix list, and since R172 it uses no other create helper.
 
-The background import graph must not reach `tldts`, `core/site.ts`, React or anything under `src/ui`. A test (`src/shell/background-imports.test.ts`) walks the static imports from `src/entrypoints/background.ts` and prints the chain on a failure. `shell/extension/messages.ts` takes `isLegalHost` from `core/create/host.ts` and the limits from `core/create/limits.ts` (R101).
+#### R95 · Ruling · Step 4 · Active
 
-- **Why:** The public-suffix list is only needed by the popup; before this the background loaded it through `messages.ts` -> `domain.ts` -> `site.ts` (P8).
-- **Cost if wrong:** One more test; new background imports must be checked against it.
+A failed create's follow-up sync (R80) starts after the reply and the reply does not wait for it, and a create waits only for the background's startup, not for the startup's own follow-up sync, so Create is available at once (O26). A create can therefore run while the startup sync is in flight, and the sync's merge keeps the new alias (R79).
 
-#### R95 · Ruling
+#### R96 · Ruling · Step 4 · Active
 
-A failed create’s follow-up sync (R80) runs after the reply: the create service’s `onFailure` starts it and returns at once (`failureSync`). A create also waits only for the background’s startup, not for the startup’s own follow-up sync, so Create is available at once (O26).
+Only a successful create writes the unseen marker (the new alias's id), in the same write as the alias, so a popup never sees one without the other; a failure, or a token cleared or replaced during the request, writes nothing, and the marker is removed by the popup that pins it or when the token is cleared (handoff §18). A popup pins whatever alias the marker names once it is cached, under Just created and without copying, whether the marker was stored at open or arrives later; the popup that started the create pins and copies from the reply and drops the marker if it still names that alias, and a second create finished while the first is unseen replaces the marker, so only the newest is pinned.
 
-- **Why:** O26; the popup should not wait for a sync to show the failure.
-- **Cost if wrong:** A create can run while the startup sync is still in flight; both write the cache through the same merge (R79, R92).
+#### R97 · Ruling · Step 4 · Active
 
-#### R96 · Ruling
+The unseen marker has no expiry: it is removed only when a popup pins its alias or when the token is cleared, and a marker naming an alias that is not cached stays and does nothing until the alias arrives.
 
-The background writes `unseenCreateId` (the new alias's id) in the same `store.set` as the merged aliases, so a popup never sees the alias without the marker or the marker without the alias. Only a success writes it; a failure, or a token cleared or replaced mid-request, writes nothing. The marker is removed by the popup that pins the alias or by `clearToken` (handoff §18). A popup pins whatever the marker names, once the alias is in the cache, under Just created, and never copies it: it works for a marker already stored at open and for one that arrives through `storage.onChanged`. The popup that started the create pins and copies from the reply and drops the marker if it still names that alias; pinning twice is harmless.
+#### R98 · Ruling · Step 4 · Active
 
-- **Why:** O27; one write keeps the pair consistent, and the popup that pins removes the marker so nothing pins twice.
-- **Cost if wrong:** A second create finished while the first was unseen overwrites the marker: only the newest is pinned (the first is listed normally).
-
-#### R97 · Ruling
-
-The marker has no expiry: it is removed only when consumed (pinned by a popup) or on `clearToken`. A marker naming an alias that is not in the cache stays and does nothing until the alias arrives.
-
-- **Why:** An expiry would need a timestamp and a clock rule for no visible gain; a stale marker pins one alias once.
-- **Cost if wrong:** A marker whose alias was deleted elsewhere stays in `storage.local` (a few bytes) until the next clearToken.
-
-#### R98 · Ruling
-
-The funnel button cancels `mousedown` (on top of Radix's `pointerdown` cancel). **Bug fix, found by the owner after step 4; present since step 3.** In Firefox a real mouse click opened the menu on `pointerdown`, then Firefox still dispatched `mousedown`, whose default moved focus from the new menu back to the button; the non-modal Radix menu treated that as focus leaving and closed within ~5 ms, so the menu never appeared. Chromium suppresses that `mousedown`, so the preview page looked fine, and the e2e only opened the funnel by keyboard. `spikes/e2e_popup_list.py` now clicks it with real pointer actions (group `funnel (mouse)`). Verified in the extension page opened as a tab; a mouse click inside the real toolbar popup panel is not e2e-driven (P10).
-
-- **Why:** The same content-level events reach the popup; Radix's focus handling is the cause, not the panel.
-- **Cost if wrong:** Clicking the funnel no longer focuses it first; focus still returns to it on close (`onCloseAutoFocus`).
+The funnel button also cancels the mouse press that Firefox sends after the pointer press Radix already cancels, because its default moved focus out of the just-opened non-modal menu, which then closed at once, so a mouse click never opened the menu (present since step 3); a click therefore no longer focuses the button first, and focus still returns to it when the menu closes. The list e2e clicks the funnel with real pointer actions in the extension page opened as a tab; a mouse click in the real toolbar popup is not e2e-driven (P10), and the browser tests cannot see this bug (R99).
 
 ### Step 4 known gaps
 
-#### P13
+#### P13 · Gap · Step 4 · Partly closed
 
-A create that timed out but reached Fastmail can leave a duplicate (O26); a create that finishes after the popup closed is listed and pinned under Just created on the next open, but not copied (R81, O27, R96). Under the Last mail sort a never-mailed new alias sits at the bottom of its group. `sync()` also has a tiny non-atomic window between re-reading the cache and storing it (`KeyValueStore` has no transaction): a create finishing inside it can drop its alias from the cache until the next sync. **Closed in step 5:** the state lock (R115) now makes that read-modify-write atomic against create, change and dismiss, and the generalised merge (O37) keeps a row changed during the sync. A create that succeeds at Fastmail while the token was cleared in flight reports failure (nothing is cached; the alias exists).
+Still open, and accepted by the owner: a timed-out create that reached Fastmail can leave a duplicate (O26); a create that finishes after the popup closed is pinned under Just created on the next open but not copied (O27, R96); under the Last mail sort a never-mailed new alias sits at the bottom of its group; and a create that succeeds at Fastmail while the token is cleared during the request reports failure and caches nothing, although the alias exists. Closed in step 5: the sync's non-atomic window that could drop a new alias from the cache, now covered by the state lock and the generalised merge (R115, O37).
 
-- **Status:** Parked (owner accepted the duplicate risk)
+#### P14 · Gap · Step 4 · Parked
 
-#### P14 · Parked
+The ".xxxxx" in the button label and the panel is illustrative, because the spike saw one address shape (the prefix, a dot and five letters); if Fastmail's suffix differs, the label is wrong by a few characters.
 
-The `.xxxxx` in the button label and panel is illustrative: the spike saw one address shape (`prefix.` plus five letters). If Fastmail's suffix differs, the label is wrong by a few characters.
+#### P15 · Gap · Step 4 · Open
 
-#### P15
+A real Esc in a Create panel field may close the real toolbar popup before the page sees it, and by the same reasoning so may R70's first Esc in search and the row note editor's Esc (R114): in headless Firefox the key never reached the page and the popup closed, the create e2e reports that probe as a skip, and only a dispatched key event is verified. Open: the owner presses Esc in a panel field and in the search field once in a headed Firefox, and if the popup closes, R70 and R85 need a ruling.
 
-A real Esc pressed in a panel field (and, by the same reasoning, R70's first Esc in search) may close the real toolbar popup: under headless Firefox 159 the keydown never reached the page and the popup closed (`spikes/e2e_popup_create.py` SKIP, `spikes/REPORT.md`). Only a dispatched `KeyboardEvent` was verified.
+#### P16 · Gap · Step 4 · Partly closed
 
-- **Status:** Open: the owner presses Esc in a panel field and in the search field in a headed Firefox once; if the popup closes, R70 and R85 need a ruling
+Of the step 4 simplification candidates, the create state machine (R100), the shared limits (R101) and the panel line's single disabled state are done (the Create button keeps its separate inert state on purpose), the e2e helpers are shared since R170, and the preview's fake create went with the preview (O57). Still open, skipped for the reasons given: pinning from the unseen marker alone, parked by the owner (P30); the sort chip and the funnel opening one menu by two routes (R98's territory, which the harness cannot see, R99); the create's second session fetch after a 401 (it would change the requests sent); and the first paint waiting for the unseen marker's removal (it would change the first paint, P8).
 
-#### P16
+#### P17 · Gap · UI harness · Open
 
-Simplification candidates after step 4 (owner: some areas can be simpler; none is a bug). (1) Two paths pin a created alias: the reply path (`onCreated`) and the unseen marker effect (`useUnseenCreate`); the marker could be the only pin path, with the reply path only copying. **Skipped**: not a pure refactor, because the order of pin, copy and scroll could change. (2) The sort chip and the funnel trigger open the same menu through two mechanisms (plain `onClick` toggle versus Radix's trigger), plus the `data-sort-chip` outside-interaction exception (R35, R67, R98). **Skipped**: R98 territory, and the harness cannot see mouse sequences (R99). (3) `useCreate` holds options, panel, editing, phase, error and timers in one hook; the state machine could be a pure core reducer with tests (also closes part of P4). **Done** (2026-11-11): the machine is `core/create/machine.ts` with node tests, and `useCreate` runs on it (R100). (4) Limits and patterns are repeated: `MAX_PREFIX`, `MAX_NOTE` and the prefix pattern in wording, options and the message guard. **Done** (2026-11-11): `core/create/limits.ts` (R101). The constants were already defined once, in `wording.ts`; what was repeated was the prefix pattern (`options.ts`, `messages.ts`), the character class (`domain.ts`) and the "max 64" in `PREFIX_PROBLEM`. (5) `create/service.ts` fetches a session twice when none was stored and the create gets a 401. **Skipped**: it changes the requests sent. (6) `EditableLine` and `CreateBar` carry several inert/disabled/phase variants that could be one state. **Done for `EditableLine` only** (2026-11-11): the `create-line__text--inert` and `create-line__clear--inert` classes are gone (the CSS keys on `aria-disabled`), and a redundant focus call in the × handler is removed. `create__button--inert` on `CreateBar`'s main button and chevron is kept on purpose: the inert class applies in the creating, copied and created phases independently of `aria-disabled` (the main button carries `aria-disabled={off}`, the chevron `aria-disabled={view.chevronDisabled}`), so it was not merged into it. (7) The create e2e script is long (about 900 lines) and shares helpers by copy with the list script. **Skipped**: low value. (8) The preview platform's fake create. **Skipped**: low value. (9) `useUnseenCreate` holds the first paint until a storage remove settles. **Skipped**: it changes the first paint, and P8 is open.
-
-- **Status:** Partly done (2026-11-11): candidates 3, 4 and 6 are done (see the marks above and `docs/plans/step-4-simplify.md`); 1, 2, 5, 7, 8 and 9 are skipped for the reasons marked above. Candidate 1 stays open for the owner.
-
-#### P17 · Open
-
-The funnel menu's "Show" and "Sort by" headings are plain text; the two radio groups have no accessible name (Radix `Label` is not associated with the groups). Found while writing the funnel menu tests; no code was changed.
+The funnel menu's "Show" and "Sort by" headings are plain text, and its two radio groups have no accessible name.
 
 ## UI test harness decisions and rulings (P4, O18)
 
-Plan: `docs/plans/ui-harness.md`. Implemented on `ui-harness`; not yet merged.
+Plan: `docs/archive/plans/ui-harness.md`. Implemented on `ui-harness`; merged into `main` on 2026-11-11 (2edb43a).
 
-#### O28 · Owner
+#### O28 · Owner · UI harness · Active
 
-The UI harness is its own command, `pnpm test:ui` (Vitest browser mode, headless Playwright Firefox), and the pre-push hook (`.githooks/pre-push`) runs it. `pnpm check` and the pre-commit hook stay Node-only: `pnpm test` runs only the `core` project and starts no browser. Known cost: `node_modules` grows by about 26 MB; the popup bundle is unaffected. (2026-11-11)
+UI tests run as their own command in Vitest browser mode on headless Playwright Firefox, and the pre-push hook runs them; the full check and the pre-commit hook stay Node-only, running only the core tests and starting no browser. The harness adds dev dependencies only, so the popup bundle is unaffected.
 
-#### O29 · Owner
+#### O29 · Owner · UI harness · Active
 
-The Playwright Firefox binary (Firefox 157, about 294 MB, in `~/Library/Caches/ms-playwright`) is installed only by the explicit `pnpm browsers:install`; `pnpm install` never downloads it, and the download is outside the pnpm age gate. When `test:ui` fails, the pre-push hook prints "If Firefox is missing, run: pnpm browsers:install". A direct `pnpm test:ui` with the binary missing shows Playwright's own error, which names `pnpm exec playwright install`, not the pnpm script; `CLAUDE.md` names the script. (2026-11-11)
+Playwright's Firefox is installed only by an explicit install script, never by the package install, and its download is outside the pnpm age gate. When the UI tests fail, the pre-push hook prints the hint to run that script; a direct run with the browser missing shows Playwright's own error, which names Playwright's install command instead, and CLAUDE.md names the script.
 
-#### O30 · Owner
+#### O30 · Owner · UI harness · Active
 
-UI tests mount React with `vitest-browser-react@2.3.0` (`render`, `renderHook`). The three new dev dependencies are pinned exactly: `@vitest/browser-playwright@5.0.5` (27 days old when pinned), `playwright@1.64.1` (28 days) and `vitest-browser-react@2.3.0` (68 days). `playwright@1.65.0` and `vitest@5.1.0` were left out as younger than 14 days. (2026-11-11)
+UI tests mount React with vitest-browser-react, and the harness's three dev dependencies (Vitest's Playwright provider, Playwright and vitest-browser-react) are pinned exactly, each at least 14 days old when pinned.
 
-#### O31 · Owner
+#### O31 · Owner · UI harness · Active
 
-Mutation checks: mutate production code to check a test only when needed; never commit a mutation; write no notes about one (no commit-message line, no test comment, no row in this log). (2026-11-11)
+Production code is mutated to check a test only when needed, a mutation is never committed, and no note is written about one: no commit-message line, no test comment and no entry in this log.
 
 ### UI test harness rulings
 
-#### R99 · Amended by R163
+#### R99 · Ruling · UI harness · Amended by O56 and R163
 
-The harness decides keyboard behaviour, focus, `aria-*` wiring, layout stability and the Create state machine. It decides nothing that depends on a real pointer sequence, the real toolbar popup or the real Esc; those stay in the Marionette e2e (`spikes/e2e_popup_*.py`) and the owner's hand checks (P10, P15). No test may be named or commented as if it guards a pointer-sequence behaviour of the funnel trigger (R98). Playwright's Firefox is a patched build. UI tests are `*.browser.test.tsx` beside the component or hook; the node project keeps `*.test.ts`. (2026-11-11)
-
-- **Why:** Measured probe: a Playwright Firefox click on the funnel trigger fires `pointerdown`, `focusin` and `click` and no `mousedown` (the page cancels `pointerdown`), and a test with the R98 fix reverted still passed. R98's bug needs the `mousedown` that a real Firefox dispatches, so the harness cannot see it.
-- **Cost if wrong:** A pointer-sequence regression passes `test:ui` and only the e2e or a hand check would catch it. If a later Playwright dispatches `mousedown`, probe again before relaxing the rule.
+Browser tests in the harness, on Playwright's patched Firefox, decide keyboard behaviour, focus, accessible wiring, layout stability and what the user sees, while core rules such as the Create state machine are node tests (R100, O56); they decide nothing that depends on a real pointer sequence, the real toolbar popup or the real Esc, which stay with the real-popup e2e scripts (R163) and the owner's hand checks (P10, P15). No test may be named or commented as if it guards the funnel trigger's pointer sequence (R98), because the harness's click sends no mouse press, and if a later Playwright sends one, probe again before relaxing this rule; UI tests sit beside their component or hook and are named as browser tests, apart from the node tests.
 
 ## Step 4 simplification pass rulings (P16)
 
-Plan: `docs/plans/step-4-simplify.md`. Implemented on `simplify-step4`; not yet merged.
+Plan: `docs/archive/plans/step-4-simplify.md`. Implemented on `simplify-step4`; merged into `main` on 2026-11-12 (b978d97).
 
-#### R100 · Amended by R164
+#### R100 · Ruling · Step 4 simplification · Amended by R164
 
-The Create bar's state lives in a pure function, `transition(state, event, context)` in `src/core/create/machine.ts`, with `initialMachine(origin)`, `MachineState`, `CreatePhase` and `CreateField`. Events: `originChanged`, `typePrefix`, `typeNote`, `typeDomain`, `commitDomain`, `clearDomain`, `toggleOpen`, `editing`, `press`, `createSucceeded`, `createFailed`, `doneElapsed`, `errorEnded`. `context` is `{ disabledReason, chevronDisabled }` from `createView`; the machine reads it and performs no effects (no `Date`, timers or promises). `useCreate` keeps the effects: `createAlias` and `onCreated` after a `press` that moved `idle` to `creating`, the 1500 ms timer that sends `doneElapsed`, and the mounted guard. The hook holds the machine state in `useState` and in a ref that every event updates synchronously, so two presses in one tick see the same in-flight state; this replaces the old `phaseRef`/`setPhase` pair. `MachineState` has a `pressOrigin` field: the reset after success uses the origin captured at the press, as the hook did before. `createSucceeded`, `createFailed` and `doneElapsed` are ignored outside `creating` and the copied/created phases. `CreateBar.tsx` re-exports `CreatePhase` and `CreateField` from the machine. The machine reaches `tldts` through `options.ts`; that is UI-only, because the background never imports the machine (R94). **Known limitation:** `useCreate` dispatches `originChanged` in the render body, which writes the ref during render (an `oxlint-disable react/refs` with a reason). No divergence is reachable today (no Suspense, transitions or error boundaries; `origin` changes once; StrictMode is safe), but it would be unsafe under concurrent rendering. The ref write is unsafe wherever a render can be discarded, not only under concurrent rendering: a Suspense boundary reproduces it (handlers from the committed render see a ref ahead of the committed state; after a retry it converges, and it stays divergent only if the discarded render is followed by the origin reverting). This app has no Suspense, `lazy`, transition, deferred value, error boundary or `useSyncExternalStore`, and `origin` changes once (null to the site). A StrictMode test now covers the double render. The alternative is an updater `setState` in render plus a layout-effect ref sync. The returned handlers now change identity when `status`, `addressDomain` or the tab host change, instead of on options or open; nothing depends on handler identity. (2026-11-11)
+The Create bar's state is a pure core state machine with node tests that performs no effects: while a create runs it ignores option edits, the domain commit and clear, the panel toggle and starting an edit; a press starts a request only from idle and only when nothing disables Create; success moves to Copied or Created, resets the options to the tab origin seen at the press and closes the panel; a failure returns to idle with a single failure flag, and because the footer is hidden while creating, each new failure shows a fresh alert (R164); and an outcome that arrives outside its phase is ignored. The bar relies on those guards (R174), and the popup hook only runs the effects (the request, the copy, the 1.5 s timer back to idle and the unmount guard), keeps the state in a ref that every event updates at once so two presses in one tick start one request, and feeds a new tab origin to the machine during render, which is safe only while nothing can discard a render (the popup has no Suspense, transitions or error boundaries).
 
-- **Why:** The transitions become testable in node, and the `useCreate` browser tests that only checked transitions were deleted, each covered by a named machine test (the file went from 35 test declarations and 530 lines to 20 test declarations and 332 lines; the kept ones cover hook wiring, timers, unmount, the double press, the two disabled-press cases and the handler wiring). Production code did not get shorter: it grew by about 100 lines (the machine is new; the hook shrank from 233 to 159 lines). The gain is the node tests and the cheaper hook tests, not fewer production lines.
-- **Cost if wrong:** If the app ever renders concurrently (Suspense, transitions), the render-time ref write can diverge from React state, and the fix above is needed first. A rule copied wrongly from the old hook would show only in the kept hook wiring tests and the e2e.
+#### R101 · Ruling · Step 4 simplification · Amended by R172
 
-#### R101 · Ruling
-
-The prefix and note limits live once in `src/core/create/limits.ts`: `MAX_NOTE` (200), `MAX_PREFIX` (64), `PREFIX_PATTERN` (the one regex, built from `MAX_PREFIX`) and `stripToPrefix`. `wording.ts` builds `PREFIX_PROBLEM` from `MAX_PREFIX` (text unchanged, R75) and no longer defines the limits. `options.ts`, `domain.ts`, `shell/extension/messages.ts`, `CreateBar.tsx` and `wording.ts` import from `limits.ts`. The module imports nothing from `tldts`, `site.ts`, React or `browser.*`. (2026-11-11)
-
-- **Why:** The constants were already defined once; what was repeated was the pattern in `options.ts` and `messages.ts`, the character class in `domain.ts` and the hard-coded "max 64". A background-reachable module (`messages.ts`) needs them without the public-suffix list (R94).
-- **Cost if wrong:** One more small module; the message guard accepts exactly what it did before, and its tests are unchanged.
+The prefix limit (64 characters), the note limit (200) and the one prefix pattern are defined once, in a core module that imports nothing, and the Create panel uses them, as the row note editor uses the note limit; the prefix message is built from the limit, its text unchanged (R75). The background no longer checks the prefix or the note (R172).
 
 ## Step 5 decisions and rulings (row actions)
 
