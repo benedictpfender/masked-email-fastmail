@@ -1061,7 +1061,7 @@ Simplification batches 4 to 11 were approved to go ahead without a stop between 
 
 #### O60 · Owner · Simplification · Active
 
-A failed change counts as seen once it is shown: a failure of a cached alias, one recorded while the popup was closed included, shows while the list is up, never in Settings, as its row's strip or, when its row is not rendered in the current view, as the failure bar (a rendered row scrolled out of sight counts as shown), and a failure whose alias still has a click waiting for its reply waits for that reply (R179). Within one popup a failure is copied only once (R177), and the popup asks the background to remove the stored record as soon as it shows it, without waiting for an answer, so a later open does not show it again once that removal has reached the background, but shows it again if the popup closed before then; there is no on-screen dwell time and no separate seen message, and this replaced the seen-handshake of O41, O43, O45, R121, R122, R128, R130 and R131 in batches 12 and 13.
+A failed change counts as seen once it is shown: a failure of a cached alias, one recorded while the popup was closed included, shows while the list is up, never in Settings, as its row's strip or, when its row is not rendered in the current view, as the failure bar (a rendered row scrolled out of sight counts as shown), and a failure whose alias still has a click waiting for its reply waits for that reply (R179). Within one popup a failure is copied only once (R177), and the popup asks the background to remove the stored record as soon as it shows it, without waiting for an answer, so a later open does not show it again once that removal has reached the background; there is no on-screen dwell time and no separate seen message, and this replaced the seen-handshake of O41, O43, O45, R121, R122, R128, R130 and R131 in batches 12 and 13.
 
 #### P30 · Gap · Simplification · Parked
 
@@ -1177,4 +1177,4 @@ O62 keeps a local check for a tab host that is not a legal host name, but the ba
 
 #### P35 · Gap · Simplification · Open
 
-A running change that fails while another change waits for the same alias leaves no failed record, so neither its strip nor the failure bar shows, because the waiting change goes on (R176). The owner decides whether it should.
+A running change that fails while another change waits for the same alias leaves no failed record, so neither its strip nor the failure bar shows: the waiting change takes over the record as pending, or, when no token is stored or the alias has left the cache, is dropped with the record (R176). The owner decides whether it should.
