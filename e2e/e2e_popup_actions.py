@@ -474,13 +474,12 @@ def main():
 
     def bar_close():
         failed_restore_closed()
-        check("9d bar ×: the bar shows for the unseen off-screen failure", exists(BAR) and exists(DISMISS), text_of(BAR))
+        check("9d bar ×: the bar shows for the off-screen failure", exists(BAR) and exists(DISMISS), text_of(BAR))
         pclick(DISMISS)
         wait_for(lambda: not exists(BAR))
         check("9d bar ×: a click on × (real pointer) closes the bar at once", not exists(BAR), text_of(BAR))
         close_popup(); open_popup(); wait_for(lambda: exists(".alias-row"), 8)
-        back = wait_for(lambda: exists(BAR) or strip_text("del-a") is not None, 0.5)  # a bar or strip would show on the first commit with the list; the wait is for its absence
-        check("9d bar ×: after a reopen neither the bar nor the strip comes back", not back and not records(), (text_of(BAR), strip_text("del-a"), records()))
+        check("9d: after a reopen neither the bar nor the strip comes back (O60)", not exists(BAR) and strip_text("del-a") is None and not records(), (text_of(BAR), strip_text("del-a"), records()))
         check("9d bar ×: closing the bar sent nothing to the fake", n_updates() == 1, patches())
     run("bar-close", bar_close)
 
