@@ -21,8 +21,6 @@ import { SiteTile } from './SiteTile';
 import { UndoBar } from './UndoBar';
 import './AliasRow.css';
 
-export type { RowState } from '../../core/changes/display';
-
 /**
  * Everything a row can do. One stable object (not a closure per render) so `memo` can skip rows
  * that did not change; the handlers take the row's own id or alias.

@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, type MouseEvent, type RefObject } from 'react';
+import type { RowState } from '../../core/changes/display';
 import type { SortPrefs } from '../../core/list/sort';
 import type { ListView } from '../../core/list/view';
 import { sortChipText, sortChipTooltip } from '../../core/list/wording';
@@ -6,7 +7,7 @@ import { siteKey } from '../../core/site';
 import type { MaskedEmail } from '../../core/types';
 import type { CopyFeedback } from '../hooks/useListView';
 import { restartAnimations } from '../restartAnimation';
-import { AliasRow, type RowActions, type RowState } from './AliasRow';
+import { AliasRow, type RowActions } from './AliasRow';
 import { SectionHeader } from './SectionHeader';
 import './AliasList.css';
 

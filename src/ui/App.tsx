@@ -309,7 +309,7 @@ export function App() {
       {bar !== null && (
         <FailureBar
           // A changed set of failures is a new bar with a fresh timer (R123).
-          key={bar.key}
+          key={bar.keys.join('|')}
           text={bar.text}
           title={BAR_TITLE}
           onShow={onShow}

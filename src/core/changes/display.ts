@@ -83,10 +83,11 @@ export interface FailureBar {
   /** The ids it lists, oldest `at` first. */
   ids: readonly string[];
   text: string;
-  /** The `id@at` of each listed failure, in the order of `ids`; closing the bar keeps them out of it (R177). */
+  /**
+   * The `id@at` of each listed failure, in the order of `ids`: a changed list is a new bar (R123),
+   * and closing the bar keeps them out of it (R177).
+   */
   keys: readonly string[];
-  /** The ordered `id@at` list: a changed set of failures shows the bar again (R123). */
-  key: string;
 }
 
 /**
@@ -131,11 +132,9 @@ export function failureBar(input: {
   }
   if (listed.length === 0) return null;
   listed.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  const keys = listed.map((entry) => `${entry.id}@${entry.at}`);
   return {
     ids: listed.map((entry) => entry.id),
     text: listed.length === 1 ? listed[0]!.text : `${listed.length} changes didn’t save`,
-    keys,
-    key: keys.join('|'),
+    keys: listed.map((entry) => `${entry.id}@${entry.at}`),
   };
 }

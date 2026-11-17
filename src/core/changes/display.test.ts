@@ -291,15 +291,8 @@ describe('failureBar', () => {
     expect(bar({ shown })?.ids).toEqual(['c', 'a', 'b']);
   });
 
-  it('changes its key when an id or its at changes', () => {
-    const base = bar({ shown: { a: failedRecord('note', 1), b: failedRecord('note', 2) } })?.key;
-    expect(base).toBe('a@1|b@2');
-    expect(
-      bar({ shown: { a: failedRecord('note', 3), b: failedRecord('note', 2) } })?.key,
-    ).not.toBe(base);
-    expect(
-      bar({ shown: { a: failedRecord('note', 1), c: failedRecord('note', 2) } })?.key,
-    ).not.toBe(base);
-    expect(bar({ shown: { a: failedRecord('note', 1) } })?.key).not.toBe(base);
+  it('keys each listed failure by id@at, in the order of its ids', () => {
+    const shown = { b: failedRecord('note', 2), a: failedRecord('note', 1) };
+    expect(bar({ shown })?.keys).toEqual(['a@1', 'b@2']);
   });
 });

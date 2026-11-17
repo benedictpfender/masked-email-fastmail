@@ -1,10 +1,10 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { effectiveAliases, rowView } from '../../core/changes/display';
+import { effectiveAliases, rowView, type RowState } from '../../core/changes/display';
 import { initialRows, transition, type RowsEvent, type RowsState } from '../../core/changes/rows';
 import type { ChangeRecords } from '../../core/changes/types';
 import type { MaskedEmail } from '../../core/types';
 import { usePlatform } from '../platform';
-import type { RowActions, RowState } from '../components/AliasRow';
+import type { RowActions } from '../components/AliasRow';
 
 interface UseRowActionsInput {
   /** The cached rows (confirmed values only). */

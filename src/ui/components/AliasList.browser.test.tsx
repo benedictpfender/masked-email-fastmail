@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-react';
+import type { RowState } from '../../core/changes/display';
 import { DEFAULT_SORT } from '../../core/list/sort';
 import { buildListView } from '../../core/list/view';
 import type { MaskedEmail } from '../../core/types';
 import { makeAlias, rowOf } from '../testing/fixtures';
 import { makePng } from '../testing/makePng';
 import { AliasList } from './AliasList';
-import type { RowActions, RowState } from './AliasRow';
+import type { RowActions } from './AliasRow';
 
 const NOW = new Date('2026-11-12T12:00:00Z');
 const ICON = makePng(16, 'rgb(200, 30, 30)');
