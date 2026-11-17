@@ -1,6 +1,6 @@
 # Plan: Step 4: the create flow
 
-> **Status: Implemented on `step-4-create` (2026-11-11); not yet merged.** Owner decisions are O24–O26 and rulings R72–R95 in `docs/decisions.md`; known gaps P13–P15.
+> **Status: Implemented on `step-4-create` (2026-11-11). Merged into `main` on 2026-11-11 (3f422ad).** Owner decisions are O24–O26 and rulings R72–R95 in `docs/decisions.md`; known gaps P13–P15.
 
 Spec: `design/handoff.md` §4, §5.2, §6, §7, §10–§12 (item 5), §13 step 4, §14, §16, §19, §20. Owner decisions O1–O26 and rulings R1–R93. Repo rules: `CLAUDE.md`. Prototype reference: the Create bar component (unpacked for reading only; nothing is copied).
 

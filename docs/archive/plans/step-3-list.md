@@ -1,6 +1,6 @@
 # Plan: Step 3: the list
 
-> **Status: Implemented on `step-3-list` (2026-11-11); not yet merged.** Owner decisions are O16–O23 and rulings R22–R68 in `docs/decisions.md`.
+> **Status: Implemented on `step-3-list` (2026-11-11). Merged into `main` on 2026-11-11 (e4a1330).** Owner decisions are O16–O23 and rulings R22–R68 in `docs/decisions.md`.
 
 Spec: `design/handoff.md` §4, §5.1, §5.3, §5.4, §6, §8, §10–§12, §13 step 3, §20 ("Very large accounts", "Registrable-domain matching", "Pages with no domain", "Clipboard"). Owner decisions O1–O23 and rulings R1–R21 in `docs/decisions.md`. Repo rules: `CLAUDE.md`. Prototype reference: the Popup, Popup header, Section label and Alias row components (unpacked for reading only; nothing is copied).
 
@@ -458,7 +458,7 @@ Files: `docs/decisions.md`, `design/handoff.md` (only a short "Open conflicts fr
 
 1. In `docs/decisions.md`: mark P5 closed (status cell) with a pointer to this plan; add any parked gaps the tasks surfaced (from the ledger, provided by the controller).
 2. In `design/handoff.md`: add "Open conflicts from step 3 (for the designer)" listing R22 (chip on the first sorted header), R23 (28 px headers, merged toggle), R38/R39 (tile palette and muted tile), O19 (sort wording), O20 (Copied replaces the note), O22 (menu kept to the prototype, no filter explanations), each one line with its decision number.
-3. Plan status line: implemented on `step-3-list`, not yet merged.
+3. Plan status line: implemented on `step-3-list`, merged into `main` on 2026-11-11 (e4a1330).
 
 ## Verification
 

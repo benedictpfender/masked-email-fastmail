@@ -1178,3 +1178,7 @@ O62 keeps a local check for a tab host that is not a legal host name, but the ba
 #### P35 · Gap · Simplification · Open
 
 A running change that fails while another change waits for the same alias leaves no failed record, so neither its strip nor the failure bar shows: the waiting change takes over the record as pending, or, when no token is stored or the alias has left the cache, is dropped with the record (R176). The owner decides whether it should.
+
+#### R182 · Ruling · Simplification · Active
+
+The merged step plans are archived; what stays binding from them is in CLAUDE.md.
