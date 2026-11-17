@@ -1668,4 +1668,4 @@ The row-action rewrite keeps a minimal popup overlay: each alias holds the patch
 
 #### R176 · Ruling
 
-An alias's change record holds its newest desired state, including a change waiting behind the one in flight, and it is written before anything is sent. When the running change ends, only the waiting change is sent next. A failure with a change waiting leaves the waiting one pending without the failed field.
+An alias's change record holds its newest desired state, including a change waiting behind the one in flight, and it is written before anything is sent; a change sent before the token changed is left out of it. When the running change ends, only the waiting change is sent next, with the token stored at that moment, and it is dropped with its record when there is no token or its alias left the cache. A failure with a change waiting leaves the waiting one pending without the failed field.

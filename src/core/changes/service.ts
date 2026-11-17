@@ -56,10 +56,14 @@ export function createChangeService(deps: {
   }
 
   /**
-   * Each alias with a job in flight (R116): one running request and at most one waiting.
-   * Read and changed only while holding the lock, so it always agrees with the stored record.
+   * Each alias with a job in flight (R116): one running request, the token it is sent with,
+   * and at most one waiting request. Read and changed only while holding the lock, so it
+   * always agrees with the stored record.
    */
-  const jobs = new Map<string, { running: ChangeRequest; waiting: Waiting | null }>();
+  const jobs = new Map<
+    string,
+    { token: string; running: ChangeRequest; waiting: Waiting | null }
+  >();
 
   const recordOf = (request: ChangeRequest, status: 'pending' | 'failed') => ({
     kind: request.kind,
@@ -79,18 +83,22 @@ export function createChangeService(deps: {
         if (!Array.isArray(aliases) || !aliases.some((item) => item.id === request.id)) return;
         const entry = jobs.get(request.id);
         // The record is the alias's desired state: the running, waiting and new patches (R176).
-        const desired = [entry?.running, entry?.waiting?.request, request]
-          .filter((item) => item !== undefined)
-          .reduce(mergeRequests);
+        // A job sent with an earlier token belongs to the old account, so nothing of it carries over.
+        const fresh = entry?.token === stored;
+        const desired = fresh
+          ? [entry.running, entry.waiting?.request, request]
+              .filter((item) => item !== undefined)
+              .reduce(mergeRequests)
+          : request;
         const records = await readRecords();
         await store.set({
           [KEYS.changes]: { ...records, [request.id]: recordOf(desired, 'pending') },
         });
         if (!entry) {
-          jobs.set(request.id, { running: request, waiting: null });
+          jobs.set(request.id, { token: stored, running: request, waiting: null });
           token = stored;
         } else if (entry.waiting) {
-          entry.waiting.request = mergeRequests(entry.waiting.request, request);
+          entry.waiting.request = fresh ? mergeRequests(entry.waiting.request, request) : request;
           wait = entry.waiting.done;
         } else {
           let finish!: () => void;
@@ -126,35 +134,44 @@ export function createChangeService(deps: {
     }
   }
 
+  /** The alias's waiting request and the token it is sent with next. */
+  interface Next {
+    waiting: Waiting;
+    token: string;
+  }
+
   /**
    * Locked: one `store.set` for the outcome (R103, R176). A waiting request becomes the record
-   * and the next to run; otherwise the alias's jobs end and any waiting caller is released.
-   * Writes nothing when the token changed.
+   * and the next to run, with the token stored now; otherwise the alias's jobs end and any
+   * waiting caller is released. With the token changed and nothing waiting it writes nothing.
    */
   function settle(
     token: string,
     request: ChangeRequest,
     updated: boolean,
-  ): Promise<{ written: boolean; next: Waiting | null }> {
+  ): Promise<{ failed: boolean; next: Next | null }> {
     return lock.run(async () => {
       const entry = jobs.get(request.id);
       const waiting = entry?.waiting ?? null;
-      let written = false;
-      let next: Waiting | null = null;
+      let next: Next | null = null;
       try {
-        if ((await store.get<string>(KEYS.token)) !== token) return { written, next };
+        const current = await store.get<string>(KEYS.token);
+        // With the token changed, the running request's outcome belongs to the old account.
+        const same = current === token;
+        if (!same && !waiting) return { failed: false, next };
         const { [request.id]: _settled, ...records } = await readRecords();
         const aliases = await store.get<MaskedEmail[]>(KEYS.aliases);
         const cached = Array.isArray(aliases) ? aliases : [];
         const present = cached.some((item) => item.id === request.id);
-        if (waiting && present) next = waiting;
-        const record = next
-          ? recordOf(next.request, 'pending')
-          : !waiting && !updated
+        const continues = waiting !== null && present && current !== undefined && current !== '';
+        const record = continues
+          ? recordOf(waiting.request, 'pending')
+          : same && !waiting && !updated
             ? recordOf(request, 'failed')
             : null;
         await store.set({
-          ...(updated &&
+          ...(same &&
+            updated &&
             present && {
               [KEYS.aliases]: cached.map((item) =>
                 item.id === request.id ? applyPatch(item, request.patch) : item,
@@ -162,12 +179,13 @@ export function createChangeService(deps: {
             }),
           [KEYS.changes]: record ? { ...records, [request.id]: record } : records,
         });
-        written = true;
-        return { written, next };
+        if (continues) next = { waiting, token: current };
+        return { failed: same && !updated, next };
       } finally {
         // Still under the lock, also when storage failed: the jobs move on together with the record.
-        if (entry && written && next) {
-          entry.running = next.request;
+        if (entry && next) {
+          entry.token = next.token;
+          entry.running = next.waiting.request;
           entry.waiting = null;
         } else {
           jobs.delete(request.id);
@@ -180,13 +198,13 @@ export function createChangeService(deps: {
   /** Sends one request and settles it, then starts the alias's waiting request, if any. */
   async function run(token: string, request: ChangeRequest): Promise<void> {
     const updated = await send(token, request);
-    let outcome: { written: boolean; next: Waiting | null };
+    let outcome: { failed: boolean; next: Next | null };
     try {
       outcome = await settle(token, request, updated);
     } catch {
       return;
     }
-    if (!updated && outcome.written) {
+    if (outcome.failed) {
       try {
         await onFailure?.();
       } catch {
@@ -194,7 +212,7 @@ export function createChangeService(deps: {
       }
     }
     const { next } = outcome;
-    if (next) void run(token, next.request).then(next.finish);
+    if (next) void run(next.token, next.waiting.request).then(next.waiting.finish);
   }
 
   async function dismiss(ids: readonly string[]): Promise<void> {

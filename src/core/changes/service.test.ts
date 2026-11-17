@@ -534,9 +534,10 @@ describe('apply: one running and one waiting request per alias (R116)', () => {
   it('never merges into or cancels the running job', async () => {
     const { store, client, service } = setup();
     const sent = gated(store, client);
-    const one = track(service.apply(disable('a')));
+    const first = service.apply(disable('a'));
+    const one = track(first);
     await ticks(3);
-    void service.apply(note('n'));
+    const two = service.apply(note('n'));
     await ticks(3);
 
     expect(sent.map((item) => item.patch)).toEqual([{ state: 'disabled' }]);
@@ -546,19 +547,21 @@ describe('apply: one running and one waiting request per alias (R116)', () => {
     expect(one.done).toBe(true);
     expect(sent.map((item) => item.patch)).toEqual([{ state: 'disabled' }, { description: 'n' }]);
     sent[1]?.gate.resolve('updated');
+    await Promise.all([first, two]);
   });
 
   it('lets a new request wait again after the waiting job has started', async () => {
     const { store, client, service } = setup();
     const sent = gated(store, client);
-    void service.apply(disable('a'));
+    const one = service.apply(disable('a'));
     await ticks(3);
-    void service.apply(note('first'));
+    const two = service.apply(note('first'));
     sent[0]?.gate.resolve('updated');
     await ticks(5);
     expect(sent).toHaveLength(2);
 
-    const three = track(service.apply(note('second')));
+    const last = service.apply(note('second'));
+    const three = track(last);
     await ticks(5);
     expect(sent).toHaveLength(2);
     sent[1]?.gate.resolve('updated');
@@ -572,6 +575,7 @@ describe('apply: one running and one waiting request per alias (R116)', () => {
     sent[2]?.gate.resolve('updated');
     await ticks(5);
     expect(three.done).toBe(true);
+    await Promise.all([one, two, last]);
   });
 
   it('never lets a request arriving right after a job ends overlap the next job', async () => {
@@ -579,8 +583,8 @@ describe('apply: one running and one waiting request per alias (R116)', () => {
     const sent = gated(store, client);
     const one = service.apply(disable('a'));
     await ticks(3);
-    void service.apply(note('first'));
-    void one.then(() => service.apply(note('second')));
+    const two = service.apply(note('first'));
+    const three = one.then(() => service.apply(note('second')));
     sent[0]?.gate.resolve('updated');
     await ticks(5);
     // The second request is running, so the third waits instead of running beside it.
@@ -596,6 +600,65 @@ describe('apply: one running and one waiting request per alias (R116)', () => {
       { description: 'second' },
     ]);
     sent[2]?.gate.resolve('updated');
+    await Promise.all([one, two, three]);
+  });
+
+  // Guarantee: lock ordering
+  it('a request that waited across saveToken is sent with the new token, and its record is settled', async () => {
+    const NEW_TOKEN = 'fmu1-new-account';
+    const { store, client, onFailure, service } = setup(
+      seed({ [KEYS.aliases]: [alias('a', { description: 'old' })] }),
+    );
+    const sent = gated(store, client);
+    const one = service.apply(disable('a'));
+    await ticks(3);
+    // saveToken stores the new token and drops the old account's records.
+    await store.set({ [KEYS.token]: NEW_TOKEN });
+    await store.remove([KEYS.changes]);
+    const two = service.apply(note('n'));
+    await ticks(3);
+    // Nothing of the old account's running request carries over into the new record.
+    expect(await recordsOf(store)).toEqual({
+      a: { kind: 'note', patch: { description: 'n' }, status: 'pending', at: NOW },
+    });
+
+    sent[0]?.gate.resolve('updated');
+    await one;
+    await ticks(3);
+    expect(client.updateMaskedEmail.mock.calls.map((call) => [call[1], call[3]])).toEqual([
+      [TOKEN, { state: 'disabled' }],
+      [NEW_TOKEN, { description: 'n' }],
+    ]);
+    expect(sent[1]?.record).toEqual({
+      kind: 'note',
+      patch: { description: 'n' },
+      status: 'pending',
+      at: NOW,
+    });
+    // The old account's outcome is not written into the cache.
+    expect((await aliasesOf(store))[0]?.state).toBe('enabled');
+
+    sent[1]?.gate.resolve('updated');
+    await two;
+    expect(await recordsOf(store)).toEqual({});
+    expect((await aliasesOf(store))[0]?.description).toBe('n');
+    expect(onFailure).not.toHaveBeenCalled();
+  });
+
+  it('drops a waiting request and its pending record when the token was cleared', async () => {
+    const { store, client, onFailure, service } = setup();
+    const sent = gated(store, client);
+    const one = service.apply(disable('a'));
+    await ticks(3);
+    const two = service.apply(note('n'));
+    await ticks(3);
+    await store.remove([KEYS.token]);
+    sent[0]?.gate.resolve('rejected');
+    await Promise.all([one, two]);
+
+    expect(sent).toHaveLength(1);
+    expect(await recordsOf(store)).toEqual({});
+    expect(onFailure).not.toHaveBeenCalled();
   });
 });
 
