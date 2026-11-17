@@ -16,21 +16,14 @@ function record(patch: ChangePatch, status: ChangeRecord['status'] = 'pending'):
 }
 
 describe('satisfies', () => {
-  it('is true when every key in the patch equals the alias field', () => {
-    expect(satisfies(alias('a'), { state: 'enabled', description: 'note' })).toBe(true);
-  });
-
-  it('is false when one key differs', () => {
-    expect(satisfies(alias('a'), { state: 'enabled', description: 'other' })).toBe(false);
-    expect(satisfies(alias('a'), { state: 'disabled' })).toBe(false);
-  });
-
-  it('is true for an empty patch', () => {
-    expect(satisfies(alias('a'), {})).toBe(true);
-  });
-
-  it('compares an empty description', () => {
-    expect(satisfies(alias('a', { description: '' }), { description: '' })).toBe(true);
+  it.each<[string, MaskedEmail, ChangePatch, boolean]>([
+    ['every field equal', alias('a'), { state: 'enabled', description: 'note' }, true],
+    ['one field different', alias('a'), { state: 'enabled', description: 'other' }, false],
+    ['a different state', alias('a'), { state: 'disabled' }, false],
+    ['an empty patch', alias('a'), {}, true],
+    ['an equal empty description', alias('a', { description: '' }), { description: '' }, true],
+  ])('is true only when the row holds the patch: %s, %s', (_, row, patch, expected) => {
+    expect(satisfies(row, patch)).toBe(expected);
   });
 });
 
@@ -216,34 +209,27 @@ describe('failureBar', () => {
     expect(bar({ shown: {} })).toBeNull();
   });
 
-  it('lists a copy whose row is not rendered', () => {
-    expect(bar({ shown: { a: failedRecord('disable') } })?.ids).toEqual(['a']);
-  });
-
-  it('leaves out a copy whose row is rendered, which shows its strip', () => {
-    const a = baseAlias('a');
-    expect(bar({ shown: { a: failedRecord('disable') }, rendered: [a] })).toBeNull();
-  });
-
-  it('lists a copy whose row the filter hides', () => {
-    const a = baseAlias('a');
-    expect(
-      bar({ shown: { a: failedRecord('disable') }, rendered: [a], filter: 'disabled' })?.ids,
-    ).toEqual(['a']);
-  });
-
-  it('lists a copy of a Deleted row under All', () => {
-    const a = baseAlias('a', { state: 'deleted' });
-    const shown = { a: failedRecord('restore') };
-    expect(bar({ shown, aliases: [a], rendered: [a] })?.ids).toEqual(['a']);
-  });
-
-  it('lists a copy whose row is in a collapsed group', () => {
-    const a = baseAlias('a');
-    const shown = { a: failedRecord('disable') };
-    expect(bar({ shown, rendered: [a], collapsed: { site: false, other: true } })?.ids).toEqual([
-      'a',
-    ]);
+  const deleted = baseAlias('a', { state: 'deleted' });
+  it.each<[string, Partial<Input>, string[]]>([
+    ['lists a copy whose row is not in the view', {}, ['a']],
+    [
+      'leaves out a copy whose row is rendered, which shows its strip',
+      { rendered: [baseAlias('a')] },
+      [],
+    ],
+    [
+      'lists a copy whose row the filter hides',
+      { rendered: [baseAlias('a')], filter: 'disabled' },
+      ['a'],
+    ],
+    ['lists a copy of a Deleted row under All', { aliases: [deleted], rendered: [deleted] }, ['a']],
+    [
+      'lists a copy whose row is in a collapsed group',
+      { rendered: [baseAlias('a')], collapsed: { site: false, other: true } },
+      ['a'],
+    ],
+  ])('%s', (_, extra, ids) => {
+    expect(bar({ shown: { a: failedRecord('disable') }, ...extra })?.ids ?? []).toEqual(ids);
   });
 
   it.each<[string, Partial<Input>]>([
