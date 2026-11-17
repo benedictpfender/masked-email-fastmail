@@ -4,7 +4,7 @@ It installs the built extension, connects it the real way (a token typed into Se
 session check runs), and drives the rows of the real toolbar popup: the switch, Delete with its Undo bar,
 Restore, the failure strip with Retry and dismiss, a burst of clicks on one alias, two aliases changed
 together, a change made while the popup is closed, and the failure bar (a failure that is not on screen,
-Show, × and the seen flag). No check waits for a timer (O44).
+Show and ×). No check waits for a timer (O44).
 The background talks to a local HTTPS server that stands in for api.fastmail.com: the extension's host
 check is untouched and the shipped extension has no test hook.
 
@@ -319,11 +319,10 @@ def main():
         shown = wait_for(lambda: strip_text("gh-work") is not None, 6)
         check("6 failure: a notUpdated answer shows the strip 'Couldn’t disable' on the row", bool(shown) and strip_text("gh-work") == "Couldn’t disable", strip_text("gh-work"))
         check("6 failure: ... as a role=alert with Retry and a 'Dismiss message' button", attr(R("gh-work") + " .failure-strip", "role") == "alert" and exists(R("gh-work") + " .failure-strip__retry") and exists(R("gh-work") + ' [aria-label="Dismiss message"]'))
-        wait_for(lambda: switch_state("gh-work") == ["true", "enabled"] and (records().get("gh-work") or {}).get("status") == "failed")
+        wait_for(lambda: switch_state("gh-work") == ["true", "enabled"] and not records())
         check("6 failure: the cache keeps the old state and the switch is back on",
               (cached("gh-work") or {}).get("state") == "enabled" and switch_state("gh-work") == ["true", "enabled"], (cached("gh-work"), switch_state("gh-work")))
-        rec = records().get("gh-work")
-        check("6 failure: the background kept a failed change record for it (kind disable)", bool(rec) and rec["status"] == "failed" and rec["kind"] == "disable", rec)
+        check("6 failure: the stored record is gone while the strip stays (O60)", not records() and strip_text("gh-work") == "Couldn’t disable", (records(), strip_text("gh-work")))
         shot_popup("6a-failure-strip")
         FAKE.update_mode = "updated"
         n = n_updates()
@@ -424,7 +423,7 @@ def main():
         shot_popup("9b-closed-failed")
     run("closed-popup-failed", closed_popup_failed)
 
-    # ================= 9c. the failure bar and the seen flag (O41, O43, R121 to R124) =================
+    # ================= 9c. the failure bar (O60, R124, R177) =================
     def failed_restore_closed():
         """A Restore from the Deleted filter that fails while the popup is closed; leaves the popup reopened (on All)."""
         fresh(fake={"update_mode": "notUpdated", "update_delay": 1.5}, filter_text=":deleted")
@@ -443,8 +442,9 @@ def main():
         check("9c bar: a Restore that failed with the popup closed shows the bar 'Couldn’t restore old.crow9001' with a Show label on reopening (a Deleted row is not on screen under All)",
               exists(BAR) and text_of(BAR + " .failure-bar__text") == "Couldn’t restore old.crow9001" and text_of(BAR + " .failure-bar__show") == "Show" and not row_exists("del-a"),
               (text_of(BAR), row_exists("del-a")))
-        check("9c bar: ... the bar is a role=alert and the record is failed and not seen",
-              attr(BAR, "role") == "alert" and (records().get("del-a") or {}).get("status") == "failed" and "seen" not in (records().get("del-a") or {}), records())
+        gone = wait_for(lambda: not records(), 3)  # the popup asks the background to remove the record as soon as it shows it, so the wait is for that message
+        check("9c bar: ... the bar is a role=alert and the stored record is gone (O60)",
+              attr(BAR, "role") == "alert" and bool(gone), records())
         # A filter and a search that exclude del-a are set first, so that Show has something to clear.
         focus(".search-field__input"); keys(":disabled", ENTER)
         wait_for(lambda: snap_filter_chip() is not None, 3)
@@ -452,8 +452,8 @@ def main():
         search_value = lambda: ev("return document.querySelector('.search-field__input').value;")
         wait_for(lambda: search_value() == "zzz")
         check("9c bar: precondition, a filter (chip) and a search are set, del-a is not on screen and the bar is still showing",
-              attr(".search-field__chip-clear", "aria-label") == "Clear Disabled filter" and search_value() == "zzz" and not row_exists("del-a") and exists(BAR) and (records().get("del-a") or {}).get("status") == "failed",
-              (attr(".search-field__chip-clear", "aria-label"), search_value(), row_exists("del-a"), exists(BAR), records()))
+              attr(".search-field__chip-clear", "aria-label") == "Clear Disabled filter" and search_value() == "zzz" and not row_exists("del-a") and exists(BAR),
+              (attr(".search-field__chip-clear", "aria-label"), search_value(), row_exists("del-a"), exists(BAR)))
         pclick(BAR + " .failure-bar__line")
         wait_for(lambda: row_exists("del-a") and strip_text("del-a") == "Couldn’t restore" and snap_filter_chip() is None and search_value() == "")
         check("9c bar: pressing the bar's line (real pointer) shows the row with its strip 'Couldn’t restore' and clears the filter chip and the search",
@@ -462,7 +462,6 @@ def main():
         shot_popup("9c-bar-shown")
         check("9c bar: ... the row is outlined (data-outlined) and the bar is gone", attr(R("del-a"), "data-outlined") == "true" and not exists(BAR),
               (attr(R("del-a"), "data-outlined"), exists(BAR)))
-        check("9c bar: Show does not dismiss the failed record", (records().get("del-a") or {}).get("status") == "failed", records())
         FAKE.update_mode = "updated"; FAKE.update_delay = 0
         n = n_updates()
         pclick(R("del-a") + " .failure-strip__retry")
@@ -479,9 +478,9 @@ def main():
         pclick(DISMISS)
         wait_for(lambda: not exists(BAR))
         check("9d bar ×: a click on × (real pointer) closes the bar at once", not exists(BAR), text_of(BAR))
-        marked = wait_for(lambda: (records().get("del-a") or {}).get("seen") is True, 3, 0.1)
-        rec = records().get("del-a") or {}
-        check("9d bar ×: the stored record gains seen: true and stays failed", bool(marked) and rec.get("status") == "failed" and rec.get("seen") is True, rec)
+        close_popup(); open_popup(); wait_for(lambda: exists(".alias-row"), 8)
+        back = wait_for(lambda: exists(BAR) or strip_text("del-a") is not None, 0.5)  # a bar or strip would show on the first commit with the list; the wait is for its absence
+        check("9d bar ×: after a reopen neither the bar nor the strip comes back", not back and not records(), (text_of(BAR), strip_text("del-a"), records()))
         check("9d bar ×: closing the bar sent nothing to the fake", n_updates() == 1, patches())
     run("bar-close", bar_close)
 
