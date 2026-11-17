@@ -158,7 +158,8 @@ export function createChangeService(deps: {
         // With the token changed, the running request's outcome belongs to the old account.
         const same = current === token;
         if (!same && !waiting) return { failed: false, next };
-        const { [request.id]: _settled, ...records } = await readRecords();
+        const stored = await readRecords();
+        const { [request.id]: _settled, ...records } = stored;
         const aliases = await store.get<MaskedEmail[]>(KEYS.aliases);
         const cached = Array.isArray(aliases) ? aliases : [];
         const present = cached.some((item) => item.id === request.id);
@@ -168,6 +169,8 @@ export function createChangeService(deps: {
           : same && !waiting && !updated
             ? recordOf(request, 'failed')
             : null;
+        // With the token changed and the record gone, there is nothing to write (R115).
+        if (!continues && !same && !(request.id in stored)) return { failed: false, next };
         await store.set({
           ...(same &&
             updated &&

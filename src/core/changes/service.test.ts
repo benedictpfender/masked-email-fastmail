@@ -7,6 +7,7 @@ import type { KeyValueStore } from '../platform';
 import { createMemoryStore } from '../testing/memoryStore';
 import { ticks, yieldingStore } from '../testing/yieldingStore';
 import type { MaskedEmail } from '../types';
+import { applyPatch } from './display';
 import { createChangeService, type ChangeService } from './service';
 import type { ChangeRecords, ChangeRequest } from './types';
 import {
@@ -603,114 +604,66 @@ describe('apply: one running and one waiting request per alias (R116)', () => {
     await Promise.all([one, two, three]);
   });
 
-  // Guarantee: lock ordering
-  it('a request that waited across saveToken is sent with the new token, and its record is settled', async () => {
-    const NEW_TOKEN = 'fmu1-new-account';
-    const { store, client, onFailure, service } = setup(
-      seed({ [KEYS.aliases]: [alias('a', { description: 'old' })] }),
-    );
-    const sent = gated(store, client);
-    const one = service.apply(disable('a'));
-    await ticks(3);
-    // saveToken stores the new token and drops the old account's records.
-    await store.set({ [KEYS.token]: NEW_TOKEN });
-    await store.remove([KEYS.changes]);
-    const two = service.apply(note('n'));
-    await ticks(3);
-    // Nothing of the old account's running request carries over into the new record.
-    expect(await recordsOf(store)).toEqual({
-      a: { kind: 'note', patch: { description: 'n' }, status: 'pending', at: NOW },
-    });
-
-    sent[0]?.gate.resolve('updated');
-    await one;
-    await ticks(3);
-    expect(client.updateMaskedEmail.mock.calls.map((call) => [call[1], call[3]])).toEqual([
-      [TOKEN, { state: 'disabled' }],
-      [NEW_TOKEN, { description: 'n' }],
-    ]);
-    expect(sent[1]?.record).toEqual({
-      kind: 'note',
-      patch: { description: 'n' },
-      status: 'pending',
-      at: NOW,
-    });
-    // The old account's outcome is not written into the cache.
-    expect((await aliasesOf(store))[0]?.state).toBe('enabled');
-
-    sent[1]?.gate.resolve('updated');
-    await two;
-    expect(await recordsOf(store)).toEqual({});
-    expect((await aliasesOf(store))[0]?.description).toBe('n');
-    expect(onFailure).not.toHaveBeenCalled();
-  });
+  const enable: ChangeRequest = { id: 'a', kind: 'enable', patch: { state: 'enabled' } };
+  const remove: ChangeRequest = { id: 'a', kind: 'delete', patch: { state: 'deleted' } };
 
   // Guarantee: lock ordering
-  it("two requests made after a token change are merged and both reach the new token's send", async () => {
-    const NEW_TOKEN = 'fmu1-new-account';
-    const { store, client, service } = setup();
-    const sent = gated(store, client);
-    const one = service.apply(disable('a'));
-    await ticks(3);
-    await store.set({ [KEYS.token]: NEW_TOKEN });
-    await store.remove([KEYS.changes]);
-    const two = service.apply({ id: 'a', kind: 'delete', patch: { state: 'deleted' } });
-    const three = service.apply(note('n'));
-    await ticks(3);
-    expect(await recordsOf(store)).toEqual({
-      a: {
-        kind: 'note',
-        patch: { state: 'deleted', description: 'n' },
-        status: 'pending',
-        at: NOW,
-      },
-    });
+  it.each<[string, ChangeRequest[], ChangeRequest[], ChangeRequest]>([
+    ['one made after it', [], [note('n')], note('n')],
+    [
+      'two made after it, merged',
+      [],
+      [remove, note('n')],
+      { ...note('n'), patch: { state: 'deleted', description: 'n' } },
+    ],
+    ['one waiting from before it', [note('n')], [], note('n')],
+    [
+      'one waiting from before it and one made after it, merged',
+      [note('n')],
+      [enable],
+      { ...enable, patch: { description: 'n', state: 'enabled' } },
+    ],
+  ])(
+    'after a token change, the running request is left out and the waiting one is sent with the new token: %s',
+    async (_name, before, after, expected) => {
+      const NEW_TOKEN = 'fmu1-new-account';
+      const { store, client, onFailure, service } = setup(
+        seed({ [KEYS.aliases]: [alias('a', { description: 'old' })] }),
+      );
+      const sent = gated(store, client);
+      const one = service.apply(disable('a'));
+      await ticks(3);
+      const waiting = before.map((request) => service.apply(request));
+      await ticks(3);
+      // saveToken stores the new token and drops the old account's records.
+      await store.set({ [KEYS.token]: NEW_TOKEN });
+      await store.remove([KEYS.changes]);
+      const later = after.map((request) => service.apply(request));
+      await ticks(3);
+      const record = { kind: expected.kind, patch: expected.patch, status: 'pending', at: NOW };
+      // Nothing of the old account's running request carries over into a new record.
+      expect(await recordsOf(store)).toEqual(after.length > 0 ? { a: record } : {});
 
-    sent[0]?.gate.resolve('updated');
-    await one;
-    await ticks(3);
-    expect(client.updateMaskedEmail.mock.calls.map((call) => [call[1], call[3]])).toEqual([
-      [TOKEN, { state: 'disabled' }],
-      [NEW_TOKEN, { state: 'deleted', description: 'n' }],
-    ]);
-    sent[1]?.gate.resolve('updated');
-    await Promise.all([two, three]);
-    expect(await recordsOf(store)).toEqual({});
-    const [row] = await aliasesOf(store);
-    expect([row?.state, row?.description]).toEqual(['deleted', 'n']);
-  });
+      sent[0]?.gate.resolve('updated');
+      await one;
+      await ticks(3);
+      expect(client.updateMaskedEmail.mock.calls.map((call) => [call[1], call[3]])).toEqual([
+        [TOKEN, { state: 'disabled' }],
+        [NEW_TOKEN, expected.patch],
+      ]);
+      expect(sent[1]?.record).toEqual(record);
+      // The old account's outcome is not written into the cache.
+      expect((await aliasesOf(store))[0]?.state).toBe('enabled');
 
-  // Guarantee: lock ordering
-  it('a request that waited from before a token change is sent alone with the new token', async () => {
-    const NEW_TOKEN = 'fmu1-new-account';
-    const { store, client, service } = setup();
-    const sent = gated(store, client);
-    const one = service.apply(disable('a'));
-    await ticks(3);
-    const two = service.apply(note('n'));
-    await ticks(3);
-    await store.set({ [KEYS.token]: NEW_TOKEN });
-    await store.remove([KEYS.changes]);
-
-    sent[0]?.gate.resolve('updated');
-    await one;
-    await ticks(3);
-    expect(client.updateMaskedEmail.mock.calls.map((call) => [call[1], call[3]])).toEqual([
-      [TOKEN, { state: 'disabled' }],
-      [NEW_TOKEN, { description: 'n' }],
-    ]);
-    expect(sent[1]?.record).toEqual({
-      kind: 'note',
-      patch: { description: 'n' },
-      status: 'pending',
-      at: NOW,
-    });
-    sent[1]?.gate.resolve('updated');
-    await two;
-    expect(await recordsOf(store)).toEqual({});
-    const [row] = await aliasesOf(store);
-    expect([row?.state, row?.description]).toEqual(['enabled', 'n']);
-  });
+      sent[1]?.gate.resolve('updated');
+      await Promise.all([...waiting, ...later]);
+      expect(await recordsOf(store)).toEqual({});
+      expect((await aliasesOf(store))[0]).toEqual(
+        applyPatch(alias('a', { description: 'old' }), expected.patch),
+      );
+      expect(onFailure).not.toHaveBeenCalled();
+    },
+  );
 
   it('drops a waiting request and its pending record when the token was cleared', async () => {
     const { store, client, onFailure, service } = setup();
@@ -1002,13 +955,15 @@ describe('a settle interleaved with clearToken and saveToken (R115)', () => {
   const NEW_ALIASES = [alias('n1'), alias('n2')];
 
   /**
-   * A change of alias `a` (it succeeds or fails at the server) and, `afterTurns` event-loop
-   * turns later, a call of the real connection service, on one store whose every access yields.
+   * A change of alias `a` (it succeeds or fails at the server), with or without a second one
+   * waiting behind it, and, `afterTurns` event-loop turns later, a call of the real connection
+   * service, on one store whose every access yields.
    */
   async function run(
     lock: Lock,
     afterTurns: number,
     outcome: 'updated' | 'rejected',
+    waiting: boolean,
     call: (service: ReturnType<typeof createConnectionService>) => Promise<void>,
   ) {
     const memory = createMemoryStore({
@@ -1030,24 +985,32 @@ describe('a settle interleaved with clearToken and saveToken (R115)', () => {
       kind: 'note',
       patch: { description: 'typed just before' },
     });
+    const next = waiting ? changes.apply(disable('a')) : Promise.resolve();
     await ticks(afterTurns);
-    await Promise.all([change, call(connection)]);
+    await Promise.all([change, next, call(connection)]);
     return memory;
   }
 
-  const cases = Array.from({ length: 40 }, (_, afterTurns) => afterTurns);
+  const cases = Array.from({ length: 40 }, (_, afterTurns) =>
+    (['updated', 'rejected'] as const).flatMap((outcome) =>
+      [false, true].map((waiting) => [afterTurns, outcome, waiting] as const),
+    ),
+  ).flat();
+  const caseName = (afterTurns: number, outcome: string, waiting: boolean) =>
+    `${afterTurns} ${outcome}${waiting ? ' with one waiting' : ''}`;
 
   // Guarantee: lock ordering
   it('leaves nothing of the old account after clearToken, at any interleaving', async () => {
     const results = await Promise.all(
-      cases.flatMap((afterTurns) =>
-        (['updated', 'rejected'] as const).map(async (outcome) => {
-          const memory = await run(createLock(), afterTurns, outcome, (service) =>
-            service.clearToken(),
-          );
-          return { label: `${afterTurns} ${outcome}`, left: Object.keys(memory.dump()).toSorted() };
-        }),
-      ),
+      cases.map(async ([afterTurns, outcome, waiting]) => {
+        const memory = await run(createLock(), afterTurns, outcome, waiting, (service) =>
+          service.clearToken(),
+        );
+        return {
+          label: caseName(afterTurns, outcome, waiting),
+          left: Object.keys(memory.dump()).toSorted(),
+        };
+      }),
     );
     for (const { label, left } of results) {
       expect({ label, left }).toEqual({ label, left: [KEYS.connection] });
@@ -1057,19 +1020,17 @@ describe('a settle interleaved with clearToken and saveToken (R115)', () => {
   // Guarantee: lock ordering
   it('keeps the new account’s aliases after saveToken, at any interleaving', async () => {
     const results = await Promise.all(
-      cases.flatMap((afterTurns) =>
-        (['updated', 'rejected'] as const).map(async (outcome) => {
-          const memory = await run(createLock(), afterTurns, outcome, (service) =>
-            service.saveToken(NEW_TOKEN),
-          );
-          return {
-            label: `${afterTurns} ${outcome}`,
-            aliases: await memory.get(KEYS.aliases),
-            changes: await memory.get(KEYS.changes),
-            token: await memory.get(KEYS.token),
-          };
-        }),
-      ),
+      cases.map(async ([afterTurns, outcome, waiting]) => {
+        const memory = await run(createLock(), afterTurns, outcome, waiting, (service) =>
+          service.saveToken(NEW_TOKEN),
+        );
+        return {
+          label: caseName(afterTurns, outcome, waiting),
+          aliases: await memory.get(KEYS.aliases),
+          changes: await memory.get(KEYS.changes),
+          token: await memory.get(KEYS.token),
+        };
+      }),
     );
     for (const { label, ...seen } of results) {
       expect({ label, ...seen }).toEqual({
