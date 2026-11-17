@@ -83,13 +83,14 @@ export function createChangeService(deps: {
         if (!Array.isArray(aliases) || !aliases.some((item) => item.id === request.id)) return;
         const entry = jobs.get(request.id);
         // The record is the alias's desired state: the running, waiting and new patches (R176).
-        // A job sent with an earlier token belongs to the old account, so nothing of it carries over.
-        const fresh = entry?.token === stored;
-        const desired = fresh
-          ? [entry.running, entry.waiting?.request, request]
-              .filter((item) => item !== undefined)
-              .reduce(mergeRequests)
-          : request;
+        // A running request sent with an earlier token belongs to the old account, so it is left out.
+        const desired = [
+          entry?.token === stored ? entry.running : undefined,
+          entry?.waiting?.request,
+          request,
+        ]
+          .filter((item) => item !== undefined)
+          .reduce(mergeRequests);
         const records = await readRecords();
         await store.set({
           [KEYS.changes]: { ...records, [request.id]: recordOf(desired, 'pending') },
@@ -98,7 +99,7 @@ export function createChangeService(deps: {
           jobs.set(request.id, { token: stored, running: request, waiting: null });
           token = stored;
         } else if (entry.waiting) {
-          entry.waiting.request = fresh ? mergeRequests(entry.waiting.request, request) : request;
+          entry.waiting.request = mergeRequests(entry.waiting.request, request);
           wait = entry.waiting.done;
         } else {
           let finish!: () => void;

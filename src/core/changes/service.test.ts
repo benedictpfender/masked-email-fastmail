@@ -645,6 +645,73 @@ describe('apply: one running and one waiting request per alias (R116)', () => {
     expect(onFailure).not.toHaveBeenCalled();
   });
 
+  // Guarantee: lock ordering
+  it("two requests made after a token change are merged and both reach the new token's send", async () => {
+    const NEW_TOKEN = 'fmu1-new-account';
+    const { store, client, service } = setup();
+    const sent = gated(store, client);
+    const one = service.apply(disable('a'));
+    await ticks(3);
+    await store.set({ [KEYS.token]: NEW_TOKEN });
+    await store.remove([KEYS.changes]);
+    const two = service.apply({ id: 'a', kind: 'delete', patch: { state: 'deleted' } });
+    const three = service.apply(note('n'));
+    await ticks(3);
+    expect(await recordsOf(store)).toEqual({
+      a: {
+        kind: 'note',
+        patch: { state: 'deleted', description: 'n' },
+        status: 'pending',
+        at: NOW,
+      },
+    });
+
+    sent[0]?.gate.resolve('updated');
+    await one;
+    await ticks(3);
+    expect(client.updateMaskedEmail.mock.calls.map((call) => [call[1], call[3]])).toEqual([
+      [TOKEN, { state: 'disabled' }],
+      [NEW_TOKEN, { state: 'deleted', description: 'n' }],
+    ]);
+    sent[1]?.gate.resolve('updated');
+    await Promise.all([two, three]);
+    expect(await recordsOf(store)).toEqual({});
+    const [row] = await aliasesOf(store);
+    expect([row?.state, row?.description]).toEqual(['deleted', 'n']);
+  });
+
+  // Guarantee: lock ordering
+  it('a request that waited from before a token change is sent alone with the new token', async () => {
+    const NEW_TOKEN = 'fmu1-new-account';
+    const { store, client, service } = setup();
+    const sent = gated(store, client);
+    const one = service.apply(disable('a'));
+    await ticks(3);
+    const two = service.apply(note('n'));
+    await ticks(3);
+    await store.set({ [KEYS.token]: NEW_TOKEN });
+    await store.remove([KEYS.changes]);
+
+    sent[0]?.gate.resolve('updated');
+    await one;
+    await ticks(3);
+    expect(client.updateMaskedEmail.mock.calls.map((call) => [call[1], call[3]])).toEqual([
+      [TOKEN, { state: 'disabled' }],
+      [NEW_TOKEN, { description: 'n' }],
+    ]);
+    expect(sent[1]?.record).toEqual({
+      kind: 'note',
+      patch: { description: 'n' },
+      status: 'pending',
+      at: NOW,
+    });
+    sent[1]?.gate.resolve('updated');
+    await two;
+    expect(await recordsOf(store)).toEqual({});
+    const [row] = await aliasesOf(store);
+    expect([row?.state, row?.description]).toEqual(['enabled', 'n']);
+  });
+
   it('drops a waiting request and its pending record when the token was cleared', async () => {
     const { store, client, onFailure, service } = setup();
     const sent = gated(store, client);
