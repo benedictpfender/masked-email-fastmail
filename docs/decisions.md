@@ -2,10 +2,10 @@
 
 This file is the index of the project's current rules: one block per decision ID, each stating the rule as it stands now with every later amendment folded in, so a reader never follows a chain. Where a block conflicts with `design/handoff.md` or a plan, the block wins until the handoff is updated.
 
-Each block is a heading `#### <ID> · <Kind> · <Step> · <Status>` followed by the current rule in one or two sentences; a superseded block is the heading alone. Blocks are never tables, because oxfmt pads table columns (R162).
+Each block is a heading `#### <ID> · <Kind> · <Step> · <Status>` followed by the current rule in at most three sentences (O58); a superseded block is the heading alone. Blocks are never tables, because oxfmt pads table columns (R162).
 
 - **Kind:** `Owner` (an O block, decided by the project owner), `Ruling` (an R block, decided by Claude while building) or `Gap` (a P block, a known gap).
-- **Step:** the step whose build or review raised the entry: `Spike`, `Step 2` to `Step 7`, `UI harness`, `Step 4 simplification` or `Simplification`.
+- **Step:** the step whose build or review raised the entry: `Spike`, `Step N` for a numbered step (for example `Step 2`), `UI harness`, `Step 4 simplification` or `Simplification`.
 - **Status:**
   - `Active`: the rule holds as written.
   - `Amended by X`: the later block X changed the rule; X may be a list (for example "Amended by R153 and R156"), and the sentence here already states the amended rule.
@@ -22,6 +22,7 @@ To change the log, never delete an ID:
 - **Add** a block at the end of the relevant section, with the next free number: at most three sentences of behaviour, with no function or event names, file paths, sizes or hashes, which go in the commit message or the plan (O58).
 - **Amend** a rule with a new block and, in the same commit, set the amended block's status to `Amended by <new ID>` and restate its sentence as the amended rule (O65).
 - **Supersede** a rule with a new block and, in the same commit, change the old block's heading to `Superseded → <new ID>` and remove its body.
+- **Close or answer** a gap or an open owner item with the block that decides it and, in the same commit, change the gap's or item's status and restate its sentence as it now stands (O65).
 
 ## Owner decisions (2026-11-10)
 
@@ -95,7 +96,7 @@ The lint config turns off the effect-dependency rule that duplicates the hooks r
 
 #### R37 · Ruling · Step 3 · Active
 
-A git pre-commit hook, switched on by the install step, runs the full check on every commit; there is no husky, lefthook or lint-staged, and lefthook is the fallback if the hook grows slow. The number skips R22 to R36, which the step 3 plan had reserved.
+A git pre-commit hook, switched on by the install step, runs the full check on every commit; there is no husky, lefthook or lint-staged, and lefthook is the fallback if the hook grows slow. It is numbered R37 because R22 to R36 were reserved by the step 3 plan.
 
 ## Step 2 rulings (Settings, JMAP client, cached list, footer)
 
@@ -647,7 +648,7 @@ Plan: `docs/archive/plans/step-5-actions.md` (written 2026-11-12). Built, review
 
 #### O32 · Owner · Step 5 · Amended by O63
 
-Row actions (switch, note, delete, undo, restore) are optimistic through one change record per alias that only the background writes (the desired patch, the kind of action, pending or failed, and a time), while the alias cache holds confirmed values only; the popup shows the cache, the pending records over it, and over those a minimal overlay that holds each alias's latest click until the background replies (O63). The request and its outcome run in the background and complete with the popup closed, and the design stays simple: one record per alias and no sequence numbers.
+Row actions (switch, note, delete, undo, restore) are optimistic through one change record per alias that only the background writes (the desired patch, the kind of action, pending or failed, and a time), while the alias cache holds confirmed values only. The popup shows each alias as its cached row with its overlay patch applied if it has one, else with its pending record's patch, else as cached (R104), and the overlay holds the merged patch of the alias's latest clicks until the reply to the newest of them arrives (O63, R178). The request and its outcome run in the background and complete with the popup closed, and the design stays simple: one record per alias and no sequence numbers.
 
 #### O33 · Owner · Step 5 · Amended by O60
 
@@ -1149,7 +1150,7 @@ A failure whose alias still has a click waiting for its reply in the popup is no
 
 ## Simplification batch 14 (the index)
 
-Plan: `docs/plans/simplify-batch-14.md`, which moves to `docs/archive/plans/` on merge.
+Plan: `docs/archive/plans/simplify-batch-14.md`.
 
 #### O64 · Owner · Simplification · Active
 
@@ -1177,7 +1178,11 @@ O62 keeps a local check for a tab host that is not a legal host name, but the ba
 
 #### P35 · Gap · Simplification · Open
 
-A running change that fails while another change waits for the same alias leaves no failed record, so neither its strip nor the failure bar shows: the waiting change takes over the record as pending, or, when no token is stored or the alias has left the cache, is dropped with the record (R176). The owner decides whether it should.
+A running change that fails while another change waits for the same alias leaves no failed record, so neither its strip nor the failure bar shows: the waiting change takes over the record as pending, or, when no token is stored or the alias has left the cache, is dropped with the record (R176). The owner decides whether it should, together with P21 (c), the similar strip lost to a later pending change that the owner parked (O42).
+
+#### P36 · Gap · Simplification · Open
+
+A popup opened while an alias still has a pending change from an earlier popup puts only its own clicks in the alias's overlay, and the overlay wins over the pending record for the whole alias (R104). So while those clicks are in the overlay, a field that only the earlier change set shows its cached value: a note edit made while an earlier popup's switch is still running shows the switch as it was until the switch ends. Whether the row should show the earlier change's fields meanwhile: owner to decide.
 
 #### R182 · Ruling · Simplification · Active
 

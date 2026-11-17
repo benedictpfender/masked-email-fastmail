@@ -77,7 +77,7 @@
 
 **Files:** `docs/decisions.md`, O46–O63, R135–R179, P25–P33. Task 2's Steps 2 and 3, without the commit; P25's, R155's and R157's logs leave the body as in Task 5.
 
-- [ ] **Append R180:** the decisions log is an index of current rules, one block per ID with kind, step and status and its amendments folded in; the full text as it stood before the index, and the measurement logs, are kept unchanged in the archive. Append O64, O65 and O66 as worded under Owner answers, and mark O58 amended by O65 (its sentence restated). Checker (b) and (c) now pass. Commit: "Index step 7 and the simplification decisions (D2, R180)".
+- [ ] **Append R180:** the decisions log is an index of current rules, one block per ID with kind, step and status and its amendments folded in; the full text as it stood before the index, and the measurement logs, are kept unchanged in the archive. Append O64, O65 and O66 as worded under Owner answers, and mark O58 amended by O65 (its sentence restated). Append R181 (the code/archive corrections), P34 (the single-label tab host) and P35 (a failed running change with another waiting leaves no strip). The final review added P36 (a click after a reopen hides the earlier popup's pending fields). Checker (b) and (c) now pass. Commit: "Index step 7 and the simplification decisions (D2, R180)".
 
 ### Task 7: Plans, CLAUDE.md, handoff and the final verify
 
