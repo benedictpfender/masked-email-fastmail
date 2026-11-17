@@ -6,7 +6,7 @@ import type { KeyValueStore } from '../platform';
 import type { MaskedEmail } from '../types';
 import { applyPatch } from './display';
 import { reconcileRecords } from './reconcile';
-import type { ChangePatch, ChangeRecords, ChangeRequest } from './types';
+import type { ChangePatch, ChangeRecord, ChangeRecords, ChangeRequest } from './types';
 
 export interface ChangeService {
   /**
@@ -142,7 +142,8 @@ export function createChangeService(deps: {
   /**
    * Locked: one `store.set` for the outcome (R103, R176). A waiting request becomes the record
    * and the next to run, with the token stored now; otherwise the alias's jobs end and any
-   * waiting caller is released. With the token changed and nothing waiting it writes nothing.
+   * waiting caller is released. With the token changed it writes nothing unless a waiting
+   * request continues or the alias still has a record.
    */
   function settle(
     token: string,
@@ -159,28 +160,27 @@ export function createChangeService(deps: {
         const same = current === token;
         if (!same && !waiting) return { failed: false, next };
         const stored = await readRecords();
-        const { [request.id]: _settled, ...records } = stored;
+        const { [request.id]: _settled, ...others } = stored;
         const aliases = await store.get<MaskedEmail[]>(KEYS.aliases);
         const cached = Array.isArray(aliases) ? aliases : [];
         const present = cached.some((item) => item.id === request.id);
+        // The outcomes: the request landed in this account's cache; the alias's waiting request
+        // continues; the request failed with nothing waiting.
+        const landed = same && updated && present;
         const continues = waiting !== null && present && current !== undefined && current !== '';
-        const record = continues
-          ? recordOf(waiting.request, 'pending')
-          : same && !waiting && !updated
-            ? recordOf(request, 'failed')
-            : null;
+        const failedAlone = same && !updated && !waiting;
         // With the token changed and the record gone, there is nothing to write (R115).
         if (!continues && !same && !(request.id in stored)) return { failed: false, next };
-        await store.set({
-          ...(same &&
-            updated &&
-            present && {
-              [KEYS.aliases]: cached.map((item) =>
-                item.id === request.id ? applyPatch(item, request.patch) : item,
-              ),
-            }),
-          [KEYS.changes]: record ? { ...records, [request.id]: record } : records,
-        });
+        let record: ChangeRecord | null = null;
+        if (continues) record = recordOf(waiting.request, 'pending');
+        else if (failedAlone) record = recordOf(request, 'failed');
+        const changes = record ? { ...others, [request.id]: record } : others;
+        const rows = cached.map((item) =>
+          item.id === request.id ? applyPatch(item, request.patch) : item,
+        );
+        await store.set(
+          landed ? { [KEYS.aliases]: rows, [KEYS.changes]: changes } : { [KEYS.changes]: changes },
+        );
         if (continues) next = { waiting, token: current };
         return { failed: same && !updated, next };
       } finally {
