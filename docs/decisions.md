@@ -223,384 +223,233 @@ A search match late in a long note can be hidden by the note's ellipsis.
 
 ## Step 3 decisions and rulings (the list)
 
-Plan: `docs/plans/step-3-list.md`. The owner approved the plan on 2026-11-10; its rulings are below.
+Plan: `docs/archive/plans/step-3-list.md`. The owner approved the plan on 2026-11-10; its rulings are below.
 
-#### O16 · Owner
+#### O16 · Owner · Step 3 · Active
 
-Step 3 builds only the row states it can produce: enabled, disabled, deleted (through the Deleted filter), expanded with read-only details, Copied, and the Just created group (core and preview only; step 4 sets it). The switch stays visible but does nothing until step 5. The undo bar, failure strip and fade wait for steps 5 and 6. (2026-11-10)
+Step 3 built only the row states it could produce: enabled, disabled, deleted (through the Deleted filter), the expanded details, Copied and the Just created group. What it deferred has since been built: step 4 sets Just created, step 5 the working switch, the row actions, the undo bar and the failure strip, and step 6 the fade.
 
-#### O17 · Owner
+#### O17 · Owner · Step 3 · Active
 
-Grouping: subdomains group under the registrable domain (`login.github.com` with `github.com`); the expanded row shows the alias's full host. Matching uses `tldts` (pinned), chosen by the owner over a vendored Public Suffix List; its risk is a single maintainer, mitigated by the lockfile and the 14-day age limit. Ruling within this decision: use tldts's default `allowPrivateDomains: false`, so platform subdomains also group (`a.github.io` with `b.github.io`), as "subdomains should be grouped" asks. (2026-11-10)
+Aliases group by registrable domain, so subdomains group with their parent (login.github.com with github.com), and private suffixes are ignored, so platform subdomains group too (a.github.io with b.github.io); the expanded row shows the alias's own host, less a leading www. The matching uses tldts, pinned and chosen by the owner over a vendored Public Suffix List, with its single-maintainer risk mitigated by the lockfile and the 14-day age gate; only the popup loads it (R94).
 
-#### O18 · Owner
+#### O18 · Owner · Step 3 · Amended by O56
 
-No UI component test harness in step 3: step 3 keeps its list and keyboard logic in core reducers with node tests, and covers the UI wiring with the Marionette e2e script. The harness comes before step 5 (P4), as Vitest browser mode on Playwright's Firefox (a real Gecko engine), not happy-dom (whose focus and layout are approximations) and not Storybook (a catalogue that duplicates the preview platform, with a large dependency tree). Playwright's Firefox is a patched build; see R99 for what it cannot reproduce. (2026-11-10)
+Component tests run in Vitest browser mode on Playwright's Firefox, a patched build of the real Gecko engine, chosen over happy-dom and Storybook; step 3 had none and kept its list and keyboard logic in core reducers with node tests, and the harness came before step 5 (O28). Browser tests cover the wiring and what the user sees, and the e2e keeps only what needs the real browser, including what the harness cannot reproduce (O56, R99).
 
-#### O19 · Owner
+#### O19 · Owner · Step 3 · Active
 
-Sort wording (§12.3), the same everywhere: the sorts are **Last mail**, **Created** and **Address** (the prototype's "Name" sorted by alias address). Direction words: "Newest first" / "Oldest first" for Last mail and Created, "A–Z" / "Z–A" for Address. The sort chip shows the sort and the direction ("Last mail · newest", "Address · A–Z"), with the tooltip "Sorted by last mail, newest first. Click to change." The Reverse row shows the current direction ("Newest first"). Replaces "Recent mail", "Newest", "Name", "Newest mail" and "Newest mail first" in handoff §4 and §5.3. (2026-11-10)
+The sorts are Last mail, Created and Address everywhere, with the directions "Newest first" and "Oldest first" for Last mail and Created and "A–Z" and "Z–A" for Address, replacing the handoff's "Recent mail", "Newest", "Name" and "Newest mail" (§4, §5.3). The sort chip shows the sort and the direction ("Last mail · newest", "Address · A–Z") with a tooltip such as "Sorted by last mail, newest first. Click to change." (R43), and the Reverse order item shows the current direction.
 
-#### O20 · Owner
+#### O20 · Owner · Step 3 · Active
 
-Copy feedback (§12.1): for 1.5 s after a copy, "✓ Copied" (green) replaces the note text on the row's second line. The address keeps its full width, and the switch and mail age stay where they are. Known cost, accepted: the note is hidden for those 1.5 s. Claude recommended the mail-age slot instead. "Couldn’t copy" (R33) uses the same place, in red. Announced through `role="status"`. (2026-11-10)
+For 1.5 seconds after a copy, a green "✓ Copied" replaces the note text on the row's second line, so the address keeps its full width and the switch and mail age stay in place; the note is hidden meanwhile, a cost the owner accepted over Claude's mail-age slot. A failed copy shows a red "Couldn’t copy" in the same place (R33), and both are announced from the popup's shared live regions (R56).
 
-#### O21 · Superseded
+#### O21 · Owner · Step 3 · Superseded → O22
 
-~~Funnel menu (§12.6): keep all eight items and stick to the prototype's menu design: a check column, an icon column, the label, and the count on the right; "Show" and "Sort by" headings; dividers around Deleted and before Reverse; "Reverse order" as a `menuitemcheckbox` with the current direction words on the right (O19 wording). The one addition: Disabled and Deleted get a short muted explanation after the label, "mail goes to Trash" and "mail bounces", in the design's muted 12 px style, here and in the `:` command list. The 256 px width is checked in the e2e screenshot. (2026-11-10)~~ **Superseded by O22.**
+#### O22 · Owner · Step 3 · Active
 
-#### O22 · Owner
+The funnel menu keeps all eight items in the prototype's design (check, icon, label and count columns; Show and Sort by headings; dividers around Deleted and before Reverse order, a checkbox item showing the current direction in O19's words), and no explanations are added to the filters. The `:` command list keeps the prototype's descriptions ("Active aliases", "Disabled aliases", "Deleted aliases · mail bounces"), and Disabled versus Deleted stays unexplained in the menu (P7).
 
-Funnel menu: keep all eight items in the prototype's menu design (check column, icon column, label, count; "Show" and "Sort by" headings; dividers around Deleted and before Reverse; "Reverse order" as a `menuitemcheckbox` with the current direction on the right, O19 wording). **No explanations are added to the filters.** The `:` command list keeps the prototype's own descriptions ("Active aliases", "Disabled aliases", "Deleted aliases · mail bounces"). The §12.6 item "Disabled vs Deleted is not explained until a row is expanded" is left open as P7. (2026-11-10)
+#### O23 · Owner · Step 3 · Amended by R170
 
-#### O23 · Owner
-
-Large accounts (§20): the owner's account will never have more than a few hundred aliases. Render every row: no virtualisation, no row cap, no `content-visibility`. Guard: the e2e script times open-to-paint with a 500-alias fixture (target under 100 ms). Known risk: other AMO users may have thousands; revisit if anyone reports a slow popup. (2026-11-10)
+Every row is rendered, with no virtualisation, no row cap and no deferred rendering, because the owner's account will never hold more than a few hundred aliases. The target is open-to-first-paint under 100 ms with 500 aliases, timed by an e2e measurement that runs only on request (R170) and reported rather than enforced (P8, P20, P25); virtualising is the fallback if users with thousands of aliases report a slow popup.
 
 ### Step 3 rulings
 
-#### R22 · Ruling
+#### R22 · Ruling · Step 3 · Active
 
-The sort chip sits on the first **sorted** header: this site, else Other/All aliases, else Results. Just created never carries it. **Conflicts with handoff §4** ("the first list header always carries a sort chip"); the prototype puts it on the site header even when Just created is above. Proposed handoff edit: "the first sorted header".
+The sort chip sits on the first sorted header: the site group, else Other or All aliases, else Results; Just created, which holds one unsorted alias, never carries it. This departs from handoff §4 ("the first list header always carries a sort chip"), for which "the first sorted header" is the proposed wording.
 
-- **Why:** Just created holds one alias and isn't sorted; a chip there would describe a sort it doesn't apply.
-- **Cost if wrong:** The designer may want the chip on Just created; a one-line change in view.ts.
+#### R23 · Ruling · Step 3 · Active
 
-#### R23 · Ruling
+Section headers are 28 px tall, as in the prototype, against handoff §5.4's 26 px; a collapsible header's title and chevron are one toggle button that reports whether its group is expanded (R41). The sort chip is a 28 px tall button around a 20 px pill, so the first header has two tab stops.
 
-Section headers are 28 px tall (the prototype uses 28; §5.4 says 26). The title and chevron are one toggle button with `aria-expanded` (§12.4). The sort chip is a 28 px tall button with a 20 px visual pill, so the first header has two tab stops.
+#### R24 · Ruling · Step 3 · Active
 
-- **Why:** §12.4 asks for a 28 px chip and fewer tab stops; a 28 px control can't fit in a 26 px row.
-- **Cost if wrong:** Headers 2 px taller than §5.4; the chip/toggle layout changes if the designer disagrees.
+The sort and its direction persist in local storage and survive clearing the token. The filter, the search, the expanded row and the collapsed groups reset on every open, which is how handoff §5.4's "per session" is read (§19).
 
-#### R24 · Ruling
+#### R25 · Ruling · Step 3 · Active
 
-Sort and direction persist in `storage.local` key `listSort`. Clearing the token keeps it. Filter, search, expanded row and collapsed groups reset on each open. "Collapse state is per session" (§5.4) means per popup open, as §19 says.
+The search query is trimmed and lower-cased, then matched as a substring of the address, the site's host (never the "https" of the stored origin) and the note, within the current filter, as in the prototype; matches are highlighted in the note only (R48). While a search is set, Just created is hidden and its alias appears in Results if it matches, and a successful create clears the search first (O25).
 
-- **Why:** §5.3, §19.
-- **Cost if wrong:** A user may expect collapsed groups to persist; adding storage later is small.
+#### R26 · Ruling · Step 3 · Active
 
-#### R25 · Ruling
+Last mail orders by the time of the last mail, with never-mailed aliases last in both directions and ties broken by newest created, then by address; Created orders by creation time, ties by address; Address orders by the address ignoring case and accents, with numbers in numeric order, ties by alias id. Reverse flips only the primary key, and choosing a sort resets the direction to its default (§5.3, R66).
 
-Search: the query is trimmed and lower-cased, then matched as a substring of the email, the site **host** (not the raw `https://` origin, or "https" would match everything) and the note. It applies within the current filter, as in the prototype. Matches highlight in the note only (§5.1). Just created is hidden while searching, and its alias appears in Results if it matches.
+#### R27 · Ruling · Step 3 · Active
 
-- **Why:** §5.3 "global" means across groups, not across filters. The prototype's no-results copy ("No disabled aliases match …") confirms this.
-- **Cost if wrong:** Users wanting search across filters must clear the filter first.
+An alias is in the site group when its site key equals the current tab's; aliases with no site are always in Other, and the site group shows even with no matching aliases, with its empty text (R30). IP addresses and localhost are sites keyed by their full host, and only http and https tabs have a site.
 
-#### R26 · Ruling
+#### R28 · Ruling · Step 3 · Active
 
-Ordering. Last mail (O19): by `lastMessageAt`, never-mailed aliases last in both directions, ties broken by newest created then by address. Created: by `createdAt`, ties by address. Address: the alias email, compared with `Intl.Collator('en', { numeric: true })`. Reverse flips only the primary key. Choosing a sort resets the direction to its default (§5.3).
+Letter tiles take their colour from the site key (R38), and disabled, deleted and no-site tiles use a grey surface with a muted letter instead of white at 45 % opacity, which gave 2.9:1 (R39, §12.2); a saved site icon, where there is one, replaces the letter (O48, O50). The palette is Claude's pick, flagged for the designer.
 
-- **Why:** §5.3 says never-mailed aliases always go last; ties must be stable or rows reshuffle on every sync.
-- **Cost if wrong:** A different tie-break order shows as a slightly different row order.
+#### R29 · Ruling · Step 3 · Amended by R104 and R108
 
-#### R27 · Ruling
+Counts come from the list the popup shows (the cache with pending changes applied, R104), without aliases in Fastmail's pending state (O4): the funnel menu counts each filter, a section header counts its group's aliases under the current filter, ignoring the search and any held row that no longer matches (R108), and Results counts matches ("3 matches"). The search placeholder is "Search N aliases" with N the All count ("Search aliases" when there are none) under the All filter and "Search" under any other, which settles handoff §12.6 item 2.
 
-Group membership: an alias is in "this site" when its `siteKey` equals the current tab's. Aliases with no site are always in Other. The site group shows even with no matching aliases, with empty-state copy. IP addresses and `localhost` are sites keyed by the full host. Only `http:` and `https:` tabs have a site (already true in `currentSite`).
+#### R30 · Ruling · Step 3 · Active
 
-- **Why:** §5.1, §20 "Pages with no domain".
-- **Cost if wrong:** IP/localhost aliases group oddly; rare.
+The empty texts are "No aliases for github.com yet. Create makes one and copies it.", "No disabled aliases for github.com.", "No aliases yet", "No disabled aliases.", "No aliases match “x”." and "No disabled aliases match “x”.", with the filter's own word in place of "disabled"; the Other group's text is R42's. They name Create, not the prototype's "New alias" (§12.6).
 
-#### R28 · Ruling
+#### R31 · Ruling · Step 3 · Amended by R107 and R111
 
-Letter tiles use `tileColour(siteKey)` now (step 7 keeps the saved-icon part). Disabled and deleted tiles use a grey surface with a `--muted` letter instead of white at 45% (§12.2: that is 2.9:1). The palette is my pick, flagged for the designer.
+The expanded row shows the note (an editable line, R111, or text on a deleted row), the alias's own host or "No site", "Last mail …" or "No mail yet" with the exact date on hover, the Disabled or Deleted status line, "Created …", and the Delete or Restore button (R107). One row is expanded at a time; a filter change or the failure bar's Show collapses it, and a delete that asks first opens it for the question.
 
-- **Why:** The site header needs a tile; the current placeholder colour is a fake.
-- **Cost if wrong:** The designer may prefer other colours; the palette is one constant.
+#### R32 · Ruling · Step 3 · Active
 
-#### R29 · Ruling
+The row's copy target has the full address as its tooltip, with the full note on a second line, because the address and note text pass clicks through to the copy target and so cannot show tooltips of their own (P5).
 
-Counts all come from the cache, with pending excluded. Section headers count the group's aliases under the current filter (ignoring search); Results counts matches ("3 matches"). The placeholder reads "Search N aliases" with N = the All count, or "Search" when a filter chip is showing. This settles §12.6 item 2: the prototype's mismatch came from hard-coded sample counts.
+#### R33 · Ruling · Step 3 · Active
 
-- **Why:** §3.5, §5.3.
-- **Cost if wrong:** None significant.
+Copying uses the asynchronous clipboard API only; when it rejects, a red "Couldn’t copy" replaces the note text for 3 seconds in the Copied slot (O20) and is announced as an alert (R56). There is no fallback to the deprecated copy command, which would need the clipboard-write permission to be reliable.
 
-#### R30 · Ruling
+#### R34 · Ruling · Step 3 · Active
 
-Empty-state copy: "No aliases for github.com yet. Create makes one and copies it." / "No disabled aliases for github.com." / "No aliases yet" / "No aliases match “x”." / "No disabled aliases match “x”." The prototype says "New alias", which the button doesn't show on a site (§12.6). Until step 4 lands, the copy names a button that isn't built yet.
+"/" focuses the search unless focus is in a text field or an open menu or Ctrl, Alt or Meta is held; Esc in the search leaves it (R70), and Backspace in an empty field clears the filter chip. A ":" followed only by letters opens a combobox list of the filter commands (R61), where the arrow keys move with wrap-around, Enter or Tab accepts, Esc closes the list, and accepting sets the filter and clears the query.
 
-- **Why:** §12.6.
-- **Cost if wrong:** Copy names a Create button that only appears in step 4.
+#### R35 · Ruling · Step 3 · Amended by R64, R67 and R98
 
-#### R31 · Ruling
+The funnel menu is controlled and always anchored to the funnel, the sort chip toggles the same menu (R67), Show and Sort by are radio groups, and Reverse order is a checkbox item that keeps the menu open. On close, focus returns to whichever control opened it, except after a click or focus move outside the menu (R64), and the funnel button stops Firefox's follow-up mouse press from taking focus back, so a real click no longer closes the menu as it opens (R98).
 
-The expanded row is read-only in step 3: the note as text, the alias's full host (O17) or "No site", "Last mail …" or "No mail yet" (hover shows the exact date), the Disabled or Deleted status line, and "Created …". No Delete or Restore button until step 5. One row is expanded at a time; changing the filter collapses it.
+#### R36 · Ruling · Step 3 · Amended by R71
 
-- **Why:** Follows O16; the prototype's `expandedId` is single.
-- **Cost if wrong:** Read-only details until step 5.
+Changing the filter, the sort, the direction or the search releases Just created (§6), and only a filter change also collapses the expanded row. Choosing the filter that is already selected does neither (R71).
 
-#### R32 · Ruling
+#### R38 · Ruling · Step 3 · Active
 
-Truncation tooltips (§12.6, P5): the copy target's `title` is the full address, plus the full note on a second line. **This fixes a step 2 bug:** the existing `title` attributes on the address and note can never show, because `.alias-row__text` has `pointer-events: none`.
+The tile colours are #4338CA, #0E7490, #0F766E, #15803D, #B45309, #BE185D, #A21CAF and #6D28D9, picked by a hash of the site key; each gives at least 5:1 with the white letter, and red is left out because it reads as an error.
 
-- **Why:** The text has to stay click-through so the whole card copies.
-- **Cost if wrong:** The native tooltip shows on every hover, not only when truncated.
+#### R39 · Ruling · Step 3 · Active
 
-#### R33 · Ruling
+Disabled, deleted and no-site letter tiles use a #E9ECEF surface with the muted letter colour (5.06:1), replacing white at 45 % opacity (2.9:1, §12.2). A saved icon on a disabled or deleted row sits on the same grey, in greyscale at 45 % opacity, because the contrast reason applies to the letter, not to a decorative icon (O50).
 
-Clipboard: `navigator.clipboard.writeText` only. If it rejects, a red "Couldn’t copy" replaces the note text for 3 s (the Copied slot, O20), announced as an alert. No `execCommand` fallback: it's deprecated and would need `clipboardWrite` to be reliable, which is a new permission.
+#### R40 · Ruling · Step 3 · Active
 
-- **Why:** §20 "Clipboard"; CLAUDE.md permission rule.
-- **Cost if wrong:** A browser that refuses the clipboard API gets no fallback.
+When tldts finds no registrable domain, the site key is the lower-cased host. The tile letter is the first letter or digit of the site key, upper-cased ("@" for no site), so login.github.com shows G.
 
-#### R34 · Ruling
+#### R41 · Ruling · Step 3 · Active
 
-Keyboard: `/` focuses search unless focus is in a field or a modifier is held. Esc in search blurs it. Backspace in an empty field clears the filter chip. `:` at the start opens a `role="listbox"` of `role="option"` items under an input with `role="combobox"`, `aria-expanded` and `aria-activedescendant`. ArrowUp/Down wrap; Enter or Tab accepts; Esc closes the list. Accepting clears the query.
+A collapsible section header's toggle button covers the whole row, the sort chip sits above it, and the prototype's visual order (tile, label, count, chip, chevron) stays. The toggle's accessible name is the label and the count, for example "github.com, 3 aliases".
 
-- **Why:** §5.3, §11; matches the prototype.
-- **Cost if wrong:** Small keyboard differences from what the designer intended.
+#### R42 · Ruling · Step 3 · Active
 
-#### R35 · Ruling
+With a site group present, an empty Other group reads "No other aliases." or "No other <filter> aliases.".
 
-The funnel menu is controlled (`open` state) and always anchors to the funnel. The sort chip opens the same menu. On close, focus goes back to whichever control opened it (Radix `onCloseAutoFocus` is prevented and focus set by hand). Show and Sort are `DropdownMenu.RadioGroup`s with `menuitemradio`. "Reverse order" is a `DropdownMenu.CheckboxItem` (O22) whose `onSelect` calls `preventDefault()` so the menu stays open.
+#### R43 · Ruling · Step 3 · Active
 
-- **Why:** §5.3, §11, §15.
-- **Cost if wrong:** Focus-return handling is custom code around Radix.
+The sort chip's tooltips read "Sorted by last mail, newest first. Click to change.", "Sorted by date created, newest first. Click to change." and "Sorted by address, A–Z. Click to change.", with the direction words of the current sort.
 
-#### R36 · Ruling
+#### R44 · Ruling · Step 3 · Active
 
-Changing filter, sort, direction or search releases Just created (§6). Only a filter change collapses the expanded row.
+Exact-date tooltips read "12 Mar 2025, 14:05": day, three-letter month, year and 24-hour time.
 
-- **Why:** §6; the prototype does the same.
-- **Cost if wrong:** Sort or search changes keep the expanded row open.
+#### R45 · Ruling · Step 3 · Amended by R111
 
-#### R38 · Ruling
+In the expanded row an empty note reads "No note" only on a deleted row, whose note is plain text; every other row shows the editable note line, which reads "Add a note" when empty (R111).
 
-Tile palette: `#4338CA`, `#0E7490`, `#0F766E`, `#15803D`, `#B45309`, `#BE185D`, `#A21CAF`, `#6D28D9`, chosen by 32-bit FNV-1a of the site key. Red is left out.
+#### R46 · Ruling · Step 3 · Active
 
-- **Why:** Each gives at least 5:1 with the white letter (computed); red reads as an error.
-- **Cost if wrong:** The designer may want different colours; one constant.
+Clicking the mail age also copies the address, and the mail age keeps its own tooltip.
 
-#### R39 · Ruling
+#### R47 · Ruling · Step 3 · Active
 
-Disabled and deleted tiles: `#E9ECEF` background with a `--muted` letter.
+New icons are drawn in the style of the project's own icon set; there is no icon library and no SVG copied from the prototype.
 
-- **Why:** 5.06:1, replacing white at 45% (2.9:1, §12.2).
-- **Cost if wrong:** One token.
+#### R48 · Ruling · Step 3 · Active
 
-#### R40 · Ruling
+The search highlight marks every occurrence, and nothing is highlighted when lower-casing changes the text's length, because no highlight beats a wrong one.
 
-`siteKey` falls back to the lower-cased host when tldts finds no registrable domain. `tileLetter` takes its letter from `siteKey`, so `login.github.com` shows `G`.
+#### R49 · Ruling · Step 3 · Active
 
-- **Why:** A bare suffix or an odd host still needs a stable key; the tile should match the group.
-- **Cost if wrong:** An odd host groups by itself.
+Every step 3 subagent ran on Sonnet, as the owner asked, including the final review and fix-loop rounds 4 and 5, where the SDD skill would use a more capable model.
 
-#### R41 · Ruling
+#### R50 · Ruling · Step 3 · Active
 
-A collapsible section header is one toggle button covering the whole row (the row copy-target pattern). The sort chip sits above it; the prototype's visual order (tile, label, count, chip, chevron) stays. Accessible name: "github.com, 3 aliases".
+The first list paint waits for the current tab's site (at most 500 ms, R68), so the popup never paints All aliases and then switches to the site groups.
 
-- **Why:** Merges title and chevron into one tab stop (§12.4) without changing the design.
-- **Cost if wrong:** Hover over the chip also tints the row.
+#### R51 · Ruling · Step 3 · Superseded → O57
 
-#### R42 · Ruling
+#### R52 · Ruling · Step 3 · Active
 
-The Other group with a site and no rows says "No other aliases." or "No other <word> aliases."
+A subagent's commits carry the Co-Authored-By trailer of its own model.
 
-- **Why:** The handoff gives no copy for this case.
-- **Cost if wrong:** One string.
+#### R53 · Ruling · Step 3 · Active
 
-#### R43 · Ruling
+An unparseable creation time sorts as the oldest.
 
-Sort chip tooltips: "Sorted by last mail, newest first. Click to change.", "Sorted by date created, …", "Sorted by address, A–Z. …"
+#### R54 · Ruling · Step 3 · Active
 
-- **Why:** O19 gives the last-mail form; "Sorted by created" doesn't read.
-- **Cost if wrong:** One string each.
+A stored sort preference with either field invalid falls back to the default as a whole.
 
-#### R44 · Ruling
+#### R55 · Ruling · Step 3 · Active
 
-Exact-date tooltips read "12 Mar 2025, 14:05" (en-GB, 24-hour).
+The sort chip's accessible name is its visible text ("Last mail · newest"), with the longer description only as its tooltip, so the label is in the name (WCAG 2.5.3).
 
-- **Why:** §8 asks for the exact date and time on hover.
-- **Cost if wrong:** Locale preference.
+#### R56 · Ruling · Step 3 · Active
 
-#### R45 · Ruling
+Copy results are announced by one status region and one alert region for the whole popup, not a live region per row, while the visible "✓ Copied" or "Couldn’t copy" stays in the row; a repeated result is announced again.
 
-The read-only expanded row shows "No note" for an empty note.
+#### R57 · Ruling · Step 3 · Active
 
-- **Why:** Step 5 brings the editable "Add a note" line.
-- **Cost if wrong:** One string until step 5.
+"Last mail …" lower-cases the first letter of the relative time ("Last mail just now", "Last mail yesterday"), in the expanded row and in the mail age's tooltip, like "Created …".
 
-#### R46 · Ruling
+#### R58 · Ruling · Step 3 · Active
 
-Clicking the mail age also copies; it keeps its tooltip.
+A deleted row's Deleted badge, in the switch's place, may be wider than the switch, so a deleted address truncates sooner; the full address is in the copy target's tooltip (R32).
 
-- **Why:** §5.1: the whole card is the copy target.
-- **Cost if wrong:** None significant.
+#### R59 · Ruling · Step 3 · Active
 
-#### R47 · Ruling
+An expanded Just created row keeps its green Just created border rather than the stronger expanded border.
 
-New icons are drawn in the style of `src/ui/icons.tsx`; no icon library, no prototype SVG copied.
+#### R60 · Ruling · Step 3 · Active
 
-- **Why:** CLAUDE.md forbids copying prototype markup; dependencies stay minimal.
-- **Cost if wrong:** Icons differ slightly from the prototype's.
+On the grey cards of disabled and deleted rows, the address, the note and the empty-value texts use the muted text colour, because the faint one is below AA on that grey (§12.2).
 
-#### R48 · Ruling
+#### R61 · Ruling · Step 3 · Active
 
-Search highlight marks every occurrence; if lower-casing changes the text length, nothing is highlighted.
+Leaving `:` command mode by Esc or by moving focus away clears the command text and leaves the query empty, as the prototype does, so a half-typed command never becomes a search.
 
-- **Why:** Index mapping breaks for such characters; no highlight beats a wrong one.
-- **Cost if wrong:** A rare missing highlight.
+#### R62 · Ruling · Step 3 · Active
 
-#### R49 · Ruling
+The filter chip's × is labelled "Clear <Filter> filter" (for example "Clear Active filter"), because the chip's word disappears while the user types.
 
-All subagents run on Sonnet, as the owner asked, including the final review and fix-loop rounds 4–5 (the SDD skill would use a more capable model there).
+#### R63 · Ruling · Step 3 · Active
 
-- **Why:** Owner instruction.
-- **Cost if wrong:** Subtle issues a stronger reviewer would catch can slip through.
+The build uses tldts's prebuilt minified build rather than its ES module source, which bundles much larger; types and tests use the package as published, and the choice is re-checked on a tldts upgrade.
 
-#### R50 · Ruling
+#### R64 · Ruling · Step 3 · Active
 
-The popup waits for the current site before the first list paint.
+After a click or a focus move outside the funnel menu closes it, focus stays where the user put it; Esc and choices still return focus to the control that opened the menu.
 
-- **Why:** Avoids painting "All aliases" and then switching to the site groups.
-- **Cost if wrong:** A few ms later first paint.
+#### R65 · Ruling · Step 3 · Active
 
-#### R51 · Superseded by O57
+The funnel button is tinted with the accent colour while the filter or the sort is not the default (All, Last mail newest first), as in the prototype.
 
-The preview platform gains `?site=`, `?aliases=` and `?justCreated=` (the last through a preview-only `initialJustCreatedId` prop on `App`, like `initialView`).
+#### R66 · Ruling · Step 3 · Active
 
-- **Why:** Screenshots of the site group and Just created without a test hook in the extension path.
-- **Cost if wrong:** One optional prop on App.
+Choosing the sort that is already selected resets its direction, like any sort choice.
 
-#### R52 · Ruling
+#### R67 · Ruling · Step 3 · Active
 
-Subagent commits carry their own model's Co-Authored-By trailer (Sonnet 5.5).
+The sort chip toggles the funnel menu: a click while the menu is open closes it, because the menu's outside-interaction handling ignores the chip.
 
-- **Why:** Accurate attribution.
-- **Cost if wrong:** Trailer amendments.
+#### R68 · Ruling · Step 3 · Active
 
-#### R53 · Ruling
+When the current tab's site has not come back within 500 ms, or its query fails, the popup treats the page as having no site for that open and ignores a later answer; dropping the timeout is parked (P30).
 
-An unparseable `createdAt` sorts as oldest.
+#### R69 · Ruling · Step 3 · Active
 
-- **Why:** The brief was silent; `createdAt` is server-set, so this is a corrupt-data path only.
-- **Cost if wrong:** A corrupt row sorts last instead of first.
+When the Just created alias belongs to the current site and matches the filter, the site group counts it and shows no empty text while it is the group's only alias, although the alias renders only under Just created.
 
-#### R54 · Ruling
+#### R70 · Ruling · Step 3 · Active
 
-`parseSortPrefs` falls back to the default for the whole value if either field is invalid.
+Esc in the search field with the command list closed only leaves the field and stops the key there, so it does not also close the toolbar popup; a second Esc closes it. Whether a real Esc in the toolbar popup reaches the page first is unverified (P15).
 
-- **Why:** Matches "an unknown shape falls back".
-- **Cost if wrong:** A valid stored sort is lost once after a schema slip.
+#### R71 · Ruling · Step 3 · Active
 
-#### R55 · Ruling
-
-The sort chip's accessible name is its visible text ("Last mail · newest"); the tooltip is its `title`. **Overrides the plan's Task 7 brief, which made the chip's accessible name the tooltip text.**
-
-- **Why:** WCAG 2.5.3 (label in name).
-- **Cost if wrong:** Screen readers announce less context (the description still carries it).
-
-#### R56 · Ruling
-
-Copy results are announced by one popup-level status region and one alert region, not a live region per row; the visible "✓ Copied" / "Couldn’t copy" text stays readable. A repeat result is announced again.
-
-- **Why:** Hundreds of live regions are noisy.
-- **Cost if wrong:** None significant.
-
-#### R57 · Ruling
-
-"Last mail …" in the expanded row lower-cases the first letter ("Last mail just now", "Last mail yesterday"), like "Created …".
-
-- **Why:** Reads as one sentence.
-- **Cost if wrong:** One string.
-
-#### R58 · Ruling
-
-The deleted row's "Deleted" badge may be wider than the switch column, so deleted addresses truncate sooner (the full address is in the tooltip).
-
-- **Why:** §5.1 puts the badge in the switch's place.
-- **Cost if wrong:** The designer may want a narrower badge.
-
-#### R59 · Ruling
-
-An expanded Just created row keeps its green border rather than `--border-strong`.
-
-- **Why:** The Just created identity matters more than the expanded outline.
-- **Cost if wrong:** One CSS order swap.
-
-#### R60 · Ruling
-
-On grey cards (disabled, deleted), faint text uses `--muted`, not `--text-faint`.
-
-- **Why:** `--text-faint` on `--surface-grey` is 4.46:1, below AA (§12.2).
-- **Cost if wrong:** Deleted and disabled text look alike (the badge still differs).
-
-#### R61 · Ruling
-
-Leaving `:` command mode by Esc or blur clears the command text and leaves the query empty, as the prototype does.
-
-- **Why:** Otherwise ":d" becomes a search for ":d" with no results.
-- **Cost if wrong:** The user retypes the command.
-
-#### R62 · Ruling
-
-The filter chip's × is labelled "Clear <Filter> filter" (for example "Clear Active filter").
-
-- **Why:** The chip word disappears while typing, so screen-reader users otherwise can't tell which filter is on.
-- **Cost if wrong:** One string.
-
-#### R63 · Ruling
-
-The build aliases `tldts` to `tldts/dist/index.esm.min.js` (`wxt.config.ts`); types and tests use the package normally.
-
-- **Why:** Measured: the popup chunk was 238.5 KB before tldts, 510 KB with its ES module source, 371 KB with the prebuilt build. The plan's "+130 KB" was wrong.
-- **Cost if wrong:** One config line; re-check it on a tldts upgrade.
-
-#### R64 · Ruling
-
-After an outside click closes the funnel menu, focus is not moved back to the opener; Esc and choices still return it (refines R35).
-
-- **Why:** Mirrors Radix's own default, which our `preventDefault` bypasses.
-- **Cost if wrong:** Focus stays where the user clicked.
-
-#### R65 · Ruling
-
-The funnel button tints accent while the filter or the sort is not the default, as in the prototype.
-
-- **Why:** The prototype shows it; nothing hidden.
-- **Cost if wrong:** One CSS rule.
-
-#### R66 · Ruling
-
-Choosing the sort that is already selected resets its direction.
-
-- **Why:** Radix fires a change for every choice; §5.3 says choosing a sort resets the direction.
-- **Cost if wrong:** One guard.
-
-#### R67 · Ruling
-
-The sort chip toggles the funnel menu: a click while it is open closes it (outside-interaction handling ignores the chip).
-
-- **Why:** Otherwise the menu closes on pointerdown and reopens on click.
-- **Cost if wrong:** None significant.
-
-#### R68 · Ruling
-
-`useCurrentSite` gives up after 500 ms and treats the page as no site.
-
-- **Why:** A hung `tabs.query` must never keep the popup blank.
-- **Cost if wrong:** In that pathological case the popup shows "All aliases" for the whole open.
-
-#### R69 · Ruling
-
-When the Just created alias belongs to the current site, the site group counts it ("github.com · 1 alias") and shows no empty text while it is the group's only alias; the alias itself still renders only under Just created. It is counted only while it matches the active filter, like every group count.
-
-- **Why:** Otherwise the main step-4 flow shows "0 aliases · No aliases for github.com yet…" directly under the alias just made.
-- **Cost if wrong:** The count includes a row shown in another group.
-
-#### R70 · Ruling
-
-Esc in the search field with the list closed calls `preventDefault` before blurring, so the first Esc leaves the field and does not also close the action popup; a second Esc closes it.
-
-- **Why:** Handoff §5.3: "Esc leaves the field".
-- **Cost if wrong:** One extra Esc to close the popup.
-
-#### R71 · Ruling
-
-Choosing the filter that is already selected is a no-op: it neither collapses the expanded row nor releases Just created.
-
-- **Why:** No view change happened (Radix fires on reselect; `:active` is offered while Active is on).
-- **Cost if wrong:** None significant.
+Choosing the filter that is already selected is not a view change: it neither collapses the expanded row nor releases Just created.
 
 ## Step 4 decisions and rulings (the create flow)
 
