@@ -22,7 +22,7 @@ describe('satisfies', () => {
     ['a different state', alias('a'), { state: 'disabled' }, false],
     ['an empty patch', alias('a'), {}, true],
     ['an equal empty description', alias('a', { description: '' }), { description: '' }, true],
-  ])('is true only when the row holds the patch: %s, %s', (_, row, patch, expected) => {
+  ])('is true only when the row holds the patch: %s', (_, row, patch, expected) => {
     expect(satisfies(row, patch)).toBe(expected);
   });
 });
@@ -210,13 +210,12 @@ describe('failureBar', () => {
   });
 
   const deleted = baseAlias('a', { state: 'deleted' });
+  it('leaves out a copy whose row is rendered, which shows its strip', () => {
+    expect(bar({ shown: { a: failedRecord('disable') }, rendered: [baseAlias('a')] })).toBeNull();
+  });
+
   it.each<[string, Partial<Input>, string[]]>([
     ['lists a copy whose row is not in the view', {}, ['a']],
-    [
-      'leaves out a copy whose row is rendered, which shows its strip',
-      { rendered: [baseAlias('a')] },
-      [],
-    ],
     [
       'lists a copy whose row the filter hides',
       { rendered: [baseAlias('a')], filter: 'disabled' },

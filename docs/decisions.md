@@ -1674,7 +1674,7 @@ The row-action rewrite keeps a minimal popup overlay: each alias holds the patch
 
 An alias's change record holds its newest desired state, including a change waiting behind the one in flight, and it is written before anything is sent; only a change already sent under an earlier token is left out of it. When the running change ends, only the waiting change is sent next, with the token stored at that moment, and it is dropped with its record when there is no token or its alias left the cache. A failure with a change waiting leaves the waiting one pending without the failed field.
 
-#### R177 · Ruling
+#### R177 · Amended by R179
 
 The popup keeps its own copy of each failure it shows while the list is up and asks the background to remove the stored record at once; the same failure is never shown twice in one popup. The strip, the bar and Retry read the copy, which goes when the row is used or its strip dismissed, the view changes (except what the bar shows), the change lands, or a newer change for the alias is pending; a failure whose bar was closed or ran out does not return to the bar. A row that is not rendered (in a collapsed group, filtered or searched out, or Deleted under All) gets the bar, a row scrolled out of view counts as shown, and nothing counts as shown in Settings.
 
