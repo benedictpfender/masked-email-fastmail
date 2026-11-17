@@ -239,7 +239,7 @@ Component tests run in Vitest browser mode on Playwright's Firefox, a patched bu
 
 #### O19 · Owner · Step 3 · Active
 
-The sorts are Last mail, Created and Address everywhere, with the directions "Newest first" and "Oldest first" for Last mail and Created and "A–Z" and "Z–A" for Address, replacing the handoff's "Recent mail", "Newest", "Name" and "Newest mail" (§4, §5.3). The sort chip shows the sort and the direction ("Last mail · newest", "Address · A–Z") with a tooltip such as "Sorted by last mail, newest first. Click to change." (R43), and the Reverse order item shows the current direction.
+The sorts are Last mail, Created and Address everywhere, with the directions "Newest first" and "Oldest first" for Last mail and Created and "A–Z" and "Z–A" for Address, replacing the handoff's "Recent mail", "Newest", "Name", "Newest mail" and "Newest mail first" (§4, §5.3). The sort chip shows the sort and the direction ("Last mail · newest", "Address · A–Z") with a tooltip such as "Sorted by last mail, newest first. Click to change." (R43), and the Reverse order item shows the current direction.
 
 #### O20 · Owner · Step 3 · Active
 
@@ -253,7 +253,7 @@ The funnel menu keeps all eight items in the prototype's design (check, icon, la
 
 #### O23 · Owner · Step 3 · Amended by R170
 
-Every row is rendered, with no virtualisation, no row cap and no deferred rendering, because the owner's account will never hold more than a few hundred aliases. The target is open-to-first-paint under 100 ms with 500 aliases, timed by an e2e measurement that runs only on request (R170) and reported rather than enforced (P8, P20, P25); virtualising is the fallback if users with thousands of aliases report a slow popup.
+Every row is rendered, with no virtualisation, no row cap and no deferred rendering, because the owner's account will never hold more than a few hundred aliases. The target is open-to-first-paint under 100 ms with 500 aliases, timed by an e2e check that runs only on request (R170) and fails above the target; a miss is reported, not fixed (O40, P8, P20, P25), and virtualising is the fallback if users with thousands of aliases report a slow popup.
 
 ### Step 3 rulings
 
@@ -293,9 +293,9 @@ Counts come from the list the popup shows (the cache with pending changes applie
 
 The empty texts are "No aliases for github.com yet. Create makes one and copies it.", "No disabled aliases for github.com.", "No aliases yet", "No disabled aliases.", "No aliases match “x”." and "No disabled aliases match “x”.", with the filter's own word in place of "disabled"; the Other group's text is R42's. They name Create, not the prototype's "New alias" (§12.6).
 
-#### R31 · Ruling · Step 3 · Amended by R107 and R111
+#### R31 · Ruling · Step 3 · Amended by R107, R111 and R117
 
-The expanded row shows the note (an editable line, R111, or text on a deleted row), the alias's own host or "No site", "Last mail …" or "No mail yet" with the exact date on hover, the Disabled or Deleted status line, "Created …", and the Delete or Restore button (R107). One row is expanded at a time; a filter change or the failure bar's Show collapses it, and a delete that asks first opens it for the question.
+The expanded row shows the note (an editable line, R111, or text on a deleted row), the alias's own host or "No site", "Last mail …" or "No mail yet" with the exact date on hover, the Disabled or Deleted status line, "Created …", and the Delete or Restore button (R107); while a delete asks first (R117), Cancel and Delete anyway replace the "Created …" line and the Delete button. One row is expanded at a time; a filter change or the failure bar's Show collapses it, and the row stays open while the question is asked.
 
 #### R32 · Ruling · Step 3 · Active
 
@@ -307,7 +307,7 @@ Copying uses the asynchronous clipboard API only; when it rejects, a red "Couldn
 
 #### R34 · Ruling · Step 3 · Active
 
-"/" focuses the search unless focus is in a text field or an open menu or Ctrl, Alt or Meta is held; Esc in the search leaves it (R70), and Backspace in an empty field clears the filter chip. A ":" followed only by letters opens a combobox list of the filter commands (R61), where the arrow keys move with wrap-around, Enter or Tab accepts, Esc closes the list, and accepting sets the filter and clears the query.
+"/" focuses the search unless focus is in a text field or an open menu or Ctrl, Alt or Meta is held; Esc in the search leaves it (R70), and Backspace in an empty field clears the filter chip. A ":" followed only by letters opens a combobox list of the filter commands, where the arrow keys move with wrap-around, Enter or Tab accepts, Esc closes the list (R61), and accepting sets the filter and clears the query.
 
 #### R35 · Ruling · Step 3 · Amended by R64, R67 and R98
 
@@ -409,7 +409,7 @@ On the grey cards of disabled and deleted rows, the address, the note and the em
 
 #### R61 · Ruling · Step 3 · Active
 
-Leaving `:` command mode by Esc or by moving focus away clears the command text and leaves the query empty, as the prototype does, so a half-typed command never becomes a search.
+Leaving `:` command mode by Esc or by moving focus away clears the command text and leaves the query empty, as the prototype does, so a half-typed command never becomes a search; focus moving to the Clear search button keeps the text.
 
 #### R62 · Ruling · Step 3 · Active
 
@@ -445,7 +445,7 @@ When the Just created alias belongs to the current site and matches the filter, 
 
 #### R70 · Ruling · Step 3 · Active
 
-Esc in the search field with the command list closed only leaves the field and stops the key there, so it does not also close the toolbar popup; a second Esc closes it. Whether a real Esc in the toolbar popup reaches the page first is unverified (P15).
+Esc in the search field with the command list closed only leaves the field and cancels the key's default action, so it does not also close the toolbar popup; a second Esc closes it. Whether a real Esc in the toolbar popup reaches the page first is unverified (P15).
 
 #### R71 · Ruling · Step 3 · Active
 
