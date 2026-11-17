@@ -531,7 +531,7 @@ In a panel field, Enter and Esc end the edit and put focus on that line's button
 
 #### R86 · Ruling · Step 4 · Active
 
-Panel lines are 34 px tall both as text and as fields, the note placeholder is "Add a note" in both modes, and a validation line adds height under its own line (settles §12.5); the screenshot check covers the line height, not a pinned test (O61).
+Panel lines are 34 px tall both as text and as fields, the note placeholder is "Add a note" in both modes, and a validation line adds height under its own line (settles §12.5); no test pins the line height and the hand-run screenshots show it (O61).
 
 #### R87 · Ruling · Step 4 · Active
 
@@ -551,7 +551,7 @@ Each panel line button's accessible name is "<action>: <visible text>" (for exam
 
 #### R91 · Ruling · Step 4 · Active
 
-While the user has edited none of the options, they follow the current tab's origin once it arrives, because the tab is read asynchronously; after any edit, none of them changes with the tab. Typing in the domain field hides the "Trimmed…" line until the next commit.
+While the user has neither edited an option nor committed the domain line, the options follow the current tab's origin once it arrives, because the tab is read asynchronously; after any edit or domain commit, even one that changes nothing, none of them changes with the tab. Typing in the domain field hides the "Trimmed…" line until the next commit.
 
 #### R92 · Ruling · Step 4 · Active
 
@@ -567,7 +567,7 @@ The background's import graph must not reach the public-suffix library, the site
 
 #### R95 · Ruling · Step 4 · Active
 
-A failed create's follow-up sync (R80) starts after the reply and the reply does not wait for it, and a create waits only for the background's startup, not for the startup's own follow-up sync, so Create is available at once (O26). A create can therefore run while the startup sync is in flight, and the sync's merge keeps the new alias (R79).
+A failed create's follow-up sync (R80) starts when the create fails, and the reply does not wait for it, and a create waits only for the background's startup, not for the startup's own follow-up sync, so Create is available at once (O26). A create can therefore run while the startup sync is in flight, and the sync's merge keeps the new alias (R79).
 
 #### R96 · Ruling · Step 4 · Active
 
@@ -585,7 +585,7 @@ The funnel button also cancels the mouse press that Firefox sends after the poin
 
 #### P13 · Gap · Step 4 · Partly closed
 
-Still open, and accepted by the owner: a timed-out create that reached Fastmail can leave a duplicate (O26); a create that finishes after the popup closed is pinned under Just created on the next open but not copied (O27, R96); under the Last mail sort a never-mailed new alias sits at the bottom of its group; and a create that succeeds at Fastmail while the token is cleared during the request reports failure and caches nothing, although the alias exists. Closed in step 5: the sync's non-atomic window that could drop a new alias from the cache, now covered by the state lock and the generalised merge (R115, O37).
+Parked by the owner, who accepted the duplicate risk: a timed-out create that reached Fastmail can leave a duplicate (O26); a create that finishes after the popup closed is pinned under Just created on the next open but not copied (O27, R96); under the Last mail sort a never-mailed new alias sits at the bottom of its group; and a create that succeeds at Fastmail while the token is cleared during the request reports failure and caches nothing, although the alias exists. Closed in step 5: the sync's non-atomic window that could drop a new alias from the cache, now covered by the state lock and the generalised merge (R115, O37).
 
 #### P14 · Gap · Step 4 · Parked
 
@@ -593,7 +593,7 @@ The ".xxxxx" in the button label and the panel is illustrative, because the spik
 
 #### P15 · Gap · Step 4 · Open
 
-A real Esc in a Create panel field may close the real toolbar popup before the page sees it, and by the same reasoning so may R70's first Esc in search and the row note editor's Esc (R114): in headless Firefox the key never reached the page and the popup closed, the create e2e reports that probe as a skip, and only a dispatched key event is verified. Open: the owner presses Esc in a panel field and in the search field once in a headed Firefox, and if the popup closes, R70 and R85 need a ruling.
+A real Esc in a Create panel field may close the real toolbar popup before the page sees it, and by the same reasoning so may R70's first Esc in search and the row note editor's Esc (R114): in headless Firefox the key never reached the page and the popup closed, the create e2e reports that probe as a skip, and only a dispatched key event is verified. Open: the owner presses Esc in a panel field, in the search field and in the row note editor once in a headed Firefox, and if the popup closes, R70, R85 and R111 need a ruling.
 
 #### P16 · Gap · Step 4 · Partly closed
 
@@ -625,9 +625,9 @@ Production code is mutated to check a test only when needed, a mutation is never
 
 ### UI test harness rulings
 
-#### R99 · Ruling · UI harness · Amended by O56 and R163
+#### R99 · Ruling · UI harness · Amended by R100, O56 and R163
 
-Browser tests in the harness, on Playwright's patched Firefox, decide keyboard behaviour, focus, accessible wiring, layout stability and what the user sees, while core rules such as the Create state machine are node tests (R100, O56); they decide nothing that depends on a real pointer sequence, the real toolbar popup or the real Esc, which stay with the real-popup e2e scripts (R163) and the owner's hand checks (P10, P15). No test may be named or commented as if it guards the funnel trigger's pointer sequence (R98), because the harness's click sends no mouse press, and if a later Playwright sends one, probe again before relaxing this rule; UI tests sit beside their component or hook and are named as browser tests, apart from the node tests.
+Browser tests in the harness, on Playwright's patched Firefox, decide keyboard behaviour, focus, accessible wiring, layout stability by comparing boxes, and what the user sees, never pinning CSS classes, computed styles, pixels or animation internals (O56); they no longer decide the Create state machine, whose transitions are node tests (R100), and they decide nothing that depends on a real pointer sequence, the real toolbar popup or the real Esc, which stay with the real-popup e2e scripts (R163) and the owner's hand checks (P10, P15). No test may be named or commented as if it guards the funnel trigger's pointer sequence (R98), because the harness's click sends no mouse press, and if a later Playwright sends one, probe again before relaxing this rule; UI tests sit beside their component or hook and are named as browser tests, apart from the node tests.
 
 ## Step 4 simplification pass rulings (P16)
 
