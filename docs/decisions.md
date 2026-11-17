@@ -677,11 +677,11 @@ The step 5 popup-open slowdown (P20), a median of 110 ms with 500 aliases agains
 
 #### R102 · Ruling · Step 5 · Active
 
-The popup does not use React's `useOptimistic` hook, although handoff §2 and §16 name it: the optimistic state is a plain pure reducer in core, because the truth arrives through storage changes rather than through the action's promise, and the hook would flash the old value between the reply and the stored record.
+The popup does not use React's optimistic-update hook, although handoff §2 and §16 name it: the optimistic state is a plain pure reducer in core, because the truth arrives through storage changes rather than through the action's promise, and the hook would flash the old value between the reply and the stored record.
 
 #### R103 · Ruling · Step 5 · Amended by R176
 
-Each alias has at most one change record, which only the background writes and always under the state lock (its kind, its patch of the state enabled, disabled or deleted and of the note, pending or failed, and a time); it holds the alias's newest desired state, a change waiting behind the one in flight included, is written before anything is sent, and leaves out only a change already sent under an earlier token (R176). When a change ends, its outcome is one storage write, decided after checking that the token is still the one it was sent with: a success caches the confirmed row and removes the record, a failure with nothing waiting marks the record failed and leaves the cache as it was, and clearing the token removes every record.
+Each alias has at most one change record, which only the background writes and always under the state lock (its kind, its patch of the state enabled, disabled or deleted and of the note, pending or failed, and a time); it holds the alias's newest desired state, a change waiting behind the one in flight included, is written before anything is sent, and leaves out only a change already sent under an earlier token (R176). When a change ends, its outcome is one storage write, decided after checking that the token is still the one it was sent with: a success caches the confirmed row and removes the record, a failure with nothing waiting marks the record failed and leaves the cache as it was, and clearing the token, or saving one that is then accepted or rejected, removes every record.
 
 #### R104 · Ruling · Step 5 · Amended by R178
 
@@ -719,17 +719,17 @@ The row note editor is its own small component, not the Create panel's line edit
 
 The undo window is a 6 s animation of the Undo bar's 2 px line whose end expires the bar, so there is one timer in one place; it pauses while the bar is hovered or keyboard focus is inside it (R118), UI tests shorten it, and under reduced motion the line is hidden while the animation and the 6 s window stay (O39).
 
-#### R113 · Ruling · Step 5 · Amended by R177
+#### R113 · Ruling · Step 5 · Amended by R177 and R179
 
-A failed row shows a strip with the role of an alert, reading "Couldn’t enable", "Couldn’t disable", "Couldn’t delete", "Couldn’t save note", "Couldn’t restore" or "Couldn’t undo", with a quiet red Retry and an × named "Dismiss message". The strip reads the popup's copy of the failure, whose stored record was removed when it was first shown (R177): × or using the row (the chevron, the copy target, starting a note edit) drops the copy, a new request for the row hides the strip and drops it once the new change is pending, and a failure whose alias still has a click waiting for its reply shows only once that reply arrives (R179).
+A failed row shows a strip with the role of an alert, reading "Couldn’t enable", "Couldn’t disable", "Couldn’t delete", "Couldn’t save note", "Couldn’t restore" or "Couldn’t undo", with a quiet red Retry and an × named "Dismiss message". The strip reads the popup's copy of the failure, whose stored record was removed when it was first shown (R177): the copy is dropped by ×, by using the row (the chevron, the copy target, starting a note edit), by a view change unless the failure bar shows it, by the change landing, by the alias leaving the cache, and by a new request for the row, which hides the strip at once and drops it once the new change is pending; a failure whose alias still has a click waiting for its reply shows only once that reply arrives (R179).
 
 #### R114 · Ruling · Step 5 · Amended by R170 and R171
 
-The row-action e2e is its own script against the fake Fastmail, sharing the e2e helpers (R170), and covers what the harness cannot: real pointer clicks, the update bodies the fake receives, a change made with the popup closed before the reply, a failure with Retry, and a burst of clicks on one alias, whose "last click wins" check cannot tell with three alternating clicks; the dead-page wake and a sync overlapping a change are node tests only, and a real Esc in the note editor is not e2e-driven (R171, P15). At the end of step 5 every check of the three e2e scripts passed except the list script's 500-alias timing (R120), and the counts are in the measurements archive.
+The row-action e2e is its own script against the fake Fastmail, sharing the e2e helpers (R170), and covers what the harness cannot: real pointer clicks, the update bodies of the switch, delete and restore that the fake receives, a change made with the popup closed before the reply, a failure with Retry, and a burst of clicks on one alias, whose "last click wins" check cannot tell with three alternating clicks; the dead-page wake and a sync overlapping a change are node tests only, and the note edit, its Esc included, is not e2e-driven, its request body being asserted by the client and change-service tests (R171, P15). At the end of step 5 the three e2e scripts failed only the list script's 500-alias timing (R120), every other check passing or being skipped by design, and the counts are in the measurements archive.
 
-#### R115 · Ruling · Step 5 · Active
+#### R115 · Ruling · Step 5 · Amended by R176
 
-The state lock runs each call after every earlier one has finished, one at a time, and a failure reaches only its own caller; it is created once in the background, shared by every service that writes the cached aliases, the change records or the saved icons (R135), and held only around storage reads and writes, never around a request, and startup does not take it because it runs before any request. Saving and clearing the token take it only around the storage writes of their outcome, never around the token check's requests, so a settle in flight finishes first and a later one finds the token changed and writes nothing, and nothing that holds the lock saves or clears the token, so they cannot deadlock.
+The state lock runs each call after every earlier one has finished, one at a time, and a failure reaches only its own caller; it is created once in the background, shared by every service that writes the cached aliases, the change records or the saved icons (R135), and held only around storage reads and writes, never around a request, and startup does not take it because it runs before any request. Saving and clearing the token take it only around the storage writes of their outcome, never around the token check's requests, so a settle in flight finishes first and a later one finds the token changed and writes nothing of its own outcome (a waiting change goes on with the token stored then, R176), and nothing that holds the lock saves or clears the token, so they cannot deadlock.
 
 #### R116 · Ruling · Step 5 · Amended by R176
 
@@ -745,7 +745,7 @@ The Undo line pauses while the bar is hovered or while an element inside it show
 
 #### R119 · Ruling · Step 5 · Amended by R178
 
-Row behaviours the build chose: (1) a retried delete shows the Undo bar again while the popup still remembers the state before the delete, because a failed delete does not forget it and the bar shows only while the row is shown as deleted, and after a reopen a Retry of the failed delete gives a plain Deleted card (handoff §19); (2) a request in flight hides the row's strip, and one that cannot be delivered brings it back (R178); (3) using a row (the switch, Restore, Retry or a note edit) closes an open delete question, and so does a Delete on another row, but an Undo bar expiring on another row does not. (4) The row keeps its expanded state through the Undo bar, so after Undo an expanded row comes back expanded and a row still shown after its bar expired un-undone is an expanded Deleted card; (5) the Undo bar is as tall as the collapsed card less its borders, not the prototype's about 40 px, so the list does not jump (handoff §6), and its colours use the nearest tokens rather than the prototype's one-off greys.
+Row behaviours the build chose: (1) a retried delete shows the Undo bar again while the popup still remembers the state before the delete, because a failed delete does not forget it and the bar shows only while the row is shown as deleted, and after a reopen a Retry of the failed delete gives a plain Deleted card (handoff §19); (2) a request in flight hides the row's strip, and one that cannot be delivered brings it back (R178); (3) using a row in any way (the switch, Restore, Retry, a note edit, the chevron or the copy target) closes an open delete question, and so does a Delete on another row, but an Undo bar expiring on another row does not; (4) the row keeps its expanded state through the Undo bar, so after Undo an expanded row comes back expanded and a row still shown after its bar expired un-undone is an expanded Deleted card. (5) the Undo bar is as tall as the collapsed card less its borders, not the prototype's about 40 px, so the list does not jump (handoff §6), and its colours use the nearest tokens rather than the prototype's one-off greys.
 
 #### R120 · Ruling · Step 5 · Active
 
@@ -763,11 +763,11 @@ The live account has confirmed only deleted to enabled and the rejection of enab
 
 #### P20 · Gap · Step 5 · Parked
 
-With 500 aliases the popup has opened over the 100 ms target since step 5, which made it slower than step 4 for a cause that is not profiled (R120); the owner accepted it for now (O40), step 6 added no time that could be told from noise (R134), and step 7's open time is P25. Parked as a future consideration: profile the row render when the open time starts to matter, or virtualise the list, which O23 ruled out for now; the figures are in the measurements archive.
+Step 5 made the popup open with 500 aliases slower than step 4, for a cause that is not profiled, which took it over the 100 ms target (R120); the owner accepted it for now (O40), step 6 added no time that could be told from noise (R134), and step 7's open time is P25. Parked as a future consideration: profile the row render when the open time starts to matter, or virtualise the list, which O23 ruled out for now; the figures are in the measurements archive.
 
 #### P21 · Gap · Step 5 · Partly closed
 
-Of the known limits of the row wiring (R119), (a), focus stranded on the page body when a delete fails while focus is on Undo, is closed by step 6 (O42, R127). Still parked (O42): (b) a remembered pre-delete state shows an unexpected Undo bar if a failed delete, a timeout for example, landed after all, which conflicts with R119 (1); and (c) a failed change's strip is lost once a later change for the same alias is pending, and a change that fails while another waits leaves no failure at all (R176, R177), which would need several records per alias, against O32.
+Of the known limits of the row wiring (R119), (a), focus stranded on the page body when a delete fails while focus is on Undo, is closed by step 6 (O42, R127). Still parked (O42): (b) a remembered pre-delete state shows an unexpected Undo bar if a failed delete, a timeout for example, landed after all, because the fix would conflict with R119 (1); and (c) a failed change's strip is lost once a later change for the same alias is pending (R177), because the fix would need several records per alias, against O32.
 
 ## Step 6 decisions and rulings (failure bar, row fade, seen-handshake)
 
@@ -803,7 +803,7 @@ Show acts on the oldest failure the bar lists: it sets the filter to All, clears
 
 #### R125 · Ruling · Step 6 · Amended by R129
 
-A held row that matches neither the filter nor, while searching, the query is leaving (in the groups view the pinned Just created row never is, while in search results a held Just created row is an ordinary row, R129), and a leaving row with no strip, Undo bar or open delete question fades: from the moment it stops matching, a request in flight included, it holds full strength for 40 % of 2.4 s and then fades out, pointer movement over it restarts the fade but a resting pointer does not, keyboard focus inside holds it, and the end releases it from held, first moving focus to a neighbour if focus was inside it (R109). A failure stops the fade because the strip shows, dismissing the strip of a row that no longer matches lets it fade, reduced motion turns the fade into a blink after 1.5 s (O39), and an expired Undo bar still releases its row at once (R108).
+A held row that fails to match the filter or, while searching, the query is leaving (in the groups view the pinned Just created row never is, while in search results a held Just created row is an ordinary row, R129), and a leaving row with no strip, Undo bar or open delete question fades: from the moment it stops matching, a request in flight included, it holds full strength for 40 % of 2.4 s and then fades out, pointer movement over it restarts the fade but a resting pointer does not, keyboard focus inside holds it, and the end releases it from held, first moving focus to a neighbour if focus was inside it (R109). A failure stops the fade because the strip shows, dismissing the strip of a row that no longer matches lets it fade, reduced motion turns the fade into a blink after 1.5 s (O39), and an expired Undo bar still releases its row at once (R108).
 
 #### R126 · Ruling · Step 6 · Amended by O44 and R171
 
@@ -817,7 +817,7 @@ When a row stops showing its Undo bar while it stays in the list and focus is on
 
 #### R129 · Ruling · Step 6 · Active
 
-In search results a held Just created row is an ordinary row: the results have no Just created group, so a held row that matches neither the filter nor the query is leaving and may fade like any other, and R125's "Just created never" holds only for the groups view, where the pinned row is never leaving.
+In search results a held Just created row is an ordinary row: the results have no Just created group, so a held row that fails to match the filter or the query is leaving and may fade like any other, and R125's "Just created never" holds only for the groups view, where the pinned row is never leaving.
 
 #### R130 · Ruling · Step 6 · Superseded → O60
 
@@ -833,7 +833,7 @@ Step 6 added design tokens for the failure bar's least height (30 px, handoff §
 
 #### R134 · Ruling · Step 6 · Active
 
-Step 6's sizes and popup open time are reported, not fixed (O40, R127): the bundle grew by a few kB, and with 500 aliases the open time could not be told from step 5's within the run-to-run noise and was at or over the 100 ms target in every run (P20); the figures are in the measurements archive.
+Step 6's sizes and popup open time are reported, not fixed (O40, R127): the bundle grew slightly, and with 500 aliases the open time could not be told from step 5's within the run-to-run noise and was at or over the 100 ms target in every run (P20); the figures are in the measurements archive.
 
 ### Step 6 open items
 
@@ -843,7 +843,7 @@ The token e2e aborted once in step 6 without finding the Settings status element
 
 #### P23 · Gap · Step 6 · Parked
 
-The row fade and the failure bar's 9 s have no check in the real popup (O44), only UI tests with shortened tokens, and the fade's restart on pointer movement has no test at all since O61; the e2e also infers a failure recorded while the popup is closed from the fake's answer plus a short wait, because storage cannot be read then. Parked: a timed e2e check if the owner wants one (O44 ruled the cost out for step 6).
+The row fade and the failure bar's 9 s have no check in the real popup (O44), only UI tests with shortened tokens, and the row fade's restart on pointer movement has no test since O61; the e2e also infers a failure recorded while the popup is closed from the fake's answer plus a short wait, because storage cannot be read then. Parked: a timed e2e check if the owner wants one (O44 ruled the cost out for step 6).
 
 #### P24 · Gap · Step 6 · Partly closed
 
