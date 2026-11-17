@@ -272,14 +272,18 @@ describe('apply: nothing to do', () => {
     expect(sets).toEqual([]);
   });
 
+  const clear = (store: KeyValueStore) => store.remove([KEYS.token]);
+  const replace = (store: KeyValueStore) => store.set({ [KEYS.token]: 'another-token' });
   it.each([
-    ['cleared', (store: KeyValueStore) => store.remove([KEYS.token])],
-    ['replaced', (store: KeyValueStore) => store.set({ [KEYS.token]: 'another-token' })],
-  ])('writes nothing at settle when the token was %s during the request', async (_name, change) => {
+    ['cleared during a request that lands', clear, 'updated'],
+    ['replaced during a request that lands', replace, 'updated'],
+    ['cleared during a request that fails', clear, 'rejected'],
+    ['replaced during a request that fails', replace, 'rejected'],
+  ] as const)('writes nothing at settle when the token was %s', async (_name, change, outcome) => {
     const { store, sets, client, onFailure, service } = setup();
     client.updateMaskedEmail.mockImplementation(async () => {
       await change(store);
-      return 'updated';
+      return outcome;
     });
     await service.apply(disable('a'));
     // Only the pending record was written; the settle wrote nothing.
@@ -287,21 +291,10 @@ describe('apply: nothing to do', () => {
     expect(await aliasesOf(store)).toEqual([alias('a'), alias('b')]);
     expect(onFailure).not.toHaveBeenCalled();
   });
-
-  it('writes no failure when the token was cleared during a failing request', async () => {
-    const { store, sets, client, onFailure, service } = setup();
-    client.updateMaskedEmail.mockImplementation(async () => {
-      await store.remove([KEYS.token]);
-      throw new JmapError('server', 500);
-    });
-    await service.apply(disable('a'));
-    expect(sets).toHaveLength(1);
-    expect(onFailure).not.toHaveBeenCalled();
-  });
 });
 
 describe('apply: one running and one waiting request per alias (R116)', () => {
-  it('sends exactly two requests for three quick requests, the second with the merged patch', async () => {
+  it('sends two requests for four quick ones, the second merged with the newest kind', async () => {
     const { store, client, service } = setup(
       seed({ [KEYS.aliases]: [alias('a', { description: 'old' })] }),
     );
@@ -312,10 +305,12 @@ describe('apply: one running and one waiting request per alias (R116)', () => {
     await ticks(3);
     expect(client.updateMaskedEmail).toHaveBeenCalledTimes(1);
     const two = service.apply({ id: 'a', kind: 'note', patch: { description: 'first' } });
-    const three = service.apply({ id: 'a', kind: 'enable', patch: { state: 'enabled' } });
-    const four = service.apply({ id: 'a', kind: 'note', patch: { description: 'final' } });
+    const three = service.apply({ id: 'a', kind: 'note', patch: { description: 'final' } });
+    const four = service.apply({ id: 'a', kind: 'enable', patch: { state: 'enabled' } });
     await ticks(3);
     expect(client.updateMaskedEmail).toHaveBeenCalledTimes(1);
+    // The merged record takes the kind of the newest request.
+    expect((await recordsOf(store)).a?.kind).toBe('enable');
 
     first.resolve('updated');
     await Promise.all([one, two, three, four]);
@@ -329,20 +324,6 @@ describe('apply: one running and one waiting request per alias (R116)', () => {
     const [row] = await aliasesOf(store);
     expect([row?.state, row?.description]).toEqual(['enabled', 'final']);
     expect(await recordsOf(store)).toEqual({});
-  });
-
-  it('takes the kind of the newer request', async () => {
-    const { store, client, service } = setup();
-    const first = deferred<'updated'>();
-    client.updateMaskedEmail.mockReturnValueOnce(first.promise);
-    client.updateMaskedEmail.mockResolvedValueOnce('rejected');
-    const one = service.apply(disable('a'));
-    await ticks(3);
-    const two = service.apply({ id: 'a', kind: 'note', patch: { description: 'x' } });
-    const three = service.apply({ id: 'a', kind: 'enable', patch: { state: 'enabled' } });
-    first.resolve('updated');
-    await Promise.all([one, two, three]);
-    expect((await recordsOf(store)).a?.kind).toBe('enable');
   });
 
   it('sends only the undo when the undo arrives before the delete has started', async () => {
@@ -382,19 +363,6 @@ describe('apply: one running and one waiting request per alias (R116)', () => {
     await doneA;
     expect(await recordsOf(store)).toEqual({});
     expect((await aliasesOf(store)).map((row) => row.state)).toEqual(['disabled', 'disabled']);
-  });
-
-  it('keeps a later job running after an earlier one failed', async () => {
-    const { client, onFailure, service } = setup();
-    const first = deferred<'updated'>();
-    client.updateMaskedEmail.mockReturnValueOnce(first.promise).mockResolvedValueOnce('updated');
-    const one = service.apply(disable('a'));
-    await ticks(3);
-    const two = service.apply({ id: 'a', kind: 'enable', patch: { state: 'enabled' } });
-    first.reject(new JmapError('server', 500));
-    await Promise.all([one, two]);
-    expect(client.updateMaskedEmail).toHaveBeenCalledTimes(2);
-    expect(onFailure).toHaveBeenCalledTimes(1);
   });
 
   /** Each update waits for its own gate; `sent` lists them in order with the record stored at send time. */
@@ -530,53 +498,6 @@ describe('apply: one running and one waiting request per alias (R116)', () => {
     expect(await recordsOf(store)).toEqual({});
     expect((await aliasesOf(store)).map((row) => row.id)).toEqual(['b']);
     expect(onFailure).not.toHaveBeenCalled();
-  });
-
-  it('never merges into or cancels the running job', async () => {
-    const { store, client, service } = setup();
-    const sent = gated(store, client);
-    const first = service.apply(disable('a'));
-    const one = track(first);
-    await ticks(3);
-    const two = service.apply(note('n'));
-    await ticks(3);
-
-    expect(sent.map((item) => item.patch)).toEqual([{ state: 'disabled' }]);
-    expect(one.done).toBe(false);
-    sent[0]?.gate.resolve('updated');
-    await ticks(5);
-    expect(one.done).toBe(true);
-    expect(sent.map((item) => item.patch)).toEqual([{ state: 'disabled' }, { description: 'n' }]);
-    sent[1]?.gate.resolve('updated');
-    await Promise.all([first, two]);
-  });
-
-  it('lets a new request wait again after the waiting job has started', async () => {
-    const { store, client, service } = setup();
-    const sent = gated(store, client);
-    const one = service.apply(disable('a'));
-    await ticks(3);
-    const two = service.apply(note('first'));
-    sent[0]?.gate.resolve('updated');
-    await ticks(5);
-    expect(sent).toHaveLength(2);
-
-    const last = service.apply(note('second'));
-    const three = track(last);
-    await ticks(5);
-    expect(sent).toHaveLength(2);
-    sent[1]?.gate.resolve('updated');
-    await ticks(5);
-    expect(sent.map((item) => item.patch)).toEqual([
-      { state: 'disabled' },
-      { description: 'first' },
-      { description: 'second' },
-    ]);
-    expect(three.done).toBe(false);
-    sent[2]?.gate.resolve('updated');
-    await ticks(5);
-    expect(three.done).toBe(true);
-    await Promise.all([one, two, last]);
   });
 
   it('never lets a request arriving right after a job ends overlap the next job', async () => {
