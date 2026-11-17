@@ -1661,3 +1661,7 @@ CreateBar takes the create model as one prop and relies on the machine's guards 
 #### R175 · Ruling
 
 Repeated CSS for the quiet icon button, the quiet text button, truncation and icon cells lives once in base.css as utility classes; the 15 screenshot views in e2e/shots.py are byte-identical before and after (simplification A14). Tokens used in one file stay in tokens.css (tokens, not magic numbers), so A14's token move is dropped, and the footer spinner keeps 0.9 s while the create spinner keeps --t-spin.
+
+#### O63 · Owner
+
+The row-action rewrite keeps a minimal popup overlay: each alias holds the patch of its latest click until the background replies, so every click toggles from what the row shows, however fast the clicks come. The latency gate passed (a click reaches the stored record in a median 7 ms, 18 ms with the background asleep), but without the overlay a second click before the record arrives would ask for the same state again. Claude recommended keeping it; the owner agreed (2026-11-17).
