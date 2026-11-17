@@ -851,395 +851,330 @@ Of the limits of the failure bar found in step 6's final review, (b), a seen str
 
 ## Step 7 decisions and rulings (saved site icons)
 
-Plan: `docs/plans/step-7-site-icons.md` (written 2026-11-16, branch `step-7-plan`). Built and reviewed on `step-7-site-icons`; merged into `main` on 2026-11-16 (b15597c). Owner decisions O46 to O52 were asked one at a time on 2026-11-16; rulings R135 to R143 are Claude's, made while planning. R144 to R155 came out of the build and its reviews; O53 and R156 to R161 came out of the final whole-branch review and its fix wave; where one amends a planning ruling, the old row says "Amended by" in its Status.
+Plan: `docs/archive/plans/step-7-site-icons.md` (written 2026-11-16, branch `step-7-plan`). Built and reviewed on `step-7-site-icons`; merged into `main` on 2026-11-16 (b15597c). Owner decisions O46 to O52 were asked one at a time on 2026-11-16; rulings R135 to R143 are Claude's, made while planning. R144 to R155 came out of the build and its reviews; O53 and R156 to R161 came out of the final whole-branch review and its fix wave; where one amends a planning ruling, the planning ruling's status names it.
 
-#### O46 · Owner
+#### O46 · Owner · Step 7 · Active
 
-The background rasterises and writes saved icons. The popup sends `icons/save { key, favIconUrl }` (it computes the site key, because tldts is popup-only, R94); the background validates, rasterises with a DOM canvas in the event page and writes under the lock that `clearToken` also takes. Claude recommended it over the popup doing the work (canvas work on the popup thread, an unlocked race with `clearToken`). (2026-11-16)
+The background rasterises and writes saved icons: the popup sends the tab's site key, which it computes because the public-suffix library is popup-only (R94), with the tab's icon, and the background checks both (R136), rasterises the icon on a canvas in the event page outside the lock and writes it under the state lock that clearing the token also takes (R115). Claude recommended this over the popup doing the work, which would put canvas work on the popup thread and race the token's clearing without the lock.
 
-#### O47 · Owner
+#### O47 · Owner · Step 7 · Active
 
-An icon is saved only for a site the user has an alias for: on open, when the cached list has a non-`pending` alias whose site key equals the tab's; after a create in the open popup, when the new alias's site key equals the tab's. Departs from handoff §18 ("when the user opens the popup on a site … save"), which would save an icon for every site the popup is opened on. Claude recommended it: storage is bounded by the alias list and no record of visited sites builds up. (2026-11-16)
+An icon is saved only for a site the user has an alias for: on open only when the cached list has an alias that is not pending with the tab's site key, after a create in the open popup only when the new alias's site key is the tab's, and never for a site that already has a saved icon (O53). This departs from handoff §18, which would save an icon for every site the popup is opened on, so that storage stays bounded by the alias list and no record of visited sites builds up.
 
-#### O48 · Owner
+#### O48 · Owner · Step 7 · Active
 
-A saved icon fills the tile: 28 px in a row and 18 px in the site header, clipped to the tile radius (7 / 5 px), on white. Claude recommended a 16 px icon centred on a white bordered tile (crisp from a 32 px source at 2×); the owner chose the fill. The prototype has no icon state, so this is a departure for the designer. (2026-11-16)
+A saved icon fills the tile, 28 px in a row and 18 px in the site header, clipped to the tile's rounded corners (7 and 5 px) on white; Claude had recommended a 16 px icon centred on a white bordered tile, and the owner chose the fill. The prototype has no icon state, so this is a departure for the designer.
 
-#### O49 · Owner
+#### O49 · Owner · Step 7 · Active
 
-Stored resolution: the source's natural size, never upscaled, capped at 64 × 64; an SVG source is drawn at 64. Claude recommended it over always 32 (soft SVG in a filled tile) and always 64 (upscaled raster bytes for no detail). (2026-11-16)
+An icon is stored as a square whose side is its source's larger natural side, never upscaled and capped at 64 px, and an SVG source is drawn at 64 px (R137). Claude recommended this over always 32 px, which leaves an SVG soft in a filled tile, and always 64 px, which upscales raster bytes for no detail.
 
-#### O50 · Owner
+#### O50 · Owner · Step 7 · Active
 
-A saved icon on a disabled or deleted row is drawn at `grayscale(1)` and 45 % opacity on the R39 grey surface: the prototype's own tile treatment (`row.tpl`). R39's contrast reason applies to the letter (text), not to a decorative icon. (2026-11-16)
+A saved icon on a disabled or deleted row is drawn in greyscale at 45 % opacity on the grey surface of R39, the prototype's own tile treatment, because R39's contrast reason applies to the letter, not to a decorative icon.
 
-#### O51 · Owner
+#### O51 · Owner · Step 7 · Active
 
-Clearing the token keeps saved icons. They are wiped when a token for a different Fastmail account is accepted (the stored icons record the account they belong to). Claude recommended wiping them in `clearToken`, because the icon keys are the sites the user has aliases on (O47), the same private list §18 has `clearToken` wipe; the owner chose "keep them - potentially clear on different token/account? or manual option to clear icon cache?" and then the account-change wipe, with no manual control. Cost carried: after a clear, `storage.local` still names the sites the account had aliases on. (2026-11-16)
+Clearing the token keeps the saved icons, which record the account they belong to and are removed when a token for a different Fastmail account is accepted, with no manual control (R139 has the whole wipe rule). Claude had recommended removing them with the token, because their keys are the sites the user has aliases on; the cost carried is that after a clear the extension's storage still names those sites.
 
-#### O52 · Owner
+#### O52 · Owner · Step 7 · Active
 
-A `favIconUrl` that is not a `data:` URL is ignored: nothing is fetched, shown or stored, and the letter tile stays. Departs from handoff §18's fallback (show it in an `<img>` for the current site, unpersisted), which Firefox 159 never reached (spike §2) and which would make the popup request the site. (2026-11-16)
+A tab icon that is not a `data:` URL is ignored: nothing is fetched, shown or stored, and the letter tile stays. This departs from handoff §18's fallback of showing it unsaved for the current site, which Firefox 159 never reached (spike §2) and which would make the popup request the site.
 
-#### O53 · Owner
+#### O53 · Owner · Step 7 · Active
 
-First seen wins: an icon is saved only for a site that has no saved icon. Opening the popup on a site that already has one sends nothing (no background wake, no write, no re-render), and a create there sends nothing; the background also writes nothing when the stored icons belong to the same account and already hold a usable icon for the key. Asked after the final review found that a site whose favicon changes between visits (GitHub's CI status on pull request pages, Slack, Gmail) was re-saved on nearly every open. Claude recommended it over "overwrite on change" (as built until then) and "first seen, refreshed after 30 days". Cost carried: a variant or an old logo captured first stays until a different account connects. (2026-11-16)
+First seen wins: an icon is saved only for a site that has no saved icon, so opening the popup or creating an alias on a site that has one sends nothing, and the background also writes nothing when the stored icons belong to the connected account and already hold a usable icon for the site (R156). It was asked after the final review found that sites whose favicon changes between visits were saved again on nearly every open; the cost carried is that a variant or an old logo captured first stays until the icons are wiped (R139).
 
 ### Step 7 rulings
 
-#### R135 · Ruling
+#### R135 · Ruling · Step 7 · Active
 
-Storage: one key `icons` = `{ account: string; sites: Record<siteKey, string> }`, each value a `data:image/png;base64,…` URL. Only the background writes it, under the shared lock. Absent means no icons. No timestamps and no eviction.
+The saved icons are one stored value, the account they belong to and a map from site key to a PNG `data:` URL, written only by the background under the shared state lock (R115); absent means no icons, and there are no timestamps and no eviction, so a site whose aliases are all gone keeps its icon until the icons are wiped (R139).
 
-- **Why:** One read at popup open; one atomic write; the bound comes from O47.
-- **Cost if wrong:** Icons for a site whose aliases are all gone stay until the account changes.
+#### R136 · Ruling · Step 7 · Active
 
-#### R136 · Ruling
+The icon message is checked strictly, because its data comes from a web page (R172): it has exactly its type, the site key and the icon; the key is at most 253 characters of dot-separated lower-case labels of letters, digits and inner hyphens, so an IPv6 key never matches and gets no icon; and the icon is a string of at most 262 144 characters that starts `data:` with one of these MIME types, matched case-insensitively and with parameters allowed: PNG, JPEG, GIF, WebP, BMP, `image/x-icon`, `image/vnd.microsoft.icon` or SVG. Anything else is dropped before any decode, and the icon service checks the key and the icon again.
 
-`icons/save` is strict. `key` matches `^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$` and is at most 253 characters (an IPv6 key never matches: no icon). `favIconUrl` is a string of at most 262 144 characters that starts `data:` with a MIME type in `image/png`, `image/jpeg`, `image/gif`, `image/webp`, `image/bmp`, `image/x-icon`, `image/vnd.microsoft.icon`, `image/svg+xml` (case-insensitive, parameters allowed). Anything else is dropped before any decode.
+#### R137 · Ruling · Step 7 · Amended by R148
 
-- **Why:** The source comes from a web page; the cheapest checks run first.
-- **Cost if wrong:** A real icon of over 256 KB or an odd MIME type gets no icon.
+The background decodes the icon as an image in the event page, never parsing or inserting it as markup, so an SVG runs no script and loads no resource, and the rasteriser itself refuses, before loading it, any source that fails R136's icon rule (R148). With a 2 s decode timeout, an SVG is drawn at 64 px and a raster at its larger natural side capped at 64 px, contained and centred on a square canvas, and a decode failure, a timeout, a raster with no usable size, a fully transparent result or a result that is not a PNG `data:` URL of at most 16 384 characters gives no icon, and nothing is written.
 
-#### R137 · Amended by R148
+#### R138 · Ruling · Step 7 · Amended by R153 and R156
 
-Rasterise: an `Image` decodes the data URL in the event page (never parsed or inserted as markup; an SVG loaded as an image runs no script and loads no resource), with a 2 s timeout. Size: SVG gives 64; a raster gives `min(64, max(naturalWidth, naturalHeight))`, drawn centred and contained in a square canvas. A decode failure, timeout, zero size, all-transparent output, an output that does not start `data:image/png;base64,` or one longer than 16 384 characters gives no icon, and nothing is written.
+The icon service rasterises outside the lock and then, under it, writes nothing when the stored connection has no account or an empty one, replaces a stored value that is malformed or belongs to another account by a map of this one site, writes nothing when the site already has a usable icon (O53, R156), and otherwise adds the site's icon. A key or icon that fails its check, or a failed rasterise, writes nothing, so the stored icon stays.
 
-- **Why:** Re-encoding to PNG flattens SVG and ICO and strips anything odd (spike §2); the caps bound storage.
-- **Cost if wrong:** A legitimate large or complex icon is refused and keeps the letter.
+#### R139 · Ruling · Step 7 · Amended by R153 and R159
 
-#### R138 · Amended by R153 and R156
+When a token is accepted, or a sync's result is written, the same locked section first removes the saved icons if they are stored and do not belong to the session's account, a malformed value included, before it writes the new list; it does not read them when the stored connection already names that account (R159). Clearing the token and a token that is rejected or cannot be verified keep the icons, and a schema change removes them with the cache.
 
-Write rule, under the lock: no `connection.account` means nothing is written; `icons.account` different from it means the map is replaced by this one site; the same PNG already stored means no write (so reopening on the same site causes no `storage.onChanged` and no re-render); otherwise the site's entry is set. A failed rasterise keeps the stored icon.
+#### R140 · Ruling · Step 7 · Amended by R150, R154 and R156
 
-- **Why:** Every icon belongs to a known account (O51); P20 forbids work on every open.
-- **Cost if wrong:** None known.
+Once the popup's first view has rendered, it sends the tab's site key and icon to the background, fire and forget and at most once per open, when the tab has a site with no saved icon (R156), its icon is a `data:` URL and the cached list has an alias that is not pending with the tab's site key, checking again whenever the tab, the cached list or the saved icons change until it has sent (R150). After a successful create in the open popup it sends when nothing was sent yet in this open, the tab's icon is a `data:` URL, the new alias's site key is the tab's and that site has no saved icon; the key sent is always the tab's, never the create's edited domain.
 
-#### R139 · Amended by R153
+#### R141 · Ruling · Step 7 · Amended by R154, R157 and R158
 
-Account wipe: the locked success writes of `saveToken` and `sync` remove `icons` when `icons.account` differs from `session.username`. `clearToken` and the invalid-token path keep `icons`. A schema change removes `icons` with the cache.
+The saved icons are the first stored value the popup reads (R157) and are part of the first-paint gate, so a row never paints its letter and then swaps to the icon; on each change the popup keeps only the entries whose key has the site-key shape and whose value is a PNG `data:` URL of at most 16 384 characters (R154), each row gets only its own site's icon (R158), and the site header looks its icon up by site key. One shared tile draws the row and header tiles: a decorative icon fills it on white and cannot be dragged, a muted one follows O50, only an icon tile clips (R157), and an icon that fails to decode falls back to the letter until a different icon arrives (R154).
 
-- **Why:** O51; the wipe is atomic with the new account's alias list, so a frame with the old account's icons over the new list never exists.
-- **Cost if wrong:** None known.
+#### R142 · Ruling · Step 7 · Active
 
-#### R140 · Amended by R150, R154 and R156
+The no-site "@" tile never shows an icon, because it has no site key to look up.
 
-Popup trigger: once per open, in an effect after the first paint, when the tab has a site, `favIconUrl` starts `data:` and a non-`pending` cached alias has the tab's site key (O47): send `icons/save` (fire and forget). After a successful create in the open popup, send it if the new alias's site key equals the tab's and none was sent this open. The site key is always the tab's, never the create's edited domain.
+#### R143 · Ruling · Step 7 · Superseded → O57
 
-- **Why:** O46, O47; after paint so it never delays the list.
-- **Cost if wrong:** A popup closed before a first create on a new site finishes saves no icon until the next open there.
+#### R144 · Ruling · Step 7 · Active
 
-#### R141 · Amended by R154 and R158
+One parser reads the lower-cased MIME type of a `data:` URL, or none, and both the icon source check (R136) and the rasteriser's SVG test use it, so there are not two parsers; it is a controller ruling made while step 7 was built.
 
-Popup render: `icons` is read with `useStored` and is part of the first-paint gate, so a row never paints a letter and then swaps to the icon. The map is filtered once per change (only `data:image/png;base64,` values are used); rows and the site header look it up by site key, and nothing is looked up when it is empty. One shared `SiteTile` component draws the row and header tiles: the icon is an `<img alt="" draggable="false">` with `object-fit: cover` on `--surface`; an `error` event falls back to the letter tile. Tokens: `--tile-icon-surface`, `--tile-icon-muted-opacity` (0.45).
+#### R145 · Ruling · Step 7 · Amended by R158
 
-- **Why:** §5.1 and §5.4 tiles; P20 (no per-row work with no icons).
-- **Cost if wrong:** An icon that decodes late shows an empty white tile for a frame.
+While step 7 was built, the list first passed every row an empty icon map and the site header no icon, so that one task compiled and was tested apart from the next, which wired in the stored icons; each row now gets only its own site's icon (R158).
 
-#### R142 · Ruling
+#### R146 · Ruling · Step 7 · Active
 
-The no-site "@" tile never shows an icon (its key is null).
+Every subagent of step 7 ran on Sonnet, the final whole-branch review and its fix wave included, as the owner asked, against the skill's advice to use the most capable model for the final review. No fix round went past round 2, and the final review's three Important findings, with O53 and the minors, made one fix wave (R156 to R161).
 
-- **Why:** Nothing to look up.
-- **Cost if wrong:** None.
+#### R147 · Ruling · Step 7 · Active
 
-#### R143 · Amended by R154; superseded by O57
+The test that an SVG's script never runs must be able to fail: it watches the page for any added node while the rasteriser decodes an SVG that carries a script, and checks that a global the script would set stays unset in the page and its parent. Step 7's review found that the first version could not fail whatever the rasteriser did, rated it Important and had it fixed.
 
-Preview platform: `icons.save` does nothing; `?icons=1` seeds generated icons for the sample sites, for screenshots.
+#### R148 · Ruling · Step 7 · Active
 
-- **Why:** The preview holds sample data only.
-- **Cost if wrong:** None.
+Step 7's rasteriser review minors were folded into one round: tests of a non-square SVG, drawn contained and centred at 64 px with transparent bands, and of an ICO giving a PNG; the decode and its timer inside the error handling; and the rasteriser refusing a source that fails the icon rule before it loads it, whatever its callers checked, which amends R137.
 
-#### R144 · Ruling
+#### R149 · Ruling · Step 7 · Active
 
-Task 1 also exports `iconMime(source)` from `src/core/icons/validate.ts`: the lower-cased MIME type of a `data:` URL, from `^data:([^;,]+)[;,]`, or null. `isIconSource` and the rasteriser's SVG check both use it. (Controller ruling P1.)
+Test icons for the tile tests are real PNGs drawn on a canvas, so they decode, and the row and tile tests that read the image wait until it has loaded, because an icon that fails to decode makes the tile fall back to its letter at a random moment. Step 7's first fixtures were truncated PNGs, and the review rated a test that still read one Important.
 
-- **Why:** Task 3 had to know whether a source is `image/svg+xml` and Task 1 exported no MIME parser; one parser, not two.
-- **Cost if wrong:** One more function in Task 1's interface.
+#### R150 · Ruling · Step 7 · Active
 
-#### R145 · Ruling
+The open-time icon check is not one-shot: it runs again whenever the tab, the cached list or the saved icons change until one save has been sent in this open, so a first open on a site whose alias arrives with the first sync still saves the icon, and nothing is sent twice (R140). A first build made it one-shot, and the review restored the brief.
 
-In Task 5, `AliasList` passes a module-level empty `ReadonlyMap` to every `AliasRow` and `icon: null` to the site header. Task 6 replaced both with the stored icons and the lookup. (Controller ruling P2.)
+#### R151 · Ruling · Step 7 · Active
 
-- **Why:** It keeps Task 5 compiling and its tests independent of Task 6.
-- **Cost if wrong:** None; Task 6 rewired it.
+The icon trigger's review minors were folded into one round: the guard that sends at most once per open, negative tests that wait for a settle point in the popup instead of a timer and expect exactly one send, and a test that a create after an open-time send sends nothing more.
 
-#### R146 · Ruling
+#### R152 · Ruling · Step 7 · Active
 
-Every subagent of step 7 ran on Sonnet, including the final whole-branch review and the fix wave that followed it, as the owner asked ("using Sonnet subagents ... as in steps 5 and 6"). Fix rounds 4 and 5 would have moved to Opus; none went past round 2. The final review (2f22244..378709b) found no Critical issue and three Important ones, which, with O53 and the minors, made one fix wave (R156 to R161). (Controller ruling P3.)
+The list e2e's 14-alias open runs on a site with aliases and so saves an icon, which the timing group removes before it seeds 500 aliases, so the 500-alias open time is measured with no icons and compares with step 6. The step 7 build's 500-alias first-paint figures, taken before this, carried the icon and do not compare.
 
-- **Why:** The owner's instruction overrides the skill's advice to use the most capable model for the final review.
-- **Cost if wrong:** A weaker final review than a larger model would give.
+#### R153 · Ruling · Step 7 · Amended by R159
 
-#### R147 · Ruling
+The icon service and the account wipe share one shape check of the stored icons, a non-empty account and an object of sites whose entries are checked where they are used. The icon service writes nothing without a connected account, rasterises outside the lock and replaces a malformed or other-account value by the one site, and an accepted token or a written sync result removes stored icons that are malformed or another account's unless the stored connection already names the session's account (R159); clearing the token and a token that is rejected or cannot be verified keep them, and a schema change removes them.
 
-Task 3's review found that the SVG `<script>` test could not fail whatever the rasteriser did. It was rated Important and fixed: the test observes `document` with a `MutationObserver` during the rasterise and expects no added node, and a global set by the script stays unset on `globalThis` and `window.parent`. The input is still the `<script>` SVG.
+#### R154 · Ruling · Step 7 · Amended by O57
 
-- **Why:** R137 says an SVG runs as an image only and is never inserted as markup; a test that cannot fail proves nothing about that.
-- **Cost if wrong:** One more fix round.
+The popup checks the saved icons where it reads them, keeping an entry only when its key has the site-key shape and its value is a PNG `data:` URL of at most 16 384 characters, and works this out again only when the stored value changes; the row and header share one tile, which tries again when a different icon arrives after one failed to decode; and the open-time save waits until the popup's first view has rendered. The preview platform's icon seeding went with the preview (O57).
 
-#### R148 · Ruling
+#### R155 · Ruling · Step 7 · Active
 
-Task 3's other review minors were folded into the same round: a test with a non-square `viewBox` SVG (drawn contained and centred, 64 × 64, transparent bands above and below); the ICO test also checks the PNG prefix; the decode timer and the `decode()` call sit inside the `try`; and `rasteriseIcon` returns null for a source that fails `isIconSource` before it touches `image.src`, so the rasteriser itself never loads a non-`data:` source. **Amends R137.**
+Step 7's sizes and popup open time are reported, not fixed (O40): with 500 aliases and no icons its open time could not be told from step 6's within the run-to-run spread, with 300 saved icons it was about 19 ms slower again, and every run was over the 100 ms target (P20, P25). It added no dependency and no permission, and the figures are in the measurements archive.
 
-- **Why:** A global constraint says only `data:` sources are used; the rasteriser is the sink, so it checks too, whatever its callers did.
-- **Cost if wrong:** A slightly larger diff; one more check per rasterise.
+#### R156 · Ruling · Step 7 · Active
 
-#### R149 · Ruling
+First seen wins (O53): the popup sends no save for a site that already has a usable saved icon, before it looks at any alias, on open and after a create; the background, under the lock, writes nothing when the stored icons belong to the connected account and hold a usable icon for the site, while an unusable entry, another account's icons and a malformed value are still replaced. The background still rasterises before that check, so a save for a site with an icon would cost one decode, but the popup no longer sends one.
 
-Test PNGs for the tile tests must decode. `makePng` (in `src/ui/testing/makePng.ts`, used by `SiteTile`, `AliasRow` and `App` tests) draws a 1 px or 2 px PNG on a canvas, and the tests poll until the `img` is `complete` before they read it. Task 5's first fixtures were truncated PNGs, and the re-reviewer's note that the new `AliasRow` test still read one while an `error` could land was rated Important, not Minor.
+#### R157 · Ruling · Step 7 · Active
 
-- **Why:** A fixture that fails to decode makes the tile fall back to the letter at a random moment: the same flake class that round 1 removed.
-- **Cost if wrong:** Two more fix rounds.
+Two cheap open-time fixes of the step 7 fix wave stay: only a tile that shows an icon clips, and the saved icons are the first value the popup reads, because they are the largest. Lazy image loading was tried and left out, because it gave no open-time gain and a row scrolling into view could paint a blank tile first; which of the two fixes closed the earlier gap is not known, and the figures are in the measurements archive.
 
-#### R150 · Ruling
+#### R158 · Ruling · Step 7 · Active
 
-The open-time save check is not one-shot. `useSaveSiteIcon`'s effect re-runs when `ready`, `origin`, `favIconUrl` or the cached `aliases` change, until one `icons.save` has been sent in this mount; then it returns at once (`sent` ref). A first open on a site whose alias arrives with the first sync therefore saves its icon, and nothing is sent twice. A first build made the check one-shot; the review reverted it to the brief. **Amends R140** ("once per open").
+A write of one site's icon re-renders only that site's rows: the list works out each row's site key once and passes the row only its own icon, while the site header's tile still takes its icon from the map, and a UI test counts row renders to show it.
 
-- **Why:** R140 and O47: the first open after an empty cache must still save. The re-run is cheap: it returns at once with no `data:` icon, and the list changes only on a sync.
-- **Cost if wrong:** One cheap effect re-run per sync until a save is sent.
+#### R159 · Ruling · Step 7 · Active
 
-#### R151 · Ruling
+The account wipe (R139) first reads the stored connection under the lock and reads nothing more when it already names the session's account, because icons are written only for the connected account; when the stored connection names another account or none (after a clear or an unverifiable token, or with no stored connection), it reads the icons and removes another account's or a malformed value as before. The cost carried is that a malformed value under the connected account stays until the account changes, while the icon service replaces it at the next save.
 
-Task 6's other review minors were folded into the same round: the effect's `sent` guard; settle points in the negative tests instead of timers (typing in the search field and polling for its value) and an exact count of 1 sends; and a test that a create after an open-time send sends nothing.
+#### R160 · Ruling · Step 7 · Active
 
-- **Why:** They pin "at most once per mount" and stop the negative tests from passing before the effect ran.
-- **Cost if wrong:** A slightly larger round.
+The first-paint icon test releases the saved icons' read only after the six other gating reads have finished (the connection, the aliases, the change records, the address domain, the sort preference and the unseen-create marker), so the icons alone hold the paint, and another test pins that the saved icons are the first value the popup reads.
 
-#### R152 · Ruling
+#### R161 · Ruling · Step 7 · Active
 
-The 14-alias popup in `spikes/e2e_popup_list.py` runs on a site with aliases and saves a github icon, which stayed in storage for the 500-alias open-time check. Task 8 removes `icons` from storage before the 500-alias seed (its own commit), so the 500-alias baseline has no icons and compares with step 6. Task 7's 500-alias first-paint figures carried that icon and are not comparable with step 6.
-
-- **Why:** Without it the step 7 baseline drew one tile icon that step 6 never had.
-- **Cost if wrong:** A two-line e2e edit in a documentation task.
-
-#### R153 · Ruling
-
-The service and the wipe share one shape check, `parseSiteIcons` in `validate.ts`: a non-empty string `account` and an object `sites` (entries are checked where used). The icon service writes nothing when `connection.account` is missing or an empty string, rasterises outside the lock, and replaces a malformed or other-account value by the one site. `saveToken` and `sync` remove `icons` when it is stored and does not belong to the new account, a malformed value included (`iconsAreStale`); `clearToken` and the invalid-token path keep it; a schema change removes it. **Amends R138 and R139.**
-
-- **Why:** One rule for "belongs to this account" in both services; a value no code can read is as good as another account's.
-- **Cost if wrong:** A malformed `icons` value is wiped at the next account check instead of being kept.
-
-#### R154 · Ruling
-
-Popup differences from R140, R141 and R143. `usableIcons` keeps an entry only when its key passes `isSiteKeyShape` and its value passes `isStoredIcon` (PNG prefix and at most 16 384 characters), in a `useMemo` on the stored value, not just the prefix. The shared tile's root class is `site-tile`; `alias-row__tile` and `section-header__tile` are gone, and tile tests select `.site-tile`. `SiteTile` resets a failed icon when a different icon arrives. `useCurrentSite` returns `{ origin, favIconUrl, loaded }`, and `useSaveSiteIcon` is ready when the list is rendered (`loaded && view !== null`). The preview platform takes an injectable PNG generator; `?icons=1` seeds one icon per registrable-domain key of the sample sites, only for connected-like states, and the very long host has none so its letter tile stays. **Amends R140, R141 and R143.**
-
-- **Why:** The same rules as planned, with the checks at the one place the stored value is read; the injectable generator keeps the core preview tests in Node.
-- **Cost if wrong:** None known.
-
-#### R155 · Ruling
-
-Step 7's sizes and open time are reported, not fixed (O40). `pnpm build` at the end of the fix wave: popup chunk 510.15 kB, `storage` 10.34 kB, `background.js` 12.22 kB, lazy `platform` 6.68 kB, popup CSS 33.14 kB; the popup loads 520.49 kB (popup plus `storage`). Against R134's step 6 figures that is +2.06 / +1.37 / +1.78 / +0.65 / +0.31 kB, loads +3.43 kB. A rebuild of the step 6 merge `2f22244` in a separate worktree the same day gave 508.31 / 8.97 / 10.44 / 6.03 / 32.83 kB (the popup chunk is 0.22 kB more than R134's 508.09; not explained); against it step 7 is +1.84 / +1.37 / +1.78 / +0.65 / +0.31 kB, loads +3.21 kB. No new dependency, no new permission. Open time, measured after the fix wave (R157): the step 6 merge `2f22244` and step 7 HEAD were built separately and run alternately on the same machine, 500 aliases, no icons, first paint of the real popup after the trigger. Each figure is the median of three popup opens in one run of a scratch copy of `spikes/e2e_popup_list.py` that keeps only the open-time groups; the copy is outside the repo and was not kept. Twelve pairs, step 6 / step 7 in ms: 112/116, 114/117, 113/119, 111/127, 117/112, 113/111, 112/117, 114/115, 113/111, 114/111, 112/108, 113/121. Means 113.2 and 115.4 ms, medians 113 and 115.5 ms; step 7 minus step 6 is +4, +3, +6, +16, -5, -2, +5, +1, -2, -3, -4, +8 ms (mean +2.3, median +2); seven pairs are slower and five faster. With no icons, step 7 is about 2 ms slower than step 6, which is inside the run-to-run spread, so no difference can be claimed. With 300 saved icons (about 2.6 kB each; the 500 rows share the key `example.com`, so 400 of 450 rows draw an `img`, a worst case), nine pairs over three runs of the same copy, no icons / 300 icons in ms: 129/152, 127/127, 136/151, 123/151, 120/144, 122/135, 128/147, 125/148, 155/145. Medians 127 and 147 ms (means 129.4 and 144.4); seven pairs are slower with icons, one equal, one faster (differences from -10 to +28, median +19 ms). With 300 icons the popup is about 19 ms slower again. Every run was over the 100 ms target (P20, O40). The three-pair figure of the build (step 7 about 10 ms slower with no icons: 110/128, 116/122, 119/127) was taken before the fix wave. Why the gap closed is not established: the clip is now only on icon tiles and the icons read is issued first (R157), and the two were applied together and not measured separately; the final review had benchmarked the stateful `SiteTile` at about 0.1 to 0.2 ms per 500 rows, so it is not the cause. The machine ran step 6 at 111 to 117 ms today, so compare the pairs, not R134's figures.
-
-- **Why:** O40 says report rather than optimise; step 7 adds one stored key to the first paint and an `img` per row that has an icon.
-- **Cost if wrong:** The three pairs cannot give the cost to better than a few ms; the icon cost has an outlier at every run.
-
-#### R156 · Ruling
-
-First seen wins (O53), as built. `shouldSaveIcon` takes `stored` (the popup's usable icons, any `has(key)`) and returns null for a site that has one before it looks at any alias; the create path in `useSaveSiteIcon` (`afterCreate`) checks the same set. `createIconService.save`, under the lock, writes nothing when `icons.account` equals `connection.account` and the entry for the key passes `isStoredIcon`; an entry that is not a usable PNG, another account's map and a malformed value are still replaced. The rasterise still runs before that check, so a save for a stored site spends one decode (the popup no longer sends one). **Amends R138 (the same PNG already stored is now any usable icon already stored) and R140.**
-
-- **Why:** The common repeat case (a site that changes its favicon between visits) now causes no background wake, no write and no re-render; the popup and the background agree, so a popup with a stale map is harmless.
-- **Cost if wrong:** A first icon that is a variant or an old logo stays until a different account connects (O53).
-
-#### R157 · Ruling
-
-Open-time fixes of the fix wave. `.site-tile` clips (`overflow: hidden`) only when it shows an icon (`[data-icon='true']`); letter tiles carry no clip, as at step 6. `useSiteIcons()` is the first stored read in `App`, so the largest read starts first. `<img loading="lazy" decoding="async">` was tried and left out: lazy loading works for `data:` URLs in Firefox (an off-screen image stays incomplete and loads when scrolled into view) and no UI test broke, but a build with it gave no open-time gain (twelve pairs, no icons: mean 115.7 ms against 115.4 ms without it; nine pairs with 300 icons: median 149 ms against 147 ms) and a row scrolling into view could paint a blank tile first. The measurement is R155's. **Amends R141** (tile CSS and read order).
-
-- **Why:** The final review could not show which part of step 7 cost the 10 ms; these were the cheap candidates, and the re-measurement shows no difference beyond noise.
-- **Cost if wrong:** Which of the two changes closed the gap is not known (R155).
-
-#### R158 · Ruling
-
-A write for one site re-renders only that site's rows. `AliasList` computes the row's site key once and passes `siteKey` and `icon: string | null` to `AliasRow`, which no longer takes the icon map or computes the key; the header tile still gets its icon from the map. A UI test counts the renders of four rows through an instrumented alias and shows a write for github.com re-renders the two github.com rows and not the two example.org rows. **Amends R141** (where the row looks the icon up) **and R145.**
-
-- **Why:** `useSiteIcons` makes a new `Map` on every `storage.onChanged`; passing it whole defeated `AliasRow`'s `memo` for every row on every icon write.
-- **Cost if wrong:** `AliasRow` has two more props.
-
-#### R159 · Ruling
-
-`iconsAreStale` (`saveToken`, `sync`) first reads the stored `connection`, under the lock, and returns false without reading `icons` when `connection.account` already equals the session's account: icons are written only for the connected account, so they cannot belong to another. When the account differs, is null (after `clearToken` or an unverifiable token) or the connection is missing, `icons` is read and compared as before, so a different account's icons and a malformed value are still removed, and `clearToken` keeps icons. **Amends R153.**
-
-- **Why:** A sync no longer reads the largest stored value (about 780 kB with 300 icons) to compare one string.
-- **Cost if wrong:** An `icons` value that is malformed under the connected account is kept until the account changes; the icon service replaces it at the next save.
-
-#### R160 · Ruling
-
-The first-paint test ("the first paint already has the icon") now waits for all six gating reads before it releases the icons read: connection, aliases, changes, address domain, sort preference and the unseen-create marker. A new test pins that the stored icons are the first key the popup reads.
-
-- **Why:** The test said it left only the icons gate holding the paint, but it waited for three of the six other reads.
-- **Cost if wrong:** None known.
-
-#### R161 · Ruling
-
-The final review's fix wave (controller ruling, 2026-11-16): F1 open time, F2 per-row icon, F3 first seen wins, the `iconsAreStale` shortcut, the first-paint test and the Task 8 minors are fixed. Two findings are not: there is no pixel-dimension guard before a decode (a 256 KB PNG can declare about 7 000 × 7 000 px; the size caps bound the bytes, not the decoded area), and `shouldSaveIcon` still scans up to 500 aliases' site keys on a site with a `data:` icon and no alias, and again on each cached-list change until a match. Both stay as documented limitations.
-
-- **Why:** The first is low risk because Firefox re-encodes a tab's favicon before `favIconUrl`; the second matters less now that a site with a saved icon is skipped first (R156).
-- **Cost if wrong:** Costs a later fix if either proves wrong.
+Two findings of step 7's final review stay as documented limits. Nothing bounds an icon's pixel dimensions before the decode, since the size caps bound its bytes, not its decoded area, a low risk because Firefox re-encodes a tab's favicon before reporting it; and on a site with a `data:` icon, no saved icon and no alias, the open-time check scans the site keys of the cached aliases that are not pending, again whenever the tab, the cached list or the saved icons change, which matters less since a site with a saved icon is skipped first (R156).
 
 ### Step 7 open items
 
-#### P25
+#### P25 · Gap · Step 7 · Open
 
-Popup open time with 500 aliases: with no icons, step 7 is about 2 ms slower than step 6, inside the run-to-run spread, so no difference can be claimed (twelve interleaved pairs, mean +2.3 ms, median +2 ms; seven pairs slower, five faster; R155). With 300 saved icons that 400 rows draw it is about 19 ms slower again (nine pairs, median 127 ms against 147 ms; seven pairs slower, one equal, one faster; differences -10 to +28 ms). All runs are over the 100 ms target. The cause of the earlier +10 ms (three pairs, before the fix wave) is not established.
+With 500 aliases, step 7's popup open time could not be told from step 6's when no icons are saved and was about 19 ms slower with 300 saved icons, every run over the 100 ms target (R155); it is reported, not fixed (O40, P20). Open: if it starts to matter, the plan's remedies are a smaller cap or a key per site, and virtualising the list, which O23 ruled out for now; the figures are in the measurements archive.
 
-- **Status:** Open: reported, not fixed (O40, P20); the plan's remedies if it matters are a smaller cap or a key per site, and virtualising the list (O23 ruled it out; it is the known-risk fallback)
+#### P26 · Gap · Step 7 · Open
 
-#### P26
+That Firefox reports a tab's icon as a `data:` URL is observed, not documented (spike §2, and Firefox 159 in the e2e, for a page with a favicon file and one with an SVG icon link); if a later Firefox reports `https:` URLs, every tile stays a letter (O52) with no error. Open: rerun the icon e2e after a Firefox update.
 
-That Firefox returns a `data:` URL as a tab's `favIconUrl` is observed, not documented (spike §2; Firefox 159 in the e2e, for a `/favicon.ico` page and an SVG `<link>` page). If a future Firefox returns `https:` URLs, every tile stays a letter (O52) with no error.
+#### P27 · Gap · Step 7 · Open
 
-- **Status:** Open: rerun the icon e2e after a Firefox update
+Firefox's resist-fingerprinting setting may randomise canvas readback in an extension page, which would store an icon of noise; this is not verified, because the e2e checks the stored PNG's prefix and size, not its pixels. Open: check with the setting on if anyone reports noisy icons.
 
-#### P27
+#### P28 · Gap · Step 7 · Closed
 
-`privacy.resistFingerprinting` may randomise canvas readback in an extension page. If it does, a stored icon is noise. Not verified: the e2e checks the stored PNG's prefix and size, not its pixels.
+Two step 6 UI tests that waited on the wall clock failed once each under load while step 7 was built and passed on rerun; batch 12 deleted both with the seen-handshake (R177).
 
-- **Status:** Open: check with the setting on if anyone reports noisy icons
+#### P29 · Gap · Step 7 · Partly closed
 
-#### P28
-
-Two step 6 UI tests that wait on the wall clock failed once each under load while step 7 was built, and passed on rerun: "a record that is unseen and off screen gives the bar on open with a fresh timer" (390 against a 400 ms floor) and the `markedAt >= 40` assertion near `App.browser.test.tsx:531`. Step 7 did not touch them.
-
-- **Status:** Closed: batch 12 deleted both tests with the seen-handshake (R177)
-
-#### P29 · Partly closed by R170
-
-The e2e limits of step 7: the groups `icons-create`, `icons-clear`, `icons-same-account` and `icons-account` in `spikes/e2e_popup_create.py` are order-coupled (`icons-same-account` reads the state `icons-clear` leaves, so the `ONLY` filter gives a false FAIL); `icons-no-alias` proves absence with an awaited witness save for another key, which orders the popup's own save before the check in practice but not strictly; `icons-create`'s "nothing saved on open" is a read at one moment; and `make_png`, `png_url` and the favicon PNG are copied into both scripts (`python3 -I` cannot import a shared module). Storage is read from the popup's own page, not an extension-page tab.
-
-- **Status:** Partly closed by R170: each icons group writes its own state and the PNG helpers are shared; the witness ordering in icons-no-alias and the one-moment read in icons-create remain.
+Of step 7's e2e limits, the icons groups' dependence on their order and the PNG helpers copied into two scripts are closed by R170: each icons group writes its own starting state and the helpers are shared. Still open: the check that a site with no alias gets no icon proves the absence with an awaited save for another key, which orders the popup's own save before the check in practice but not strictly, and the create e2e's check that opening on a site with no alias saves nothing is a read at one moment.
 
 ## Simplification analysis decisions (2026-11-16)
 
-Analysis: `docs/plans/simplification-analysis.md` (branch `simplify-analysis`). No code changes until the owner approves a batch.
+Analysis: `docs/plans/simplification-analysis.md` (branch `simplify-analysis`; it stays in `docs/plans/`, O64), with each batch's plan in `docs/archive/plans/`. Batches 1 to 10 were merged into `main` on 2026-11-16 (55580a2 to c14b97a), batch 11 was empty, and batches 12 and 13 were merged on 2026-11-17 (5264cfb); batch 14's blocks are in the last section.
 
-#### O54 · Owner
+#### O54 · Owner · Simplification · Active
 
-The simplification pass keeps user-visible behaviour. A candidate that changes behaviour is listed separately for discussion and enters the work order only if the owner picks it. Abstractions stay where they pay their way (for example `Platform` for a future PWA shell); maintainability, meaning the owner can read and understand the code, is the goal. Owner: "behaviour changes only with discussion". (2026-11-16)
+The simplification pass keeps user-visible behaviour: a candidate that changes behaviour is listed separately for discussion and enters the work order only if the owner picks it. Abstractions stay where they pay their way, for example the platform interface for a future PWA shell, and the goal is code the owner can read and understand.
 
-#### O55 · Owner
+#### O55 · Owner · Simplification · Active
 
-A rewrite of the steps 5–6 row-action pipeline is allowed, provided the guarantees stay tested (token isolation, host check, first-paint gate, decode races, lock ordering, write-pending-before-send, reconcile on wake). Owner: "open to a rewrite if the guarantees stay tested". (2026-11-16)
+The steps 5 and 6 row-action pipeline may be rewritten provided its guarantees stay tested: token isolation, the host check, the first-paint gate, decode races, lock ordering, writing a pending change before sending it and the reconcile on wake.
 
-#### O56 · Owner
+#### O56 · Owner · Simplification · Active
 
-Test rule: each behaviour is tested once, at the cheapest layer that can see it. Core logic in node tests as tables; browser tests for wiring and what the user sees, never re-driving a core reducer or pinning CSS classes, computed styles, pixels or animation internals; e2e only for what needs the real browser (real popup, real pointer, real request bodies, storage across close, clipboard, lock ordering under real clicks). Guarantee tests are tagged and listed. Target: tests no larger than production. Claude proposed it; owner: "sounds right". (2026-11-16)
+Each behaviour is tested once, at the cheapest layer that can see it: core logic in node tests as tables; browser tests for wiring and what the user sees, never re-driving a core reducer or pinning CSS classes, computed styles, pixels or animation internals; and e2e only for what needs the real browser (the real popup, real pointer input, real request bodies, storage across a close, the clipboard, lock ordering under real clicks). Guarantee tests are tagged and listed in the simplification analysis, and the target is tests no larger than production.
 
-#### O57 · Owner
+#### O57 · Owner · Simplification · Active
 
-The preview platform (`src/shell/preview/`, the sample-data page used when the popup opens as a plain page) is not used and is deleted, with its tests, the plain-page branch in `main.tsx` and App's preview-only props. Screenshots for visual checks come from the e2e popup. Supersedes the step 2 plan's preview page. Claude recommended slimming it while the designer might still use it; owner: "Not used". (2026-11-16)
+The preview platform, the sample-data page used when the popup opened as a plain page, was not used and is deleted with its tests, the plain-page branch of the popup's entry and the app's preview-only inputs; screenshots for visual checks come from the e2e popup. This supersedes the step 2 plan's preview page and R15, R51 and R143.
 
-#### R162 · Ruling
+#### R162 · Ruling · Simplification · Active
 
-`docs/decisions.md` holds one block per ID instead of tables (simplification D1). No word changed: a checker compared every ID's cells against the previous commit. 376 KB → 133 KB.
+The decisions log holds one block per ID, never a table, because the formatter pads table columns; the batch 1 conversion from tables changed no word, which a checker confirmed against the previous commit, and the index that later rewrote the text is R180.
 
-#### R163 · Ruling
+#### R163 · Ruling · Simplification · Active
 
-Spike code deleted and the e2e scripts moved to `e2e/` (simplification A1, A2). `spikes/REPORT.md` stays as the evidence the rulings cite. The raw logs in `spikes/results/` were git-ignored, so deleting them lost the only copy; this report's results are the record. R99's real-popup checks now live in `e2e/e2e_popup_*.py`.
+The spike code is deleted and the e2e scripts live in `e2e/`, where R99's real-popup checks now run, while `spikes/REPORT.md` stays as the evidence the rulings cite. The spike's raw logs were git-ignored, so deleting them lost the only copy, and the report's results are the record.
 
-#### R164 · Ruling
+#### R164 · Ruling · Simplification · Active
 
-The create failure is a boolean; `errorSeq` and `error.seq` are gone (simplification A4). The footer unmounts while creating, so a new failure always mounts a fresh alert and its fade restarts without a key. Amends R100's state shape.
+The create failure is a single flag with no sequence number, which amends R100's state shape: the failure footer is not rendered while a create runs, so each new failure mounts a fresh alert whose fade starts again without a key.
 
-#### R165 · Ruling
+#### R165 · Ruling · Simplification · Active
 
-The preview platform is deleted (O57, simplification A5): `src/shell/preview/`, the plain-page branch in `main.tsx` and App's preview-only props. The popup opened as a plain page now fails on `browser.*`; nothing ships that opens it.
+The preview platform is deleted (O57) with the popup's plain-page branch and the app's preview-only inputs, so the popup opened as a plain page fails for want of the extension API; nothing that ships opens it.
 
-#### O58 · Owner
+#### O58 · Owner · Simplification · Amended by O65
 
-Rulings are short: at most three sentences of behaviour, with implementation detail in the commit message or the plan. A step plan stays under about 150 lines and moves to `docs/archive/plans/` on merge. Applies from batch 4 of the simplification; older blocks are condensed in batch 14 (simplification D5, 2026-11-16).
+A ruling is short, at most three sentences of behaviour, with implementation detail in the commit message or the plan, and an amending ruling also rewrites the amended block, its status and its sentence restated as the amended rule, in the same commit (O65). A step plan stays under about 150 lines and moves to `docs/archive/plans/` on merge; the rule applies from simplification batch 4, and batch 14 condensed the older blocks into this index (R180).
 
-#### O59 · Owner
+#### O59 · Owner · Simplification · Active
 
-Simplification batches 4 to 11 go ahead without a stop between them: each is planned, built on its own branch, reviewed, and merged to `main` once its review is clean and the suites pass. Work stops before batch 12, the row-action rewrite, for the owner (2026-11-16).
+Simplification batches 4 to 11 were approved to go ahead without a stop between them, each planned, built on its own branch, reviewed and merged into `main` once its review was clean and the suites passed, and work stopped before batch 12, the row-action rewrite, for the owner.
 
-#### O60 · Owner
+#### O60 · Owner · Simplification · Active
 
-A failed change counts as seen once it is shown: a failure recorded while the popup was closed shows on the next open, as its row's strip, or as the bar when the row is not rendered in the current view (a rendered row scrolled out of sight counts as shown), and does not come back after that. There is no on-screen dwell time and no separate seen message. Supersedes O41's seen flag, O43, O45 and the rulings that implement them (R121, R122, R128, R130); built with the row-action rewrite in batches 12 and 13 (simplification B1(a), 2026-11-16).
+A failed change counts as seen once it is shown: a failure of a cached alias, one recorded while the popup was closed included, shows while the list is up, never in Settings, as its row's strip or, when its row is not rendered in the current view, as the failure bar (a rendered row scrolled out of sight counts as shown), and a failure whose alias still has a click waiting for its reply waits for that reply (R179). The popup asks the background to remove the stored record as soon as it shows it (R177), a removed failure does not come back, and there is no on-screen dwell time and no separate seen message; this replaced the seen-handshake of O41, O43, O45, R121, R122, R128, R130 and R131 in batches 12 and 13.
 
-#### P30 · Parked
+#### P30 · Gap · Simplification · Parked
 
-The small behaviour changes B2 (drop `pressOrigin`), B3 (one done phase), B4 (pin from the unseen marker only, P16 candidate 1) and B6 (drop the current-site timeout) from the simplification analysis are parked by the owner for a later decision; none is in the work order (2026-11-16).
+Four small behaviour changes from the simplification analysis are parked by the owner for a later decision and are in no work order: dropping the tab origin a create remembers at the press (B2), one done phase for the create (B3), pinning a new alias from the unseen marker only (B4, P16's first candidate) and dropping the current tab query's 500 ms timeout (B6).
 
-#### R166 · Ruling
+#### R166 · Ruling · Simplification · Active
 
-Browser tests that repeated a core test, or pinned CSS classes, computed styles, pixels or animation internals, are deleted (simplification §5.2, O56, O61). Tests of hook logic no core test reaches stay: the confirm question and Undo bar wiring, the same-tick press guard, the domain gate, the edited-domain icon guard and CreateBar's hidden panel when the chevron is disabled.
+Browser tests that repeated a core test, or pinned CSS classes, computed styles, pixels or animation internals, are deleted (O56, O61). Those kept for hook logic that no core test reaches include the delete question and Undo bar wiring, the guard against two presses in one tick, the domain gate, the guard that sends no icon for an edited domain and the Create bar's hidden panel when its chevron is disabled.
 
-#### O61 · Owner
+#### O61 · Owner · Simplification · Active
 
-A test stays only if it checks something the user notices or a named guarantee, no other layer checks it, a likely change could break it, and it is cheap and not timing-sensitive. O56 has no exceptions: the fade restart, the yellow Last mail line and the create line height lose their pinned tests, and the batch 10 screenshot check covers the create line in both modes (2026-11-16).
+A test stays only if it checks something the user notices or a named guarantee, no other layer checks it, a likely change could break it, and it is cheap and not timing-sensitive. O56 has no exceptions, so the row fade's restart, the yellow Last mail line and the create line's height lost their pinned tests, and the e2e screenshots cover the create line in its text and field modes.
 
-#### R167 · Ruling
+#### R167 · Ruling · Simplification · Active
 
-The three deleted confirm tests (recent mail asks first, Delete anyway and Cancel, a switch closes the question) are covered by rows.test and by kept list and focus tests in useRowActions. The useRowActions test named "closes the question when the row is used or its note is edited" exercises only the use path; the note-save, restore and retry paths have no test until batch 12.
+The deleted browser tests of the delete question (recent mail asks first, Delete anyway and Cancel, a switch closes the question) are covered by the rows reducer's core tests, which since batch 12 cover every event that closes or keeps the question, and by the kept list and focus tests of the row actions hook.
 
-- **Status:** Gap closed by batch 12: the rows reducer's tests cover every event that closes the question
+#### P31 · Gap · Simplification · Closed
 
-#### P31 · Closed: test deleted in batch 12
+The App test that Show scrolls the row into view and focuses its Retry failed under load about one run in five and passed on rerun, like the P28 tests; batch 12 deleted it.
 
-The App test "Show scrolls the row into view and focuses its Retry" fails under load about one run in five and passes on rerun, like the P28 tests (2026-11-16).
+#### R168 · Ruling · Simplification · Active
 
-#### R168 · Ruling
+Node tests share one set of fixtures and use tables for repeated cases, and the constant wording tables, a wall-clock performance test and the read-count pins are deleted (O61). The change, rows, notice and queue tests waited for the batch 12 rewrite, which deleted the notice and queue modules.
 
-Node tests share one set of fixtures and use tables for repeated cases; constant wording tables, a wall-clock performance test and read-count pins are deleted (simplification §5.2, O61). The change, rows, notice and queue tests wait for the batch 12 rewrite.
+#### P32 · Gap · Simplification · Open
 
-#### P32 · Open
+On startup with a token but no stored connection, the background records the sync error but asks for no sync of its own unless the schema changed or a pending change record needs one, whereas a stuck checking state with a token asks for one. A test pins the current behaviour; whether startup should sync here is the owner's call.
 
-On startup with a token but no stored connection, the background shows the sync error but asks for no sync; the stuck checking state with a token asks for one. The test pins the current behaviour; whether startup should sync here is the owner's call (2026-11-16).
+#### R169 · Ruling · Simplification · Active
 
-#### R169 · Ruling
+Since batch 12 every row failure text has a core test, while no core test pins the create machine's start state, an accepted gap because a failure flag in the start state would show the red create failure on open, which use would reveal at once.
 
-Two gaps are accepted until batch 12: the strip texts for enable, note, undo and delete have no test of `failureText`, and no core test pins the create machine's start state (an initial error would show a red footer on open, visible at once in use). Batch 12 moves the row display into core with tests.
+#### R170 · Ruling · Simplification · Active
 
-- **Status:** The strip-text gap is closed by batch 12 (every failure text has a core test); the create machine's start state is still not pinned
+The e2e scripts share one helper module, keep only the groups that need a real browser and wait for a condition wherever one can be polled, keeping fixed waits only for an absence, the real Undo window, a failure written while the popup is closed and short pauses around opening a page; the timing measurements run only on request (O61). Each icons group writes its own starting state, which closes that part of P29.
 
-#### R170 · Ruling
+#### R171 · Ruling · Simplification · Active
 
-The e2e scripts share `e2e/lib.py`, keep only the groups that need a real browser, and wait for conditions instead of fixed sleeps; the timing measurements run with `--timing` (simplification §5.3, O61). The icons groups no longer depend on their order, which closes that part of P29.
+Three e2e checks are gone with no e2e replacement: the note edit's request body, which the client and change-service tests assert; a real Esc in a tab, which reaches the same handler the browser tests drive; and the token's real 401 from Fastmail, which the fake answers, so no e2e run contacts Fastmail. The seen and unseen reopen checks went with the seen-handshake (O60), and a typed domain reaching the request is covered in parts by the create options and create hook tests.
 
-#### R171 · Ruling
+#### P33 · Gap · Simplification · Open
 
-Three e2e checks are gone with no end-to-end replacement: the note-edit request body (the client and change-service tests assert its shape), a real Esc in a tab (it reaches the same handler the browser tests drive) and the token's real 401 from Fastmail (the fake answers it, so no e2e run contacts Fastmail); the seen and unseen reopen checks went too, because O60 replaces the seen-handshake in batch 13. A typed domain reaching the request is covered in parts by the options and useCreate tests.
+The e2e create group once raised a 30 s WebDriver timeout and passed on rerun, and the same was seen once in the actions e2e's bar-close group during a probe run. Still open: the cause is not known.
 
-#### P33 · Open
+#### R172 · Ruling · Simplification · Active
 
-The e2e `create` group once raised a 30 s WebDriver timeout and passed on rerun (2026-11-16). It was seen again once in the actions bar-close group during a probe run.
+Messages are checked only for their type and the fields each handler reads, because only this extension's pages can send them, and the create reply only for a success carrying an alias; the two exceptions are the create message's domain check (O62) and the icon message's strict check, because its data comes from a web page (R136). Contents are otherwise trusted from core and the UI, so the background does not check the note's 200-character limit, which the note fields keep, and this amends R81, R94, R101 and R105.
 
-#### R172 · Ruling
+#### O62 · Owner · Simplification · Active
 
-Messages are checked only for their type and the fields each handler reads, because only this extension's pages can send them; the create message keeps its domain check (O62) and the icon message its strict check, because its data comes from a web page (R136). Contents are otherwise trusted from core and the UI (the note's 200-character limit is the field's maxLength). Amends R105's strict guards, R81's reply parsing, R94's and R101's import notes.
+A create whose linked domain is the tab's own host but not a legal host name still fails locally with no request, because the background keeps one check of every create's domain: it refuses any domain that is not exactly `https://` followed by an IP address or a host whose labels all have a legal shape, so an underscore or a trailing dot fails (R89). The check is on label shape only, so a single-label tab host such as "intranet" passes it and is sent to Fastmail; whether it should fail locally is P34.
 
-#### O62 · Owner
+#### R173 · Ruling · Simplification · Active
 
-A create whose linked domain is the tab's own host but not a legal host name (R89) still fails locally with no request; the background keeps that one check. Claude recommended sending it to Fastmail; owner: keep failing locally (2026-11-16).
+The session fetch with its retry after a 401, the JMAP request plumbing, which also checks that the reply answers the method called, and the connection status texts each live in one place, and the requests sent are unchanged. The sort-preference and saved-icons hooks stay separate, and the helper that starts the failure sync keeps the only test of R95.
 
-#### R173 · Ruling
+#### R174 · Ruling · Simplification · Active
 
-The session fetch and 401 retry, the JMAP POST plumbing (which also checks the method name) and the connection status texts each live in one place, with the requests sent unchanged (simplification A9 to A11). `useSortPrefs` and `useSiteIcons` stay separate hooks and `failure-sync` keeps the only test of R95; A12 moves to batch 9, and A13's `quiet()` shipped with R172.
+The Create bar takes the create hook's model as one input and relies on the state machine's guards (R100). Moving the row's wording to core and listing its footer buttons were dropped, because both made the code longer.
 
-#### R174 · Ruling
+#### R175 · Ruling · Simplification · Active
 
-CreateBar takes the create model as one prop and relies on the machine's guards (simplification A12). A15 is dropped: moving AliasRow's wording to core and listing its footer buttons both made the code longer.
+Repeated CSS for the quiet icon button, the quiet text button, truncation and icon cells is shared once as utility classes, and the batch's popup screenshots were identical before and after. Tokens used in one file stay in the tokens file (tokens, not magic numbers), so the token move was dropped, and the footer's spinner keeps its own 0.9 s while the create spinner keeps its token.
 
-#### R175 · Ruling
+#### O63 · Owner · Simplification · Active
 
-Repeated CSS for the quiet icon button, the quiet text button, truncation and icon cells lives once in base.css as utility classes; the 15 screenshot views in e2e/shots.py are byte-identical before and after (simplification A14). Tokens used in one file stay in tokens.css (tokens, not magic numbers), so A14's token move is dropped, and the footer spinner keeps 0.9 s while the create spinner keeps --t-spin.
+The row-action rewrite keeps a minimal popup overlay: each alias holds the merged patch of its latest clicks until the reply to the newest of them arrives (R178), so every click toggles from what the row shows, however fast the clicks come. The latency gate passed, a click reaching the stored record in a median 7 ms, but without the overlay a second click before the record arrives would ask for the same state again, so Claude recommended keeping it and the owner agreed; the gate's figures are in the measurements archive.
 
-#### O63 · Owner
+#### R176 · Ruling · Simplification · Active
 
-The row-action rewrite keeps a minimal popup overlay: each alias holds the patch of its latest click until the background replies, so every click toggles from what the row shows, however fast the clicks come. The latency gate passed (a click reaches the stored record in a median 7 ms, 18 ms with the background asleep), but without the overlay a second click before the record arrives would ask for the same state again. Claude recommended keeping it; the owner agreed (2026-11-17).
+An alias's change record holds its newest desired state, a change waiting behind the one in flight included, and is written before anything is sent; it leaves out only a change already sent under an earlier token. When the running change ends, only the waiting change is sent next, with the token stored at that moment, and it is dropped with its record when no token is stored or its alias left the cache; a failure with a change waiting leaves the waiting change alone in the record, still pending, so what only the failed change asked for drops out of it.
 
-#### R176 · Ruling
+#### R177 · Ruling · Simplification · Amended by R179
 
-An alias's change record holds its newest desired state, including a change waiting behind the one in flight, and it is written before anything is sent; only a change already sent under an earlier token is left out of it. When the running change ends, only the waiting change is sent next, with the token stored at that moment, and it is dropped with its record when there is no token or its alias left the cache. A failure with a change waiting leaves the waiting one pending without the failed field.
+While the list is up, never in Settings, the popup copies each failed record of a cached alias once and asks the background at once to remove the stored record; the strip, the failure bar and Retry read the copy, which is dropped by the strip's ×, the chevron, the copy target or the start of a note edit on its row, by a view change unless the bar shows it, by the change landing, by the alias leaving the cache and once a newer change for the alias is pending, and a failure whose bar was closed or ran out does not return to the bar. A failure whose alias still has a click waiting for its reply is copied only once that reply arrives (R179), a failure whose row is not rendered (in a collapsed group, filtered or searched out, or Deleted under All) gets the bar, and a row scrolled out of view counts as shown.
 
-#### R177 · Amended by R179
+#### R178 · Ruling · Simplification · Active
 
-The popup keeps its own copy of each failure it shows while the list is up and asks the background to remove the stored record at once; the same failure is never shown twice in one popup. The strip, the bar and Retry read the copy, which goes when the row is used or its strip dismissed, the view changes (except what the bar shows), the change lands, or a newer change for the alias is pending; a failure whose bar was closed or ran out does not return to the bar. A row that is not rendered (in a collapsed group, filtered or searched out, or Deleted under All) gets the bar, a row scrolled out of view counts as shown, and nothing counts as shown in Settings.
+The minimal overlay holds per alias the merged patch of its latest clicks, the newest value winning per field, and is cleared only when the reply to the newest of them arrives, so a click that cannot be delivered leaves no change shown and brings back any strip the row had.
 
-#### R178 · Ruling
+#### R179 · Ruling · Simplification · Active
 
-The minimal overlay holds per alias the merged patch of the latest clicks and is cleared when the reply to the newest of them arrives, so a click that cannot be delivered leaves no change shown and brings back any strip the row had.
+A failure whose alias still has a click waiting for its reply in the popup is not copied, shown or removed from storage until that reply arrives, the row showing the click meanwhile; then the alias's failed record, if it still has one, shows as its strip or the bar, and a popup closed in that window shows it on the next open if it is still there.
 
-#### R179 · Ruling
+## Simplification batch 14 (the index)
 
-A failure whose alias still has a click waiting for its reply in the popup is not shown (the row shows the click), so it is neither copied nor removed from storage until that reply arrives; it then shows as its strip or the bar. A popup closed in that window shows the failure on the next open.
+Plan: `docs/plans/simplify-batch-14.md`, which moves to `docs/archive/plans/` on merge.
+
+#### O64 · Owner · Simplification · Active
+
+`docs/plans/simplification-analysis.md` stays in `docs/plans/`; it is not archived (2026-11-17).
+
+#### O65 · Owner · Simplification · Active
+
+An amending ruling also rewrites the amended block: its status, and its sentence restated as the amended rule, in the same commit. This amends O58's "by changing its heading only" (2026-11-17).
+
+#### O66 · Owner · Simplification · Active
+
+The measurement logs moved to the measurements archive are P8, P20, P25, R114, R120, R126, R134, R155 and R157, plus the batch 12 latency gate; R119 is not one (it corrects D3's list, 2026-11-17).
+
+#### R180 · Ruling · Simplification · Active
+
+The decisions log is an index of current rules, one block per ID with kind, step and status and its amendments folded in; the full text as it stood before the index, and the measurement logs, are kept unchanged in the archive.
+
+#### R181 · Ruling · Simplification · Active
+
+Where the archive text and the code disagreed and no later block explained it, the index states what the code does; no behaviour changed. The IDs so corrected are O11, O17, O62, R14, R26, R29, R30, R31, R34, R35, R39, R57, R61, R64, R72, R73, R76, R77, R80, R84, R85, R89, R91, R94, R95, R101, R103, R106, R113, R115, R119, R125, R129, R132, R141, R149, R150, R154, R161, R170, R176, R179, P22 and P32.
+
+#### P34 · Gap · Simplification · Open
+
+O62 keeps a local check for a tab host that is not a legal host name, but the background refuses only a malformed label shape, so a single-label tab host (for example "intranet") is sent to Fastmail. The owner decides between a dot rule in the background check (a code change) and restating O62.
+
+#### P35 · Gap · Simplification · Open
+
+A running change that fails while another change waits for the same alias shows no failure strip, because the waiting change goes on (R176). The owner decides whether it should.
