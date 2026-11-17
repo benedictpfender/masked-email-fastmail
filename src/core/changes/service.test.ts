@@ -7,6 +7,7 @@ import type { KeyValueStore } from '../platform';
 import { createMemoryStore } from '../testing/memoryStore';
 import { ticks, yieldingStore } from '../testing/yieldingStore';
 import type { MaskedEmail } from '../types';
+import { applyPatch } from './display';
 import { createChangeService, type ChangeService } from './service';
 import type { ChangeRecords, ChangeRequest } from './types';
 import {
@@ -65,6 +66,7 @@ const recordsOf = async (store: KeyValueStore) =>
   (await store.get<ChangeRecords>(KEYS.changes)) ?? {};
 
 describe('apply: success', () => {
+  // Guarantee: write pending before send
   it('writes the patched row and removes the record in one set', async () => {
     const { store, sets, client, onFailure, service } = setup();
     await service.apply(disable('a'));
@@ -84,6 +86,7 @@ describe('apply: success', () => {
     expect(onFailure).not.toHaveBeenCalled();
   });
 
+  // Guarantee: write pending before send
   it('has written the pending record when the request is sent', async () => {
     const { store, client, service } = setup();
     let seen: ChangeRecords | undefined;
@@ -237,6 +240,7 @@ describe('apply: failure', () => {
     expect((await recordsOf(store)).a?.status).toBe('failed');
   });
 
+  // Guarantee: token never leaks
   it('never puts the token in the stored record', async () => {
     const { store, client, service } = setup();
     client.updateMaskedEmail.mockRejectedValue(new JmapError('server', 500));
@@ -268,14 +272,18 @@ describe('apply: nothing to do', () => {
     expect(sets).toEqual([]);
   });
 
+  const clear = (store: KeyValueStore) => store.remove([KEYS.token]);
+  const replace = (store: KeyValueStore) => store.set({ [KEYS.token]: 'another-token' });
   it.each([
-    ['cleared', (store: KeyValueStore) => store.remove([KEYS.token])],
-    ['replaced', (store: KeyValueStore) => store.set({ [KEYS.token]: 'another-token' })],
-  ])('writes nothing at settle when the token was %s during the request', async (_name, change) => {
+    ['cleared during a request that lands', clear, 'updated'],
+    ['replaced during a request that lands', replace, 'updated'],
+    ['cleared during a request that fails', clear, 'rejected'],
+    ['replaced during a request that fails', replace, 'rejected'],
+  ] as const)('writes nothing at settle when the token was %s', async (_name, change, outcome) => {
     const { store, sets, client, onFailure, service } = setup();
     client.updateMaskedEmail.mockImplementation(async () => {
       await change(store);
-      return 'updated';
+      return outcome;
     });
     await service.apply(disable('a'));
     // Only the pending record was written; the settle wrote nothing.
@@ -283,21 +291,10 @@ describe('apply: nothing to do', () => {
     expect(await aliasesOf(store)).toEqual([alias('a'), alias('b')]);
     expect(onFailure).not.toHaveBeenCalled();
   });
-
-  it('writes no failure when the token was cleared during a failing request', async () => {
-    const { store, sets, client, onFailure, service } = setup();
-    client.updateMaskedEmail.mockImplementation(async () => {
-      await store.remove([KEYS.token]);
-      throw new JmapError('server', 500);
-    });
-    await service.apply(disable('a'));
-    expect(sets).toHaveLength(1);
-    expect(onFailure).not.toHaveBeenCalled();
-  });
 });
 
-describe('apply: queues per alias (R116)', () => {
-  it('sends exactly two requests for three quick requests, the second with the merged patch', async () => {
+describe('apply: one running and one waiting request per alias (R116)', () => {
+  it('sends two requests for four quick ones, the second merged with the newest kind', async () => {
     const { store, client, service } = setup(
       seed({ [KEYS.aliases]: [alias('a', { description: 'old' })] }),
     );
@@ -308,10 +305,12 @@ describe('apply: queues per alias (R116)', () => {
     await ticks(3);
     expect(client.updateMaskedEmail).toHaveBeenCalledTimes(1);
     const two = service.apply({ id: 'a', kind: 'note', patch: { description: 'first' } });
-    const three = service.apply({ id: 'a', kind: 'enable', patch: { state: 'enabled' } });
-    const four = service.apply({ id: 'a', kind: 'note', patch: { description: 'final' } });
+    const three = service.apply({ id: 'a', kind: 'note', patch: { description: 'final' } });
+    const four = service.apply({ id: 'a', kind: 'enable', patch: { state: 'enabled' } });
     await ticks(3);
     expect(client.updateMaskedEmail).toHaveBeenCalledTimes(1);
+    // The merged record takes the kind of the newest request.
+    expect((await recordsOf(store)).a?.kind).toBe('enable');
 
     first.resolve('updated');
     await Promise.all([one, two, three, four]);
@@ -325,20 +324,6 @@ describe('apply: queues per alias (R116)', () => {
     const [row] = await aliasesOf(store);
     expect([row?.state, row?.description]).toEqual(['enabled', 'final']);
     expect(await recordsOf(store)).toEqual({});
-  });
-
-  it('takes the kind of the newer request', async () => {
-    const { store, client, service } = setup();
-    const first = deferred<'updated'>();
-    client.updateMaskedEmail.mockReturnValueOnce(first.promise);
-    client.updateMaskedEmail.mockResolvedValueOnce('rejected');
-    const one = service.apply(disable('a'));
-    await ticks(3);
-    const two = service.apply({ id: 'a', kind: 'note', patch: { description: 'x' } });
-    const three = service.apply({ id: 'a', kind: 'enable', patch: { state: 'enabled' } });
-    first.resolve('updated');
-    await Promise.all([one, two, three]);
-    expect((await recordsOf(store)).a?.kind).toBe('enable');
   });
 
   it('sends only the undo when the undo arrives before the delete has started', async () => {
@@ -380,17 +365,241 @@ describe('apply: queues per alias (R116)', () => {
     expect((await aliasesOf(store)).map((row) => row.state)).toEqual(['disabled', 'disabled']);
   });
 
-  it('keeps a later job running after an earlier one failed', async () => {
-    const { client, onFailure, service } = setup();
-    const first = deferred<'updated'>();
-    client.updateMaskedEmail.mockReturnValueOnce(first.promise).mockResolvedValueOnce('updated');
+  /** Each update waits for its own gate; `sent` lists them in order with the record stored at send time. */
+  function gated(store: KeyValueStore, client: ReturnType<typeof changeClient>) {
+    const sent: {
+      patch: ChangeRequest['patch'];
+      record: ChangeRecords[string] | undefined;
+      gate: ReturnType<typeof deferred<'updated' | 'rejected'>>;
+    }[] = [];
+    client.updateMaskedEmail.mockImplementation(async (_session, _token, id, patch) => {
+      const record = (await recordsOf(store))[id];
+      const gate = deferred<'updated' | 'rejected'>();
+      sent.push({ patch, record, gate });
+      return gate.promise;
+    });
+    return sent;
+  }
+
+  /** Tracks a promise's settlement without awaiting it. */
+  function track(promise: Promise<unknown>): { done: boolean } {
+    const status = { done: false };
+    void promise.then(() => {
+      status.done = true;
+      return undefined;
+    });
+    return status;
+  }
+
+  const note = (description: string): ChangeRequest => ({
+    id: 'a',
+    kind: 'note',
+    patch: { description },
+  });
+
+  // Guarantee: write pending before send
+  it('writes the merged record of the running and waiting requests before the waiting one is sent', async () => {
+    const { store, client, service } = setup();
+    const sent = gated(store, client);
     const one = service.apply(disable('a'));
     await ticks(3);
-    const two = service.apply({ id: 'a', kind: 'enable', patch: { state: 'enabled' } });
-    first.reject(new JmapError('server', 500));
+    const two = service.apply(note('n'));
+    await ticks(3);
+
+    expect(sent).toHaveLength(1);
+    expect((await recordsOf(store)).a).toEqual({
+      kind: 'note',
+      patch: { state: 'disabled', description: 'n' },
+      status: 'pending',
+      at: NOW,
+    });
+    sent[0]?.gate.resolve('updated');
+    await ticks(3);
+    expect(sent.map((item) => item.record)).toEqual([
+      { kind: 'disable', patch: { state: 'disabled' }, status: 'pending', at: NOW },
+      { kind: 'note', patch: { description: 'n' }, status: 'pending', at: NOW },
+    ]);
+    sent[1]?.gate.resolve('updated');
     await Promise.all([one, two]);
-    expect(client.updateMaskedEmail).toHaveBeenCalledTimes(2);
+  });
+
+  it('after the running request lands, the record holds only the waiting patch, still pending', async () => {
+    const { store, sets, client, service } = setup();
+    const sent = gated(store, client);
+    const one = service.apply(disable('a'));
+    await ticks(3);
+    const two = service.apply(note('n'));
+    sent[0]?.gate.resolve('updated');
+    await one;
+
+    expect(await recordsOf(store)).toEqual({
+      a: { kind: 'note', patch: { description: 'n' }, status: 'pending', at: NOW },
+    });
+    expect((await aliasesOf(store))[0]?.state).toBe('disabled');
+    // The settle wrote the landed row and the waiting record in one set.
+    expect(Object.keys(sets.at(-1) ?? {}).toSorted()).toEqual([KEYS.aliases, KEYS.changes]);
+    await ticks(3);
+    sent[1]?.gate.resolve('updated');
+    await two;
+    expect(await recordsOf(store)).toEqual({});
+  });
+
+  it('after the running request fails with one waiting, the record holds the waiting patch, pending, and onFailure runs once', async () => {
+    const { store, client, onFailure, service } = setup();
+    const sent = gated(store, client);
+    const one = service.apply(disable('a'));
+    await ticks(3);
+    const two = service.apply(note('n'));
+    sent[0]?.gate.resolve('rejected');
+    await one;
+
+    expect(await recordsOf(store)).toEqual({
+      a: { kind: 'note', patch: { description: 'n' }, status: 'pending', at: NOW },
+    });
+    expect(await aliasesOf(store)).toEqual([alias('a'), alias('b')]);
     expect(onFailure).toHaveBeenCalledTimes(1);
+    await ticks(3);
+    expect(sent.map((item) => item.patch)).toEqual([{ state: 'disabled' }, { description: 'n' }]);
+    sent[1]?.gate.resolve('updated');
+    await two;
+    expect(await recordsOf(store)).toEqual({});
+    expect(onFailure).toHaveBeenCalledTimes(1);
+  });
+
+  it('a request merged into the waiting one resolves when the waiting job settles', async () => {
+    const { store, client, service } = setup();
+    const sent = gated(store, client);
+    const one = track(service.apply(disable('a')));
+    await ticks(3);
+    const two = track(service.apply(note('n')));
+    const three = track(service.apply({ id: 'a', kind: 'enable', patch: { state: 'enabled' } }));
+    sent[0]?.gate.resolve('updated');
+    await ticks(5);
+
+    expect(one.done).toBe(true);
+    expect([two.done, three.done]).toEqual([false, false]);
+    expect(sent).toHaveLength(2);
+    sent[1]?.gate.resolve('updated');
+    await ticks(5);
+    expect([two.done, three.done]).toEqual([true, true]);
+  });
+
+  it('drops the waiting request and its record when the alias left the cache while the running one was in flight', async () => {
+    const { store, client, onFailure, service } = setup();
+    const sent = gated(store, client);
+    const one = service.apply(disable('a'));
+    await ticks(3);
+    const two = service.apply(note('n'));
+    await store.set({ [KEYS.aliases]: [alias('b')] });
+    sent[0]?.gate.resolve('updated');
+    await Promise.all([one, two]);
+
+    expect(sent).toHaveLength(1);
+    expect(await recordsOf(store)).toEqual({});
+    expect((await aliasesOf(store)).map((row) => row.id)).toEqual(['b']);
+    expect(onFailure).not.toHaveBeenCalled();
+  });
+
+  it('never lets a request arriving right after a job ends overlap the next job', async () => {
+    const { store, client, service } = setup();
+    const sent = gated(store, client);
+    const one = service.apply(disable('a'));
+    await ticks(3);
+    const two = service.apply(note('first'));
+    const three = one.then(() => service.apply(note('second')));
+    sent[0]?.gate.resolve('updated');
+    await ticks(5);
+    // The second request is running, so the third waits instead of running beside it.
+    expect(sent.map((item) => item.patch)).toEqual([
+      { state: 'disabled' },
+      { description: 'first' },
+    ]);
+    sent[1]?.gate.resolve('updated');
+    await ticks(5);
+    expect(sent.map((item) => item.patch)).toEqual([
+      { state: 'disabled' },
+      { description: 'first' },
+      { description: 'second' },
+    ]);
+    sent[2]?.gate.resolve('updated');
+    await Promise.all([one, two, three]);
+  });
+
+  const enable: ChangeRequest = { id: 'a', kind: 'enable', patch: { state: 'enabled' } };
+  const remove: ChangeRequest = { id: 'a', kind: 'delete', patch: { state: 'deleted' } };
+
+  // Guarantee: lock ordering
+  it.each<[string, ChangeRequest[], ChangeRequest[], ChangeRequest]>([
+    ['one made after it', [], [note('n')], note('n')],
+    [
+      'two made after it, merged',
+      [],
+      [remove, note('n')],
+      { ...note('n'), patch: { state: 'deleted', description: 'n' } },
+    ],
+    ['one waiting from before it', [note('n')], [], note('n')],
+    [
+      'one waiting from before it and one made after it, merged',
+      [note('n')],
+      [enable],
+      { ...enable, patch: { description: 'n', state: 'enabled' } },
+    ],
+  ])(
+    'after a token change, the running request is left out and the waiting one is sent with the new token: %s',
+    async (_name, before, after, expected) => {
+      const NEW_TOKEN = 'fmu1-new-account';
+      const { store, client, onFailure, service } = setup(
+        seed({ [KEYS.aliases]: [alias('a', { description: 'old' })] }),
+      );
+      const sent = gated(store, client);
+      const one = service.apply(disable('a'));
+      await ticks(3);
+      const waiting = before.map((request) => service.apply(request));
+      await ticks(3);
+      // saveToken stores the new token and drops the old account's records.
+      await store.set({ [KEYS.token]: NEW_TOKEN });
+      await store.remove([KEYS.changes]);
+      const later = after.map((request) => service.apply(request));
+      await ticks(3);
+      const record = { kind: expected.kind, patch: expected.patch, status: 'pending', at: NOW };
+      // Nothing of the old account's running request carries over into a new record.
+      expect(await recordsOf(store)).toEqual(after.length > 0 ? { a: record } : {});
+
+      sent[0]?.gate.resolve('updated');
+      await one;
+      await ticks(3);
+      expect(client.updateMaskedEmail.mock.calls.map((call) => [call[1], call[3]])).toEqual([
+        [TOKEN, { state: 'disabled' }],
+        [NEW_TOKEN, expected.patch],
+      ]);
+      expect(sent[1]?.record).toEqual(record);
+      // The old account's outcome is not written into the cache.
+      expect((await aliasesOf(store))[0]?.state).toBe('enabled');
+
+      sent[1]?.gate.resolve('updated');
+      await Promise.all([...waiting, ...later]);
+      expect(await recordsOf(store)).toEqual({});
+      expect((await aliasesOf(store))[0]).toEqual(
+        applyPatch(alias('a', { description: 'old' }), expected.patch),
+      );
+      expect(onFailure).not.toHaveBeenCalled();
+    },
+  );
+
+  it('drops a waiting request and its pending record when the token was cleared', async () => {
+    const { store, client, onFailure, service } = setup();
+    const sent = gated(store, client);
+    const one = service.apply(disable('a'));
+    await ticks(3);
+    const two = service.apply(note('n'));
+    await ticks(3);
+    await store.remove([KEYS.token]);
+    sent[0]?.gate.resolve('rejected');
+    await Promise.all([one, two]);
+
+    expect(sent).toHaveLength(1);
+    expect(await recordsOf(store)).toEqual({});
+    expect(onFailure).not.toHaveBeenCalled();
   });
 });
 
@@ -411,68 +620,6 @@ describe('dismiss', () => {
     await service.dismiss(['b', 'zzz']);
     await service.dismiss([]);
     expect(sets).toEqual([]);
-  });
-});
-
-describe('markSeen', () => {
-  const failed = { kind: 'disable', patch: { state: 'disabled' }, status: 'failed', at: 1 };
-  const pending = { ...failed, status: 'pending' };
-
-  it('sets seen on a failed record and keeps its other fields', async () => {
-    const { store, service } = setup(seed({ [KEYS.changes]: { a: failed, b: failed } }));
-    await service.markSeen(['a']);
-    expect(await recordsOf(store)).toEqual({ a: { ...failed, seen: true }, b: failed });
-  });
-
-  it('leaves a pending record and an unknown id untouched', async () => {
-    const { store, sets, service } = setup(seed({ [KEYS.changes]: { a: failed, b: pending } }));
-    await service.markSeen(['b', 'zzz']);
-    expect(await recordsOf(store)).toEqual({ a: failed, b: pending });
-    expect(sets).toEqual([]);
-  });
-
-  it('writes nothing when nothing changes', async () => {
-    const seen = { ...failed, seen: true };
-    const { sets, service } = setup(seed({ [KEYS.changes]: { a: seen } }));
-    await service.markSeen(['a']);
-    await service.markSeen([]);
-    expect(sets).toEqual([]);
-  });
-
-  it('writes one set for several ids', async () => {
-    const { store, sets, service } = setup(seed({ [KEYS.changes]: { a: failed, b: failed } }));
-    await service.markSeen(['a', 'b']);
-    expect(sets).toHaveLength(1);
-    expect(await recordsOf(store)).toEqual({
-      a: { ...failed, seen: true },
-      b: { ...failed, seen: true },
-    });
-  });
-
-  it('a later apply for the same alias writes a fresh record without seen', async () => {
-    const { store, client, service } = setup(
-      seed({ [KEYS.changes]: { a: { ...failed, seen: true } } }),
-    );
-    client.updateMaskedEmail.mockResolvedValue('rejected');
-    await service.apply(disable('a'));
-    expect(await recordsOf(store)).toEqual({ a: { ...failed, at: NOW } });
-    expect((await recordsOf(store))['a']).not.toHaveProperty('seen');
-  });
-
-  it('resolves when the store rejects', async () => {
-    const store = createMemoryStore(seed({ [KEYS.changes]: { a: failed } }));
-    const broken: KeyValueStore = {
-      ...store,
-      get: () => Promise.reject(new Error('storage gone')),
-      set: () => Promise.reject(new Error('storage gone')),
-    };
-    const service = createChangeService({
-      store: broken,
-      client: changeClient(),
-      now: () => NOW,
-      lock: createLock(),
-    });
-    await expect(service.markSeen(['a'])).resolves.toBeUndefined();
   });
 });
 
@@ -624,7 +771,6 @@ describe('the service never throws', () => {
     const service = createChangeService({ store, client: changeClient(), now: () => NOW, lock });
     await expect(service.apply(disable('a'))).resolves.toBeUndefined();
     await expect(service.dismiss(['a'])).resolves.toBeUndefined();
-    await expect(service.markSeen(['a'])).resolves.toBeUndefined();
     await expect(service.reconcile({ deadPage: false })).resolves.toBeUndefined();
   });
 });
@@ -689,6 +835,7 @@ describe('a settle interleaved with a sync (R115, O37)', () => {
     ).flat(),
   ).flat();
 
+  // Guarantee: lock ordering
   it('loses neither the sync nor the settle at any interleaving', async () => {
     const results = await Promise.all(
       cases.map(async ([startAfter, fetchLatency, updateLatency]) => ({
@@ -708,6 +855,7 @@ describe('a settle interleaved with a sync (R115, O37)', () => {
 });
 
 describe('lock use', () => {
+  // Guarantee: lock ordering
   it('does not hold the lock during the request', async () => {
     const client = changeClient();
     const lock = createLock();
@@ -728,13 +876,15 @@ describe('a settle interleaved with clearToken and saveToken (R115)', () => {
   const NEW_ALIASES = [alias('n1'), alias('n2')];
 
   /**
-   * A change of alias `a` (it succeeds or fails at the server) and, `afterTurns` event-loop
-   * turns later, a call of the real connection service, on one store whose every access yields.
+   * A change of alias `a` (it succeeds or fails at the server), with or without a second one
+   * waiting behind it, and, `afterTurns` event-loop turns later, a call of the real connection
+   * service, on one store whose every access yields.
    */
   async function run(
     lock: Lock,
     afterTurns: number,
     outcome: 'updated' | 'rejected',
+    waiting: boolean,
     call: (service: ReturnType<typeof createConnectionService>) => Promise<void>,
   ) {
     const memory = createMemoryStore({
@@ -756,44 +906,52 @@ describe('a settle interleaved with clearToken and saveToken (R115)', () => {
       kind: 'note',
       patch: { description: 'typed just before' },
     });
+    const next = waiting ? changes.apply(disable('a')) : Promise.resolve();
     await ticks(afterTurns);
-    await Promise.all([change, call(connection)]);
+    await Promise.all([change, next, call(connection)]);
     return memory;
   }
 
-  const cases = Array.from({ length: 40 }, (_, afterTurns) => afterTurns);
+  const cases = Array.from({ length: 40 }, (_, afterTurns) =>
+    (['updated', 'rejected'] as const).flatMap((outcome) =>
+      [false, true].map((waiting) => [afterTurns, outcome, waiting] as const),
+    ),
+  ).flat();
+  const caseName = (afterTurns: number, outcome: string, waiting: boolean) =>
+    `${afterTurns} ${outcome}${waiting ? ' with one waiting' : ''}`;
 
+  // Guarantee: lock ordering
   it('leaves nothing of the old account after clearToken, at any interleaving', async () => {
     const results = await Promise.all(
-      cases.flatMap((afterTurns) =>
-        (['updated', 'rejected'] as const).map(async (outcome) => {
-          const memory = await run(createLock(), afterTurns, outcome, (service) =>
-            service.clearToken(),
-          );
-          return { label: `${afterTurns} ${outcome}`, left: Object.keys(memory.dump()).toSorted() };
-        }),
-      ),
+      cases.map(async ([afterTurns, outcome, waiting]) => {
+        const memory = await run(createLock(), afterTurns, outcome, waiting, (service) =>
+          service.clearToken(),
+        );
+        return {
+          label: caseName(afterTurns, outcome, waiting),
+          left: Object.keys(memory.dump()).toSorted(),
+        };
+      }),
     );
     for (const { label, left } of results) {
       expect({ label, left }).toEqual({ label, left: [KEYS.connection] });
     }
   });
 
+  // Guarantee: lock ordering
   it('keeps the new account’s aliases after saveToken, at any interleaving', async () => {
     const results = await Promise.all(
-      cases.flatMap((afterTurns) =>
-        (['updated', 'rejected'] as const).map(async (outcome) => {
-          const memory = await run(createLock(), afterTurns, outcome, (service) =>
-            service.saveToken(NEW_TOKEN),
-          );
-          return {
-            label: `${afterTurns} ${outcome}`,
-            aliases: await memory.get(KEYS.aliases),
-            changes: await memory.get(KEYS.changes),
-            token: await memory.get(KEYS.token),
-          };
-        }),
-      ),
+      cases.map(async ([afterTurns, outcome, waiting]) => {
+        const memory = await run(createLock(), afterTurns, outcome, waiting, (service) =>
+          service.saveToken(NEW_TOKEN),
+        );
+        return {
+          label: caseName(afterTurns, outcome, waiting),
+          aliases: await memory.get(KEYS.aliases),
+          changes: await memory.get(KEYS.changes),
+          token: await memory.get(KEYS.token),
+        };
+      }),
     );
     for (const { label, ...seen } of results) {
       expect({ label, ...seen }).toEqual({

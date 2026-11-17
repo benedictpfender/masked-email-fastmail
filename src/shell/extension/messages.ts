@@ -28,12 +28,6 @@ export interface DismissMessage {
   ids: string[];
 }
 
-/** Mark that failure records were shown. */
-export interface SeenMessage {
-  type: 'changes/seen';
-  ids: string[];
-}
-
 /** Request to save a site's icon (R135). The source is untrusted: never log it. */
 export interface IconMessage {
   type: 'icons/save';
@@ -46,7 +40,6 @@ export type Message =
   | CreateMessage
   | ChangeMessage
   | DismissMessage
-  | SeenMessage
   | IconMessage;
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -98,7 +91,6 @@ function isMessage(value: unknown): value is Message {
       );
     }
     case 'changes/dismiss':
-    case 'changes/seen':
       return isStringList(value['ids']);
     case 'icons/save':
       // Exactly `type`, `key` and `favIconUrl`, nothing else (R136).

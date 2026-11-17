@@ -40,10 +40,7 @@ export interface PlatformOptions {
   records?: ChangeRecords;
   /** The current tab's origin; `null` (the default) means no site. */
   origin?: string | null;
-  /**
-   * Makes `markSeen` and `dismiss` write the store the way the real background does (R121): a
-   * seen flag on a failed record, and the record removed.
-   */
+  /** Makes `dismiss` remove the failed records from the store, as the real background does. */
   background?: boolean | undefined;
   /** The current tab's icon (a `data:` URL, or any other string the tab reports). */
   favIconUrl?: string | null;
@@ -85,7 +82,6 @@ export function makePlatform(options: PlatformOptions = {}) {
   };
   const saveIcon = vi.fn<IconCommands['save']>(() => Promise.resolve());
   const calls: Call[] = [];
-  const markedAt: { ids: readonly string[]; at: number }[] = [];
   async function storedRecords(): Promise<ChangeRecords> {
     return (await storage.get<ChangeRecords>(KEYS.changes)) ?? {};
   }
@@ -100,16 +96,6 @@ export function makePlatform(options: PlatformOptions = {}) {
     const next = { ...(await storedRecords()) };
     for (const id of ids) {
       if (next[id]?.status === 'failed') delete next[id];
-    }
-    await storage.set({ [KEYS.changes]: next });
-  });
-  const markSeen = vi.fn<(ids: readonly string[]) => Promise<void>>(async (ids) => {
-    markedAt.push({ ids, at: performance.now() });
-    if (!background) return;
-    const next = { ...(await storedRecords()) };
-    for (const id of ids) {
-      const record = next[id];
-      if (record?.status === 'failed') next[id] = { ...record, seen: true };
     }
     await storage.set({ [KEYS.changes]: next });
   });
@@ -131,7 +117,7 @@ export function makePlatform(options: PlatformOptions = {}) {
           alias: makeAlias({ id: 'created.q1w2e', forDomain: args.forDomain ?? '' }),
         }),
     },
-    changes: { apply, dismiss, markSeen },
+    changes: { apply, dismiss },
     icons: { save: saveIcon },
   };
   return {
@@ -139,8 +125,6 @@ export function makePlatform(options: PlatformOptions = {}) {
     storage,
     calls,
     apply,
-    markSeen,
-    markedAt,
     dismiss,
     saveIcon,
     settledReads,

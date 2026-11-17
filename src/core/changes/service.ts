@@ -5,9 +5,8 @@ import type { Lock } from '../lock';
 import type { KeyValueStore } from '../platform';
 import type { MaskedEmail } from '../types';
 import { applyPatch } from './display';
-import { createAliasQueues } from './queues';
 import { reconcileRecords } from './reconcile';
-import type { ChangePatch, ChangeRecords, ChangeRequest } from './types';
+import type { ChangePatch, ChangeRecord, ChangeRecords, ChangeRequest } from './types';
 
 export interface ChangeService {
   /**
@@ -17,8 +16,6 @@ export interface ChangeService {
   apply(request: ChangeRequest): Promise<void>;
   /** Removes the `failed` records of these aliases; a `pending` record is never removed. */
   dismiss(ids: readonly string[]): Promise<void>;
-  /** Marks the `failed` records of these aliases as seen; a `pending` record is never marked. */
-  markSeen(ids: readonly string[]): Promise<void>;
   /** Settles the records against the cache (R106). `deadPage` is true only at background start. */
   reconcile(options: { deadPage: boolean }): Promise<void>;
   /** Whether any record is `pending`. */
@@ -26,8 +23,8 @@ export interface ChangeService {
 }
 
 /** Newer values replace older ones per field; the kind is the newer request's (R116). */
-function mergeRequests(waiting: ChangeRequest, incoming: ChangeRequest): ChangeRequest {
-  const patch: ChangePatch = { ...waiting.patch };
+function mergeRequests(older: ChangeRequest, incoming: ChangeRequest): ChangeRequest {
+  const patch: ChangePatch = { ...older.patch };
   if (incoming.patch.state !== undefined) patch.state = incoming.patch.state;
   if (incoming.patch.description !== undefined) patch.description = incoming.patch.description;
   return { id: incoming.id, kind: incoming.kind, patch };
@@ -49,27 +46,74 @@ export function createChangeService(deps: {
     return stored !== undefined && typeof stored === 'object' ? stored : {};
   }
 
-  /** Locked: writes the `pending` record. Returns the token the job runs with, or null when it must not run. */
-  function begin(request: ChangeRequest): Promise<string | null> {
-    return lock.run(async () => {
-      const token = await store.get<string>(KEYS.token);
-      if (token === undefined || token === '') return null;
-      const aliases = await store.get<MaskedEmail[]>(KEYS.aliases);
-      if (!Array.isArray(aliases) || !aliases.some((item) => item.id === request.id)) return null;
-      const records = await readRecords();
-      await store.set({
-        [KEYS.changes]: {
-          ...records,
-          [request.id]: {
-            kind: request.kind,
-            patch: request.patch,
-            status: 'pending',
-            at: now(),
-          },
-        },
+  /** A request waiting behind its alias's running one; `finish` resolves its callers. */
+  interface Waiting {
+    request: ChangeRequest;
+    done: Promise<void>;
+    finish: () => void;
+  }
+
+  /**
+   * Each alias with a job in flight (R116): one running request, the token it is sent with,
+   * and at most one waiting request. Read and changed only while holding the lock, so it
+   * always agrees with the stored record.
+   */
+  const jobs = new Map<
+    string,
+    { token: string; running: ChangeRequest; waiting: Waiting | null }
+  >();
+
+  const recordOf = (request: ChangeRequest, status: 'pending' | 'failed') => ({
+    kind: request.kind,
+    patch: request.patch,
+    status,
+    at: now(),
+  });
+
+  async function apply(request: ChangeRequest): Promise<void> {
+    let token: string | null = null;
+    let wait: Promise<void> | null = null;
+    try {
+      await lock.run(async () => {
+        const stored = await store.get<string>(KEYS.token);
+        if (stored === undefined || stored === '') return;
+        const aliases = await store.get<MaskedEmail[]>(KEYS.aliases);
+        if (!Array.isArray(aliases) || !aliases.some((item) => item.id === request.id)) return;
+        const entry = jobs.get(request.id);
+        // The record is the alias's desired state: the running, waiting and new patches (R176).
+        // A running request sent with an earlier token belongs to the old account, so it is left out.
+        const desired = [
+          entry?.token === stored ? entry.running : undefined,
+          entry?.waiting?.request,
+          request,
+        ]
+          .filter((item) => item !== undefined)
+          .reduce(mergeRequests);
+        const records = await readRecords();
+        await store.set({
+          [KEYS.changes]: { ...records, [request.id]: recordOf(desired, 'pending') },
+        });
+        if (!entry) {
+          jobs.set(request.id, { token: stored, running: request, waiting: null });
+          token = stored;
+        } else if (entry.waiting) {
+          entry.waiting.request = mergeRequests(entry.waiting.request, request);
+          wait = entry.waiting.done;
+        } else {
+          let finish!: () => void;
+          const done = new Promise<void>((resolve) => {
+            finish = resolve;
+          });
+          entry.waiting = { request, done, finish };
+          wait = done;
+        }
       });
-      return token;
-    });
+    } catch {
+      // The service never throws; a storage failure leaves the row as the cache has it.
+      return;
+    }
+    if (wait !== null) return wait;
+    if (token !== null) await run(token, request);
   }
 
   /** Unlocked: the request. True only when Fastmail applied the patch. */
@@ -89,63 +133,89 @@ export function createChangeService(deps: {
     }
   }
 
+  /** The alias's waiting request and the token it is sent with next. */
+  interface Next {
+    waiting: Waiting;
+    token: string;
+  }
+
   /**
-   * Locked: one `store.set` for the outcome (R103). Returns false when the token changed and
-   * nothing was written.
+   * Locked: one `store.set` for the outcome (R103, R176). A waiting request becomes the record
+   * and the next to run, with the token stored now; otherwise the alias's jobs end and any
+   * waiting caller is released. With the token changed it writes nothing unless a waiting
+   * request continues or the alias still has a record.
    */
-  function settle(token: string, request: ChangeRequest, updated: boolean): Promise<boolean> {
+  function settle(
+    token: string,
+    request: ChangeRequest,
+    updated: boolean,
+  ): Promise<{ failed: boolean; next: Next | null }> {
     return lock.run(async () => {
-      if ((await store.get<string>(KEYS.token)) !== token) return false;
-      const records = await readRecords();
-      if (updated) {
-        const { [request.id]: _done, ...rest } = records;
+      const entry = jobs.get(request.id);
+      const waiting = entry?.waiting ?? null;
+      let next: Next | null = null;
+      try {
+        const current = await store.get<string>(KEYS.token);
+        // With the token changed, the running request's outcome belongs to the old account.
+        const same = current === token;
+        if (!same && !waiting) return { failed: false, next };
+        const stored = await readRecords();
+        const { [request.id]: _settled, ...others } = stored;
         const aliases = await store.get<MaskedEmail[]>(KEYS.aliases);
         const cached = Array.isArray(aliases) ? aliases : [];
         const present = cached.some((item) => item.id === request.id);
-        await store.set({
-          ...(present && {
-            [KEYS.aliases]: cached.map((item) =>
-              item.id === request.id ? applyPatch(item, request.patch) : item,
-            ),
-          }),
-          [KEYS.changes]: rest,
-        });
-      } else {
-        await store.set({
-          [KEYS.changes]: {
-            ...records,
-            [request.id]: {
-              kind: request.kind,
-              patch: request.patch,
-              status: 'failed',
-              at: now(),
-            },
-          },
-        });
+        // The outcomes: the request landed in this account's cache; the alias's waiting request
+        // continues; the request failed with nothing waiting.
+        const landed = same && updated && present;
+        const continues = waiting !== null && present && current !== undefined && current !== '';
+        const failedAlone = same && !updated && !waiting;
+        // With the token changed and the record gone, there is nothing to write (R115).
+        if (!continues && !same && !(request.id in stored)) return { failed: false, next };
+        let record: ChangeRecord | null = null;
+        if (continues) record = recordOf(waiting.request, 'pending');
+        else if (failedAlone) record = recordOf(request, 'failed');
+        const changes = record ? { ...others, [request.id]: record } : others;
+        const rows = cached.map((item) =>
+          item.id === request.id ? applyPatch(item, request.patch) : item,
+        );
+        await store.set(
+          landed ? { [KEYS.aliases]: rows, [KEYS.changes]: changes } : { [KEYS.changes]: changes },
+        );
+        if (continues) next = { waiting, token: current };
+        return { failed: same && !updated, next };
+      } finally {
+        // Still under the lock, also when storage failed: the jobs move on together with the record.
+        if (entry && next) {
+          entry.token = next.token;
+          entry.running = next.waiting.request;
+          entry.waiting = null;
+        } else {
+          jobs.delete(request.id);
+          waiting?.finish();
+        }
       }
-      return true;
     });
   }
 
-  async function job(request: ChangeRequest): Promise<void> {
+  /** Sends one request and settles it, then starts the alias's waiting request, if any. */
+  async function run(token: string, request: ChangeRequest): Promise<void> {
+    const updated = await send(token, request);
+    let outcome: { failed: boolean; next: Next | null };
     try {
-      const token = await begin(request);
-      if (token === null) return;
-      const updated = await send(token, request);
-      const written = await settle(token, request, updated);
-      if (!updated && written) {
-        // A throw from onFailure is best effort and ends in the catch below; the record already shows the failure.
-        await onFailure?.();
-      }
+      outcome = await settle(token, request, updated);
     } catch {
-      // The service never throws; a storage failure leaves the row as the cache has it.
+      return;
     }
+    if (outcome.failed) {
+      try {
+        await onFailure?.();
+      } catch {
+        // Best effort; the record already shows the failure, or the waiting change.
+      }
+    }
+    const { next } = outcome;
+    if (next) void run(next.token, next.waiting.request).then(next.waiting.finish);
   }
-
-  const queues = createAliasQueues<ChangeRequest>({
-    merge: mergeRequests,
-    run: (_id, request) => job(request),
-  });
 
   async function dismiss(ids: readonly string[]): Promise<void> {
     try {
@@ -156,27 +226,6 @@ export function createChangeService(deps: {
         for (const [id, record] of Object.entries(records)) {
           if (record.status === 'failed' && ids.includes(id)) changed = true;
           else next[id] = record;
-        }
-        if (changed) await store.set({ [KEYS.changes]: next });
-      });
-    } catch {
-      // Best effort.
-    }
-  }
-
-  async function markSeen(ids: readonly string[]): Promise<void> {
-    try {
-      await lock.run(async () => {
-        const records = await readRecords();
-        const next: ChangeRecords = {};
-        let changed = false;
-        for (const [id, record] of Object.entries(records)) {
-          if (record.status === 'failed' && record.seen !== true && ids.includes(id)) {
-            next[id] = { ...record, seen: true };
-            changed = true;
-          } else {
-            next[id] = record;
-          }
         }
         if (changed) await store.set({ [KEYS.changes]: next });
       });
@@ -208,9 +257,8 @@ export function createChangeService(deps: {
   }
 
   return {
-    apply: (request) => queues.submit(request.id, request),
+    apply,
     dismiss,
-    markSeen,
     reconcile,
     hasPending,
   };

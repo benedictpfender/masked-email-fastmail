@@ -2,12 +2,13 @@ import { useState, type CSSProperties } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import type { RowState } from '../../core/changes/display';
 import { CONFIRM_TEXT } from '../../core/changes/wording';
 import { siteKey } from '../../core/site';
 import type { MaskedEmail } from '../../core/types';
 import { ignore, makeAlias } from '../testing/fixtures';
 import { makePng } from '../testing/makePng';
-import { AliasRow, type RowActions, type RowState } from './AliasRow';
+import { AliasRow, type RowActions } from './AliasRow';
 
 const NOW = new Date('2026-11-12T12:00:00Z');
 /** The alias of these tests: github.x7p2q, noted Receipts, last used a week before NOW. */

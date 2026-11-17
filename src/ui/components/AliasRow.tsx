@@ -4,6 +4,7 @@ import { highlight } from '../../core/list/search';
 import { formatDateTime, relativeLong, relativeShort } from '../../core/relativeTime';
 import { siteHost, tileLetterFromKey } from '../../core/site';
 import { tileColour } from '../../core/tile';
+import type { RowState } from '../../core/changes/display';
 import { CONFIRM_TEXT } from '../../core/changes/wording';
 import {
   BlockIcon,
@@ -19,20 +20,6 @@ import { RowNote } from './RowNote';
 import { SiteTile } from './SiteTile';
 import { UndoBar } from './UndoBar';
 import './AliasRow.css';
-
-/** What a row shows beyond the alias itself (R104, R107, R113); the hook computes it. */
-export interface RowState {
-  /** The Undo bar replaces the card. */
-  undo: boolean;
-  /** The "Still getting mail" confirmation is open. */
-  confirming: boolean;
-  /** The strip's wording, or null for no strip. */
-  failure: string | null;
-  /** The failure bar's Show brought this row into view: ring it until it is used (R124). */
-  outlined: boolean;
-  /** Counts the Shows of this row while it is outlined, so a repeated Show scrolls and focuses again. */
-  showSeq: number;
-}
 
 /**
  * Everything a row can do. One stable object (not a closure per render) so `memo` can skip rows
@@ -55,7 +42,8 @@ export interface RowActions {
   onFadeEnd: (id: string) => void;
 }
 
-interface AliasRowProps {
+// A type, not an interface, so `sameProps` can read it as a plain record.
+type AliasRowProps = {
   alias: MaskedEmail;
   now: Date;
   /** Normalised search query; highlights matches in the note (R25). */
@@ -75,7 +63,7 @@ interface AliasRowProps {
   siteKey: string | null;
   /** The saved icon of the alias's site (R141), or null; never set for a row with no site (R142). */
   icon: string | null;
-}
+};
 
 function lowerFirst(text: string): string {
   return text.charAt(0).toLowerCase() + text.slice(1);
@@ -105,6 +93,25 @@ function DetailLine({
       <span className="alias-row__line-icon">{icon}</span>
       {children}
     </div>
+  );
+}
+
+function sameRow(a: RowState, b: RowState): boolean {
+  return (
+    a.undo === b.undo &&
+    a.confirming === b.confirming &&
+    a.failure === b.failure &&
+    a.outlined === b.outlined &&
+    a.showSeq === b.showSeq
+  );
+}
+
+/** `row` is a fresh object on every list render, so it is compared field by field (O40). */
+function sameProps(prev: AliasRowProps, next: AliasRowProps): boolean {
+  const before: Readonly<Record<string, unknown>> = prev;
+  const after: Readonly<Record<string, unknown>> = next;
+  return Object.keys(after).every((key) =>
+    key === 'row' ? sameRow(prev.row, next.row) : Object.is(before[key], after[key]),
   );
 }
 
@@ -422,4 +429,4 @@ export const AliasRow = memo(function AliasRow({
       </div>
     </li>
   );
-});
+}, sameProps);

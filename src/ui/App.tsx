@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { describeConnection } from '../core/connection/presentation';
 import {
   DEFAULT_ADDRESS_DOMAIN,
@@ -7,6 +7,7 @@ import {
   KEYS,
   type ConnectionState,
 } from '../core/connection/state';
+import { failureBar } from '../core/changes/display';
 import type { ChangeRecords } from '../core/changes/types';
 import type { CreateArgs, MaskedEmail } from '../core/types';
 import { AliasList } from './components/AliasList';
@@ -17,7 +18,6 @@ import { FunnelMenu } from './components/FunnelMenu';
 import { SearchField } from './components/SearchField';
 import { Settings } from './components/Settings';
 import { useCreate } from './hooks/useCreate';
-import { useFailureNotices } from './hooks/useFailureNotices';
 import { useListView } from './hooks/useListView';
 import { useNow } from './hooks/useNow';
 import { useRowActions } from './hooks/useRowActions';
@@ -35,15 +35,9 @@ const NO_CHANGES: ChangeRecords = {};
 const STALE_AFTER_MS = 60_000;
 const AUTO_RETRY_MS = 30_000;
 const JUST_SYNCED_MS = 2_500;
-const NO_VISIBLE: ReadonlyMap<string, boolean> = new Map();
 const BAR_TITLE = 'Fastmail didn’t accept the change. Show it to try again.';
 
-interface AppProps {
-  /** Tests only: the dwell before an on-screen failure strip counts as seen (default 9 s). */
-  seenAfterMs?: number | undefined;
-}
-
-export function App({ seenAfterMs }: AppProps = {}) {
+export function App() {
   const platform = usePlatform();
   const now = useNow();
   // First among the stored reads: the icons are the largest value, so their read starts first.
@@ -64,7 +58,18 @@ export function App({ seenAfterMs }: AppProps = {}) {
     KEYS.changes,
     NO_CHANGES,
   );
-  const rows = useRowActions({ aliases, records: changes, recordsLoaded: changesLoaded });
+  // Wait for everything the first paint depends on, so the list never flashes "No aliases yet"
+  // over a populated cache, shows the default sort and then jumps, or switches to the site groups.
+  // The address domain is part of it: the Create button label shows it.
+  // A marker waiting to be pinned holds the first paint too, so Just created never appears a frame late.
+  const [view, setView] = useState<View | null>(null);
+  // A failed record counts as shown only while the list is up, never in Settings (O60).
+  const rows = useRowActions({
+    aliases,
+    records: changes,
+    recordsLoaded: changesLoaded,
+    active: view === 'list',
+  });
   // The list shows the cache with the overlay applied; held rows stay until the view changes (R108).
   const list = useListView(rows.aliases, null, {
     heldIds: rows.held,
@@ -75,11 +80,6 @@ export function App({ seenAfterMs }: AppProps = {}) {
   // An alias created while no popup was waiting is pinned on the next open, not copied (O27, R96).
   const unseen = useUnseenCreate(aliases, showCreated);
   const { drop: dropUnseen } = unseen;
-  // Wait for everything the first paint depends on, so the list never flashes "No aliases yet"
-  // over a populated cache, shows the default sort and then jumps, or switches to the site groups.
-  // The address domain is part of it: the Create button label shows it.
-  // A marker waiting to be pinned holds the first paint too, so Just created never appears a frame late.
-  const [view, setView] = useState<View | null>(null);
   const loaded =
     connectionLoaded &&
     aliasesLoaded &&
@@ -199,28 +199,35 @@ export function App({ seenAfterMs }: AppProps = {}) {
 
   const nowDate = useMemo(() => new Date(now), [now]);
 
-  // Which failure strips are on screen, as the list's observer reports them (R122).
-  const [stripVisible, setStripVisible] = useState(NO_VISIBLE);
-  const onStripVisibility = useCallback((next: ReadonlyMap<string, boolean>) => {
-    setStripVisible((current) => (current.size === 0 && next.size === 0 ? current : next));
-  }, []);
-  const notices = useFailureNotices({
-    aliases,
-    records: changes,
-    suppressed: rows.suppressed,
-    view: list.view,
-    rowState: rows.rowState,
-    visible: stripVisible,
-    active: view === 'list',
-    keepRef: rows.keepRef,
-    seenAfterMs,
-  });
+  // The failure bar lists the copies whose row is not rendered (R123, O60). A failure in a bar
+  // that was closed, or that ran out, does not return to the bar (R177).
+  const { state: rowsState, keepRef } = rows;
+  const { view: listView, collapsed } = list;
+  const [closed, setClosed] = useState<readonly string[]>([]);
+  const bar = useMemo(
+    () =>
+      failureBar({
+        state: rowsState,
+        records: changes,
+        aliases,
+        view: listView,
+        collapsed,
+        closed,
+      }),
+    [rowsState, changes, aliases, listView, collapsed, closed],
+  );
+  // A layout effect, so a view change never reads a bar older than the last commit (R177).
+  useLayoutEffect(() => {
+    keepRef.current = bar?.ids ?? [];
+  }, [bar, keepRef]);
+  const onBarClose = useCallback(() => {
+    if (bar !== null) setClosed((current) => [...current, ...bar.keys]);
+  }, [bar]);
 
-  const { bar } = notices;
   const { showRow } = rows;
   const { showAll } = list;
-  // Show takes the user to the oldest failure the bar owes (R124). It is not a view change, so no
-  // failed record is dismissed; the target is then rendered and the bar is owed the rest.
+  // Show takes the user to the oldest failure the bar lists (R124). It is not a view change, so
+  // every copy stays; the target is then rendered and the bar lists the rest.
   const onShow = useCallback(() => {
     const [first] = bar?.ids ?? [];
     if (first === undefined) return;
@@ -283,10 +290,8 @@ export function App({ seenAfterMs }: AppProps = {}) {
           onToggleSortMenu={list.toggleMenuFromChip}
           sortChipRef={list.chipRef}
           rowState={rows.rowState}
-          hasFailures={rows.hasFailures}
           actions={rows.actions}
           searchRef={searchRef}
-          onStripVisibility={onStripVisibility}
         />
       </main>
       {/* Copy announcements live here, not in the rows: two persistent regions, like the footer's. */}
@@ -304,11 +309,11 @@ export function App({ seenAfterMs }: AppProps = {}) {
       {bar !== null && (
         <FailureBar
           // A changed set of failures is a new bar with a fresh timer (R123).
-          key={bar.key}
+          key={bar.keys.join('|')}
           text={bar.text}
           title={BAR_TITLE}
           onShow={onShow}
-          onClose={notices.onBarClose}
+          onClose={onBarClose}
         />
       )}
       <Footer

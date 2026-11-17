@@ -86,8 +86,6 @@ export default defineBackground({
           return quiet(ready.then(() => changes.apply(message.request)));
         case 'changes/dismiss':
           return quiet(ready.then(() => changes.dismiss(message.ids)));
-        case 'changes/seen':
-          return quiet(ready.then(() => changes.markSeen(message.ids)));
         // An icon needs no reconcile, so it waits only for startup.
         case 'icons/save':
           return quiet(started.then(() => icons.save(message.key, message.favIconUrl)));

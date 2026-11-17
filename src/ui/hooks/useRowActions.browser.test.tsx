@@ -41,6 +41,7 @@ async function setup(
         aliases: props?.aliases ?? [],
         records: props?.records ?? NO_RECORDS,
         recordsLoaded: props?.recordsLoaded ?? true,
+        active: true,
       }),
     { initialProps, wrapper: wrapperFor(fake.platform) },
   );
@@ -69,8 +70,12 @@ async function reply(hook: Setup, index: number, outcome: 'resolve' | 'reject' =
   });
 }
 
+const FAILED: ChangeRecords = {
+  a1: { kind: 'disable', patch: { state: 'disabled' }, status: 'failed', at: 1 },
+};
+
 describe('useRowActions overlay', () => {
-  it('shows the change at once and sends the request without its token', async () => {
+  it('a click shows the change at once and sends the request', async () => {
     const hook = await setup();
 
     await hook.act(() => {
@@ -85,26 +90,18 @@ describe('useRowActions overlay', () => {
     });
   });
 
-  it('drops the overlay when the background replies', async () => {
-    const hook = await setup();
+  it('brings the row and any strip back when the message cannot be delivered', async () => {
+    const hook = await setup([makeAlias()], FAILED);
+    expect(hook.result.current.rowState('a1').failure).toBe('Couldn’t disable');
     await hook.act(() => {
       hook.result.current.actions.onSwitch(aliasOf(hook));
     });
-
-    await reply(hook, 0);
-
-    expect(aliasOf(hook).state).toBe('enabled');
-  });
-
-  it('drops the overlay when the message cannot be delivered', async () => {
-    const hook = await setup();
-    await hook.act(() => {
-      hook.result.current.actions.onSwitch(aliasOf(hook));
-    });
+    expect(hook.result.current.rowState('a1').failure).toBeNull();
 
     await reply(hook, 0, 'reject');
 
     expect(aliasOf(hook).state).toBe('enabled');
+    expect(hook.result.current.rowState('a1').failure).toBe('Couldn’t disable');
   });
 
   it('sends two clicks in one tick from the same state, so each sees the other', async () => {
@@ -135,39 +132,49 @@ describe('useRowActions records', () => {
   });
 });
 
-describe('useRowActions on open (R121)', () => {
-  const SEEN: ChangeRecords = {
-    a1: { kind: 'disable', patch: { state: 'disabled' }, status: 'failed', at: 1, seen: true },
-    a2: { kind: 'delete', patch: { state: 'deleted' }, status: 'failed', at: 1 },
-  };
-
+describe('useRowActions failures (O60)', () => {
   // Guarantee: decode races
-  it('does nothing while the records are not loaded, then once when they are', async () => {
-    const hook = await setup([makeAlias()], SEEN, false);
+  it('shows and dismisses a failed record once when the records load late', async () => {
+    const hook = await setup([makeAlias()], FAILED, false);
     expect(hook.dismiss).not.toHaveBeenCalled();
+    expect(hook.result.current.rowState('a1').failure).toBeNull();
+
+    await hook.rerender({ aliases: [makeAlias()], records: FAILED, recordsLoaded: true });
+    expect(hook.dismiss).toHaveBeenCalledExactlyOnceWith(['a1']);
     expect(hook.result.current.rowState('a1').failure).toBe('Couldn’t disable');
 
-    await hook.rerender({ aliases: [makeAlias()], records: SEEN, recordsLoaded: true });
-    expect(hook.dismiss).toHaveBeenCalledExactlyOnceWith(['a1']);
-
-    // A failure that becomes seen later in this open stays until the next open.
-    await hook.rerender({
-      aliases: [makeAlias()],
-      records: {
-        ...SEEN,
-        a2: { kind: 'delete', patch: { state: 'deleted' }, status: 'failed', at: 1, seen: true },
-      },
-      recordsLoaded: true,
-    });
+    // The record is gone from storage, then read again before the dismiss lands: still one dismiss.
+    await hook.rerender({ aliases: [makeAlias()], records: NO_RECORDS, recordsLoaded: true });
+    await hook.rerender({ aliases: [makeAlias()], records: { ...FAILED }, recordsLoaded: true });
     expect(hook.dismiss).toHaveBeenCalledTimes(1);
-    expect(hook.result.current.rowState('a2').failure).toBe('Couldn’t delete');
+    expect(hook.result.current.rowState('a1').failure).toBe('Couldn’t disable');
+  });
+
+  // Guarantee: decode races
+  it('copies a failure that arrives before its reply only once the reply is in', async () => {
+    const hook = await setup();
+    await hook.act(() => {
+      hook.result.current.actions.onSwitch(aliasOf(hook));
+    });
+    await hook.rerender({ aliases: [makeAlias()], records: FAILED, recordsLoaded: true });
+    expect(hook.dismiss).not.toHaveBeenCalled();
+
+    await reply(hook, 0);
+    expect(hook.dismiss).toHaveBeenCalledExactlyOnceWith(['a1']);
+    expect(hook.result.current.rowState('a1').failure).toBe('Couldn’t disable');
   });
 
   // Guarantee: decode races
   it('dismisses once under StrictMode', async () => {
     const fake = makePlatform();
-    await renderHook(
-      () => useRowActions({ aliases: [makeAlias()], records: SEEN, recordsLoaded: true }),
+    const hook = await renderHook(
+      () =>
+        useRowActions({
+          aliases: [makeAlias()],
+          records: FAILED,
+          recordsLoaded: true,
+          active: true,
+        }),
       {
         wrapper: ({ children }: { children: ReactNode }) => (
           <StrictMode>
@@ -178,6 +185,7 @@ describe('useRowActions on open (R121)', () => {
     );
 
     expect(fake.dismiss).toHaveBeenCalledExactlyOnceWith(['a1']);
+    expect(hook.result.current.rowState('a1').failure).toBe('Couldn’t disable');
   });
 });
 
@@ -273,30 +281,13 @@ describe('useRowActions confirm and Undo bar wiring', () => {
   });
 });
 
-describe('useRowActions hasFailures', () => {
-  it('is true only while some record is failed', async () => {
-    const hook = await setup([makeAlias()], {
-      a1: { kind: 'disable', patch: { state: 'disabled' }, status: 'pending', at: 1 },
-    });
-    expect(hook.result.current.hasFailures).toBe(false);
-
-    await hook.rerender({
-      aliases: [makeAlias()],
-      records: { a1: { kind: 'disable', patch: { state: 'disabled' }, status: 'failed', at: 1 } },
-    });
-
-    expect(hook.result.current.hasFailures).toBe(true);
-  });
-});
-
 describe('useRowActions identity', () => {
-  it('keeps one actions object and one row state per row while its content is unchanged', async () => {
-    const hook = await setup([makeAlias(), makeAlias({ id: 'a2', email: 'a2@fastmail.com' })], {
-      a1: { kind: 'disable', patch: { state: 'disabled' }, status: 'failed', at: 1 },
-    });
+  it('keeps one actions object', async () => {
+    const hook = await setup(
+      [makeAlias(), makeAlias({ id: 'a2', email: 'a2@fastmail.com' })],
+      FAILED,
+    );
     const actions = hook.result.current.actions;
-    const failing = hook.result.current.rowState('a1');
-    const idle = hook.result.current.rowState('a2');
 
     await hook.act(() => {
       hook.result.current.actions.onSwitch(aliasOf(hook, 'a2'));
@@ -307,22 +298,19 @@ describe('useRowActions identity', () => {
     });
 
     expect(hook.result.current.actions).toBe(actions);
-    expect(hook.result.current.rowState('a1')).toBe(failing);
-    expect(hook.result.current.rowState('a2')).toBe(idle);
-  });
-
-  it('returns the cached aliases when no change applies', async () => {
-    const aliases = [makeAlias()];
-    const hook = await setup(aliases);
-
-    expect(hook.result.current.aliases).toBe(aliases);
   });
 
   // Guarantee: decode races
   it('runs under StrictMode and sends each request once', async () => {
     const fake = makePlatform();
     const hook = await renderHook(
-      () => useRowActions({ aliases: [makeAlias()], records: NO_RECORDS, recordsLoaded: true }),
+      () =>
+        useRowActions({
+          aliases: [makeAlias()],
+          records: NO_RECORDS,
+          recordsLoaded: true,
+          active: true,
+        }),
       {
         wrapper: ({ children }: { children: ReactNode }) => (
           <StrictMode>
@@ -438,7 +426,7 @@ function Popup({
   /** Overrides the 2.4 s `--t-row-fade` token. */
   fade?: string | undefined;
 }) {
-  const rows = useRowActions({ aliases, records, recordsLoaded: true });
+  const rows = useRowActions({ aliases, records, recordsLoaded: true, active: true });
   const list = useListView(rows.aliases, null, {
     heldIds: rows.held,
     onViewChange: rows.onViewChange,
