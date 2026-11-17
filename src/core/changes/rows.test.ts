@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { MaskedEmail } from '../types';
 import { alias } from '../testing/fixtures';
 import { initialRows, transition, type RowsEvent, type RowsResult, type RowsState } from './rows';
-import type { ChangeKind, ChangePatch, ChangeRecord, ChangeRecords } from './types';
+import type { ChangeKind, ChangePatch, ChangeRecord, ChangeRecords, ChangeRequest } from './types';
 
 const NOW = Date.parse('2026-11-12T12:00:00Z');
 const DAY = 24 * 60 * 60 * 1000;
@@ -51,100 +51,58 @@ const changed = (records: ChangeRecords, aliases: readonly MaskedEmail[]): RowsE
   aliases,
 });
 
-describe('switch', () => {
-  it.each([
-    ['enabled', 'disable', 'disabled'],
-    ['disabled', 'enable', 'enabled'],
-  ] as const)('sends from a %s row: %s, and shows %s at once', (from, kind, to) => {
-    const { state, request, dismiss } = run([sw('a', from)]);
-    expect(request).toEqual({ id: 'a', kind, patch: { state: to } });
-    expect(dismiss).toEqual([]);
-    expect(state.overlay).toEqual({ a: { state: to } });
-  });
+describe('an event that sends', () => {
+  const req = (kind: ChangeKind, patch: ChangePatch): ChangeRequest => ({ id: 'a', kind, patch });
+  const deleteA = req('delete', { state: 'deleted' });
+  const anyway: RowsEvent = { type: 'deleteAnyway', id: 'a', state: 'disabled' };
+  const confirming = run([del('a', 'disabled', RECENT)]).state;
+  const retryA: RowsEvent = { type: 'retry', id: 'a' };
+  const failedNote = withCopies({ a: failed('note', { description: 'x' }) });
+  const failedDelete = withCopies({ a: failed('delete', { state: 'deleted' }) });
 
-  it('holds the row', () => {
-    expect(run([sw('a', 'enabled')]).state.held).toEqual(['a']);
-  });
-
-  it.each(['deleted', 'pending'] as const)('is ignored on a %s row', (row) => {
-    const start = initialRows();
-    const result = transition(start, sw('a', row));
-    expect(result).toEqual({ state: start, request: null, dismiss: [] });
-    expect(result.state).toBe(start);
-  });
-
-  it('gives the overlay a new patch object on a second switch of the same alias', () => {
-    const first = run([sw('a', 'enabled')]).state;
-    const { state, request } = transition(first, sw('a', 'disabled'));
-    expect(request).toEqual({ id: 'a', kind: 'enable', patch: { state: 'enabled' } });
-    expect(state.overlay['a']).toEqual({ state: 'enabled' });
-    expect(state.overlay['a']).not.toBe(first.overlay['a']);
-    expect(state.held).toEqual(['a']);
-  });
-
-  it('gives different aliases their own overlay entries', () => {
-    const { state } = run([sw('a', 'enabled'), sw('b', 'disabled')]);
-    expect(state.overlay).toEqual({ a: { state: 'disabled' }, b: { state: 'enabled' } });
-    expect(state.held).toEqual(['a', 'b']);
-  });
-
-  it('keeps the failure copy, which the overlay then hides', () => {
-    const copy = failed('disable', { state: 'disabled' });
-    const { state } = run([sw('a', 'enabled')], withCopies({ a: copy }));
-    expect(state.shown).toEqual({ a: copy });
-  });
-});
-
-describe('delete', () => {
-  it('asks for confirmation for an alias with recent mail and sends nothing', () => {
-    const { state, request, dismiss } = run([del('a', 'enabled', RECENT)]);
-    expect(state.confirmId).toBe('a');
-    expect(request).toBeNull();
-    expect(dismiss).toEqual([]);
-    expect(state.overlay).toEqual({});
-    expect(state.undo).toEqual({});
-    expect(state.held).toEqual([]);
-  });
-
-  it.each([
-    ['does not parse', 'garbage'],
-    ['lies in the future', new Date(NOW + DAY).toISOString()],
-  ])('asks for an alias whose mail date %s', (_, date) => {
-    expect(run([del('a', 'enabled', date)]).state.confirmId).toBe('a');
-  });
-
-  it('deletes a quiet alias at once: request, overlay, undo state and hold', () => {
-    const { state, request } = run([del('a', 'enabled', OLD)]);
-    expect(request).toEqual({ id: 'a', kind: 'delete', patch: { state: 'deleted' } });
-    expect(state.overlay).toEqual({ a: { state: 'deleted' } });
-    expect(state.undo).toEqual({ a: 'enabled' });
+  it.each<[string, RowsEvent, ChangeRequest, RowsState?]>([
+    ['a switch of an enabled row', sw('a', 'enabled'), req('disable', { state: 'disabled' })],
+    ['a switch of a disabled row', sw('a', 'disabled'), req('enable', { state: 'enabled' })],
+    ['a delete of a row with old mail', del('a', 'enabled', OLD), deleteA],
+    ['a delete of a row with no mail', del('a', 'disabled', null), deleteA],
+    ['deleteAnyway', anyway, deleteA, confirming],
+    ['restore', { type: 'restore', id: 'a' }, req('restore', { state: 'enabled' })],
+    ['saveNote, trimmed', note('a', '  new ', 'old'), req('note', { description: 'new' })],
+    ['saveNote of a blank note', note('a', '   ', 'old'), req('note', { description: '' })],
+    ['retry, with the copy’s kind', retryA, req('note', { description: 'x' }), failedNote],
+    ['retry of a failed delete', retryA, deleteA, failedDelete],
+  ])('%s sends its request, shows it at once and holds the row', (_, event, sent, from) => {
+    const { state, ...rest } = transition(from ?? initialRows(), event);
+    expect(rest).toEqual({ request: sent, dismiss: [] });
+    expect(state.overlay).toEqual({ a: sent.patch });
     expect(state.held).toEqual(['a']);
     expect(state.confirmId).toBeNull();
   });
 
-  it('treats an alias with no mail as quiet', () => {
-    expect(run([del('a', 'enabled', null)]).request?.kind).toBe('delete');
+  it.each<[string, RowsEvent, RowsState['undo'], RowsState?]>([
+    ['a delete of an enabled row', del('a', 'enabled', OLD), { a: 'enabled' }],
+    ['a delete of a disabled row', del('a', 'disabled', null), { a: 'disabled' }],
+    ['deleteAnyway', anyway, { a: 'disabled' }, confirming],
+    ['a retried delete, which leaves it alone', retryA, {}, failedDelete],
+  ])('%s remembers the state to restore on Undo', (_, event, undo, from) => {
+    expect(transition(from ?? initialRows(), event).state.undo).toEqual(undo);
   });
+});
 
-  it('records disabled as the state to restore for a disabled alias', () => {
-    expect(run([del('a', 'disabled', null)]).state.undo).toEqual({ a: 'disabled' });
-  });
-
-  it.each(['deleted', 'pending'] as const)('is ignored on a %s row', (row) => {
-    const start = initialRows();
-    const result = transition(start, del('a', row, null));
-    expect(result.state).toBe(start);
-    expect(result.request).toBeNull();
+describe('delete', () => {
+  it.each([
+    ['had mail in the last 7 days', RECENT],
+    ['has a mail date that does not parse', 'garbage'],
+    ['has a mail date in the future', new Date(NOW + DAY).toISOString()],
+  ])('asks for confirmation and sends nothing for an alias that %s', (_, date) => {
+    const { state, request, dismiss } = run([del('a', 'enabled', date)]);
+    expect(state).toEqual({ ...initialRows(), confirmId: 'a' });
+    expect([request, dismiss]).toEqual([null, []]);
   });
 
   it('moves the confirmation to another alias', () => {
     const { state } = run([del('a', 'enabled', RECENT), del('b', 'enabled', RECENT)]);
     expect(state.confirmId).toBe('b');
-  });
-
-  it('keeps the same state when the confirmation is already open for that alias', () => {
-    const open = run([del('a', 'enabled', RECENT)]).state;
-    expect(transition(open, del('a', 'enabled', RECENT)).state).toBe(open);
   });
 });
 
@@ -154,36 +112,6 @@ describe('cancelDelete and deleteAnyway', () => {
     expect(state.confirmId).toBeNull();
     expect(request).toBeNull();
     expect(state.held).toEqual([]);
-  });
-
-  it('cancelDelete without a confirmation changes nothing', () => {
-    const start = initialRows();
-    expect(transition(start, { type: 'cancelDelete' }).state).toBe(start);
-  });
-
-  it('deleteAnyway sends delete, records the previous state, holds the row and closes the confirmation', () => {
-    const { state, request } = run([
-      del('a', 'disabled', RECENT),
-      { type: 'deleteAnyway', id: 'a', state: 'disabled' },
-    ]);
-    expect(request).toEqual({ id: 'a', kind: 'delete', patch: { state: 'deleted' } });
-    expect(state.undo).toEqual({ a: 'disabled' });
-    expect(state.held).toEqual(['a']);
-    expect(state.confirmId).toBeNull();
-    expect(state.overlay).toEqual({ a: { state: 'deleted' } });
-  });
-
-  it('deleteAnyway is ignored when that alias is not the one being confirmed', () => {
-    const start = initialRows();
-    const result = transition(start, { type: 'deleteAnyway', id: 'a', state: 'enabled' });
-    expect(result.state).toBe(start);
-    expect(result.request).toBeNull();
-    const other = run([
-      del('b', 'enabled', RECENT),
-      { type: 'deleteAnyway', id: 'a', state: 'enabled' },
-    ]);
-    expect(other.request).toBeNull();
-    expect(other.state.confirmId).toBe('b');
   });
 });
 
@@ -213,147 +141,131 @@ describe('the confirmation and the other events', () => {
   });
 });
 
-describe('the overlay while an older request for the alias is in flight (R104)', () => {
-  it('keeps the switch when a note is saved after it', () => {
-    const { state, request } = run([sw('a', 'enabled'), note('a', 'hello')]);
-    expect(request).toEqual({ id: 'a', kind: 'note', patch: { description: 'hello' } });
-    expect(state.overlay).toEqual({ a: { state: 'disabled', description: 'hello' } });
-  });
-
-  it('keeps the note when the switch is flipped after it', () => {
-    const { state, request } = run([note('a', 'hello'), sw('a', 'enabled')]);
-    expect(request).toEqual({ id: 'a', kind: 'disable', patch: { state: 'disabled' } });
-    expect(state.overlay).toEqual({ a: { description: 'hello', state: 'disabled' } });
-  });
-
-  it('lets the newer value win per field', () => {
-    const { state } = run([note('a', 'one'), sw('a', 'enabled'), note('a', 'two')]);
-    expect(state.overlay).toEqual({ a: { description: 'two', state: 'disabled' } });
-  });
-
-  it('keeps the merged entry when the reply to the older request arrives', () => {
-    const first = run([sw('a', 'enabled')]).state;
-    const second = transition(first, note('a', 'hello')).state;
-    const { state } = transition(second, { type: 'settled', id: 'a', patch: first.overlay['a']! });
-    expect(state.overlay).toEqual({ a: { state: 'disabled', description: 'hello' } });
-  });
-
-  it('drops the merged entry when the reply to the newest request arrives', () => {
-    const first = run([sw('a', 'enabled')]).state;
-    const second = transition(first, note('a', 'hello')).state;
-    const older = transition(second, { type: 'settled', id: 'a', patch: first.overlay['a']! });
-    const { state } = transition(older.state, {
-      type: 'settled',
-      id: 'a',
-      patch: second.overlay['a']!,
-    });
-    expect(state.overlay).toEqual({});
-  });
-
-  it('does not carry another alias’s patch over', () => {
-    const { state } = run([sw('a', 'enabled'), note('b', 'hello')]);
-    expect(state.overlay).toEqual({ a: { state: 'disabled' }, b: { description: 'hello' } });
-  });
-
-  it('shows the undone state, not the deleted one, after an undo of a delete in flight', () => {
-    const deleted = run([del('a', 'enabled', OLD)]).state;
-    const undone = transition(deleted, { type: 'undo', id: 'a' }).state;
-    const { state } = transition(undone, {
-      type: 'settled',
-      id: 'a',
-      patch: deleted.overlay['a']!,
-    });
-    expect(state.overlay).toEqual({ a: { state: 'enabled' } });
-  });
-
-  it('keeps a note saved before a delete and shows the row deleted', () => {
-    const { state } = run([note('a', 'hello'), del('a', 'enabled', OLD)]);
-    expect(state.overlay).toEqual({ a: { description: 'hello', state: 'deleted' } });
+describe('the overlay merges the requests in flight per field, the newest winning (R104)', () => {
+  it.each<[string, RowsEvent[], ChangeRequest, RowsState['overlay']]>([
+    [
+      'a note after a switch',
+      [sw('a', 'enabled'), note('a', 'hello')],
+      { id: 'a', kind: 'note', patch: { description: 'hello' } },
+      { a: { state: 'disabled', description: 'hello' } },
+    ],
+    [
+      'a switch after a note',
+      [note('a', 'hello'), sw('a', 'enabled')],
+      { id: 'a', kind: 'disable', patch: { state: 'disabled' } },
+      { a: { description: 'hello', state: 'disabled' } },
+    ],
+    [
+      'a second note after a switch',
+      [note('a', 'one'), sw('a', 'enabled'), note('a', 'two')],
+      { id: 'a', kind: 'note', patch: { description: 'two' } },
+      { a: { description: 'two', state: 'disabled' } },
+    ],
+    [
+      'a second switch',
+      [sw('a', 'enabled'), sw('a', 'disabled')],
+      { id: 'a', kind: 'enable', patch: { state: 'enabled' } },
+      { a: { state: 'enabled' } },
+    ],
+    [
+      'a delete after a note',
+      [note('a', 'hello'), del('a', 'enabled', OLD)],
+      { id: 'a', kind: 'delete', patch: { state: 'deleted' } },
+      { a: { description: 'hello', state: 'deleted' } },
+    ],
+    [
+      'an undo of a delete still in flight',
+      [del('a', 'disabled', OLD), { type: 'undo', id: 'a' }],
+      { id: 'a', kind: 'undo', patch: { state: 'disabled' } },
+      { a: { state: 'disabled' } },
+    ],
+    [
+      'a request for another alias',
+      [sw('a', 'enabled'), note('b', 'hello')],
+      { id: 'b', kind: 'note', patch: { description: 'hello' } },
+      { a: { state: 'disabled' }, b: { description: 'hello' } },
+    ],
+  ])('%s sends only its own patch', (_, events, request, overlay) => {
+    const result = run(events);
+    expect(result.request).toEqual(request);
+    expect(result.state.overlay).toEqual(overlay);
   });
 });
 
-describe('settled', () => {
-  it('drops the overlay entry when it is the patch that was sent', () => {
-    const sent = run([sw('a', 'enabled')]).state;
-    const { state, request, dismiss } = transition(sent, {
-      type: 'settled',
-      id: 'a',
-      patch: sent.overlay['a']!,
-    });
-    expect(state.overlay).toEqual({});
-    expect(request).toBeNull();
-    expect(dismiss).toEqual([]);
-  });
+describe('settled (R104, R178)', () => {
+  /** Applies `events`, then the reply to each send listed in `replies` (by index into `events`). */
+  function reply(events: RowsEvent[], replies: number[]): RowsResult {
+    const sent: RowsState[] = [];
+    let state = initialRows();
+    for (const event of events) {
+      state = transition(state, event).state;
+      sent.push(state);
+    }
+    let result = idle(state);
+    for (const index of replies) {
+      result = transition(result.state, {
+        type: 'settled',
+        id: 'a',
+        patch: sent[index]!.overlay['a']!,
+      });
+    }
+    return result;
+  }
 
-  it('keeps the row held after the reply', () => {
-    const sent = run([sw('a', 'enabled')]).state;
-    const { state } = transition(sent, { type: 'settled', id: 'a', patch: sent.overlay['a']! });
+  it.each<[string, RowsEvent[], number[], RowsState['overlay']]>([
+    ['drops the entry on the reply to the newest request', [sw('a', 'enabled')], [0], {}],
+    [
+      'keeps the merged entry on the reply to an older request',
+      [sw('a', 'enabled'), note('a', 'hello')],
+      [0],
+      { a: { state: 'disabled', description: 'hello' } },
+    ],
+    [
+      'drops the merged entry once the newest reply follows',
+      [sw('a', 'enabled'), note('a', 'hello')],
+      [0, 1],
+      {},
+    ],
+    [
+      'keeps the newer switch on the reply to the older one',
+      [sw('a', 'enabled'), sw('a', 'disabled')],
+      [0],
+      { a: { state: 'enabled' } },
+    ],
+    [
+      'keeps a third switch, equal to the first, on the first one’s reply',
+      [sw('a', 'enabled'), sw('a', 'disabled'), sw('a', 'enabled')],
+      [0],
+      { a: { state: 'disabled' } },
+    ],
+    [
+      'keeps the undo on the reply to the delete it undid',
+      [del('a', 'enabled', OLD), { type: 'undo', id: 'a' }],
+      [0],
+      { a: { state: 'enabled' } },
+    ],
+  ])('%s, and keeps the row held', (_, events, replies, overlay) => {
+    const { state, request, dismiss } = reply(events, replies);
+    expect(state.overlay).toEqual(overlay);
     expect(state.held).toEqual(['a']);
-  });
-
-  it('leaves the new entry when the older patch settles after a second switch', () => {
-    const first = run([sw('a', 'enabled')]).state;
-    const second = transition(first, sw('a', 'disabled')).state;
-    const { state } = transition(second, { type: 'settled', id: 'a', patch: first.overlay['a']! });
-    expect(state).toBe(second);
-    expect(state.overlay).toEqual({ a: { state: 'enabled' } });
-  });
-
-  it('compares the patch object, not its contents', () => {
-    const sent = run([sw('a', 'enabled')]).state;
-    const result = transition(sent, { type: 'settled', id: 'a', patch: { state: 'disabled' } });
-    expect(result.state).toBe(sent);
-  });
-
-  it('changes nothing for an alias with no entry', () => {
-    const start = initialRows();
-    expect(transition(start, { type: 'settled', id: 'a', patch: {} }).state).toBe(start);
+    expect([request, dismiss]).toEqual([null, []]);
   });
 });
 
 describe('undo', () => {
-  it('sends undo with the remembered state even while the delete is still queued', () => {
-    const deleted = run([del('a', 'disabled', OLD)]).state;
-    const { state, request } = transition(deleted, { type: 'undo', id: 'a' });
-    expect(request).toEqual({ id: 'a', kind: 'undo', patch: { state: 'disabled' } });
-    expect(state.overlay).toEqual({ a: { state: 'disabled' } });
-  });
-
   it('removes the bar at once but keeps the row held', () => {
     const { state } = run([del('a', 'enabled', OLD), { type: 'undo', id: 'a' }]);
     expect(state.undo).toEqual({});
     expect(state.held).toEqual(['a']);
   });
-
-  it('is ignored for an alias with no bar', () => {
-    const start = initialRows();
-    const result = transition(start, { type: 'undo', id: 'a' });
-    expect(result.state).toBe(start);
-    expect(result.request).toBeNull();
-  });
-
-  it('leaves the old delete reply from clearing the undo overlay', () => {
-    const deleted = run([del('a', 'enabled', OLD)]).state;
-    const undone = transition(deleted, { type: 'undo', id: 'a' }).state;
-    const { state } = transition(undone, {
-      type: 'settled',
-      id: 'a',
-      patch: deleted.overlay['a']!,
-    });
-    expect(state.overlay).toEqual({ a: { state: 'enabled' } });
-  });
 });
 
 describe('undoExpired', () => {
-  it('removes the bar and releases the row at once', () => {
+  it('removes the bar and releases the row at once, and keeps the delete still in flight', () => {
     const { state, request } = run([del('a', 'enabled', OLD), { type: 'undoExpired', id: 'a' }]);
     expect(state.undo).toEqual({});
     expect(state.held).toEqual([]);
     expect(request).toBeNull();
-  });
-
-  it('keeps the overlay for the delete still in flight', () => {
-    const { state } = run([del('a', 'enabled', OLD), { type: 'undoExpired', id: 'a' }]);
     expect(state.overlay).toEqual({ a: { state: 'deleted' } });
   });
 
@@ -365,77 +277,14 @@ describe('undoExpired', () => {
     ]);
     expect(state.held).toEqual(['b']);
   });
-
-  it('is ignored for an alias with no bar', () => {
-    const held = run([sw('a', 'enabled')]).state;
-    expect(transition(held, { type: 'undoExpired', id: 'a' }).state).toBe(held);
-  });
-});
-
-describe('restore', () => {
-  it('sends restore (enabled), shows it at once and holds the row', () => {
-    const { state, request } = run([{ type: 'restore', id: 'a' }]);
-    expect(request).toEqual({ id: 'a', kind: 'restore', patch: { state: 'enabled' } });
-    expect(state.overlay).toEqual({ a: { state: 'enabled' } });
-    expect(state.held).toEqual(['a']);
-  });
 });
 
 describe('saveNote', () => {
-  it('trims the value and sends it', () => {
-    const { state, request } = run([note('a', '  new note  ', 'old')]);
-    expect(request).toEqual({ id: 'a', kind: 'note', patch: { description: 'new note' } });
-    expect(state.overlay).toEqual({ a: { description: 'new note' } });
-    expect(state.held).toEqual(['a']);
-  });
-
-  it('sends nothing for an unchanged note', () => {
-    const start = initialRows();
-    const result = transition(start, note('a', 'same', 'same'));
-    expect(result).toEqual({ state: start, request: null, dismiss: [] });
-    expect(result.state).toBe(start);
-  });
-
   it.each([
     ['only whitespace differs', 'same', '  same '],
     ['the note to clear is already empty', '', '  '],
   ])('sends nothing when %s', (_, current, value) => {
     expect(run([note('a', value, current)]).request).toBeNull();
-  });
-
-  it('sends an empty note to clear it', () => {
-    const { request } = run([note('a', '   ', 'old')]);
-    expect(request).toEqual({ id: 'a', kind: 'note', patch: { description: '' } });
-  });
-});
-
-describe('retry', () => {
-  it('resends the copy’s kind and patch as a new request and holds the row', () => {
-    const from = withCopies({ a: failed('note', { description: 'x' }) });
-    const { state, request } = transition(from, { type: 'retry', id: 'a' });
-    expect(request).toEqual({ id: 'a', kind: 'note', patch: { description: 'x' } });
-    expect(state.overlay).toEqual({ a: { description: 'x' } });
-    expect(state.held).toEqual(['a']);
-  });
-
-  it('resends a failed delete without touching the Undo bar state', () => {
-    const from = withCopies({ a: failed('delete', { state: 'deleted' }) });
-    const { request, state } = transition(from, { type: 'retry', id: 'a' });
-    expect(request).toEqual({ id: 'a', kind: 'delete', patch: { state: 'deleted' } });
-    expect(state.undo).toEqual({});
-  });
-
-  it('keeps the copy, so the strip comes back if the retry cannot be delivered', () => {
-    const copy = failed('note', { description: 'x' });
-    const { state } = transition(withCopies({ a: copy }), { type: 'retry', id: 'a' });
-    expect(state.shown).toEqual({ a: copy });
-  });
-
-  it('is ignored without a copy', () => {
-    const start = withCopies({ b: failed('note', { description: 'x' }) });
-    const result = transition(start, { type: 'retry', id: 'a' });
-    expect(result.request).toBeNull();
-    expect(result.state).toBe(start);
   });
 });
 
@@ -454,28 +303,11 @@ describe('dismissFailure and rowUsed', () => {
       expect(request).toBeNull();
     },
   );
-
-  it.each(['dismissFailure', 'rowUsed'] as const)(
-    '%s on a row without a copy returns the same state',
-    (type) => {
-      const result = transition(copies, { type, id: 'zzz' });
-      expect(result).toEqual({ state: copies, request: null, dismiss: [] });
-      expect(result.state).toBe(copies);
-    },
-  );
 });
 
 describe('recordsChanged', () => {
   const a = alias('a');
   const b = alias('b');
-
-  it('copies a new failed record and dismisses it', () => {
-    const record = failed('disable', { state: 'disabled' });
-    const { state, request, dismiss } = transition(initialRows(), changed({ a: record }, [a]));
-    expect(state.shown).toEqual({ a: record });
-    expect(dismiss).toEqual(['a']);
-    expect(request).toBeNull();
-  });
 
   it('copies and dismisses every new failure at once, and no pending record', () => {
     const records = {
@@ -483,34 +315,23 @@ describe('recordsChanged', () => {
       b: failed('note', { description: 'x' }),
       c: pending('enable', { state: 'enabled' }),
     };
-    const { state, dismiss } = transition(initialRows(), changed(records, [a, b, alias('c')]));
-    expect(Object.keys(state.shown)).toEqual(['a', 'b']);
-    expect(dismiss).toEqual(['a', 'b']);
+    const result = transition(initialRows(), changed(records, [a, b, alias('c')]));
+    expect(result.state.shown).toEqual({ a: records.a, b: records.b });
+    expect([result.request, result.dismiss]).toEqual([null, ['a', 'b']]);
   });
 
-  it('ignores a record whose id@at it already holds', () => {
-    const record = failed('disable', { state: 'disabled' });
-    const from = withCopies({ a: record });
-    const result = transition(from, changed({ a: { ...record } }, [a]));
-    expect(result.state).toBe(from);
-    expect(result.dismiss).toEqual([]);
-  });
-
-  it('replaces the copy with a record of a new at and dismisses it again', () => {
-    const from = withCopies({ a: failed('disable', { state: 'disabled' }, 1) });
+  it.each<[string, RowsState]>([
+    ['replaces the alias’s copy', withCopies({ a: failed('disable', { state: 'disabled' }, 1) })],
+    [
+      'copies it after the older copy was dropped',
+      transition(withCopies({ a: failed('disable', { state: 'disabled' }, 1) }), {
+        type: 'dismissFailure',
+        id: 'a',
+      }).state,
+    ],
+  ])('a failure with a new at %s and dismisses it again', (_, from) => {
     const newer = failed('note', { description: 'x' }, 2);
     const { state, dismiss } = transition(from, changed({ a: newer }, [a]));
-    expect(state.shown).toEqual({ a: newer });
-    expect(dismiss).toEqual(['a']);
-  });
-
-  it('copies a new failure for the alias after its copy was dropped', () => {
-    const dropped = transition(withCopies({ a: failed('disable', { state: 'disabled' }, 3) }), {
-      type: 'dismissFailure',
-      id: 'a',
-    });
-    const newer = failed('disable', { state: 'disabled' }, 4);
-    const { state, dismiss } = transition(dropped.state, changed({ a: newer }, [a]));
     expect(state.shown).toEqual({ a: newer });
     expect(dismiss).toEqual(['a']);
   });
@@ -548,13 +369,6 @@ describe('recordsChanged', () => {
     expect(dismiss).toEqual(['a']);
   });
 
-  it('does not copy or dismiss a failure whose alias is not cached', () => {
-    const start = initialRows();
-    const result = transition(start, changed({ a: failed('disable', {}) }, [b]));
-    expect(result.state).toBe(start);
-    expect(result.dismiss).toEqual([]);
-  });
-
   it.each<[string, ChangeRecords, readonly MaskedEmail[]]>([
     [
       'a newer change for the alias is pending',
@@ -571,15 +385,6 @@ describe('recordsChanged', () => {
     const { state, dismiss } = transition(from, changed(records, aliases));
     expect(state.shown).toEqual({ b: from.shown['b'] });
     expect(dismiss).toEqual([]);
-  });
-
-  it('returns the same state object when nothing changes', () => {
-    const from = withCopies({ a: failed('disable', { state: 'disabled' }) });
-    const result = transition(from, changed({}, [a]));
-    expect(result).toEqual({ state: from, request: null, dismiss: [] });
-    expect(result.state).toBe(from);
-    const empty = initialRows();
-    expect(transition(empty, changed({}, [])).state).toBe(empty);
   });
 });
 
@@ -614,12 +419,6 @@ describe('viewChanged', () => {
     expect(state.overlay).toBe(busy.overlay);
     expect(state.showSeq).toBe(4);
   });
-
-  it('returns the same state object when there is nothing to release', () => {
-    const quiet = withCopies({ a: failed('disable', {}) }, run([sw('x', 'enabled')]).state);
-    const settled = { ...quiet, held: [] };
-    expect(transition(settled, { type: 'viewChanged', keep: ['a'] }).state).toBe(settled);
-  });
 });
 
 describe('showRow', () => {
@@ -642,9 +441,7 @@ describe('showRow', () => {
     expect(request).toBeNull();
     expect(dismiss).toEqual([]);
   });
-});
 
-describe('showRow repeated', () => {
   it('counts every Show, also for the row that is already outlined', () => {
     const first = transition(initialRows(), { type: 'showRow', id: 'a' }).state;
     const again = transition(first, { type: 'showRow', id: 'a' }).state;
@@ -663,11 +460,6 @@ describe('released', () => {
     expect(state.held).toEqual(['b']);
     expect(request).toBeNull();
     expect(dismiss).toEqual([]);
-  });
-
-  it('returns the same state object when the id is not held', () => {
-    const start = { ...initialRows(), held: ['b'] };
-    expect(transition(start, { type: 'released', id: 'a' }).state).toBe(start);
   });
 });
 
@@ -694,6 +486,71 @@ describe('outlined', () => {
     ['sent', sw('b', 'enabled')],
   ])('stays when another row is %s', (_, event) => {
     expect(transition(outlinedA, event).state.outlined).toBe('a');
+  });
+});
+
+describe('an event with nothing to do returns the same state', () => {
+  const confirming = run([del('a', 'enabled', RECENT)]).state;
+  const copied = withCopies({ a: failed('disable', { state: 'disabled' }) });
+  const quiet = {
+    ...withCopies({ a: failed('disable', {}) }, run([sw('x', 'enabled')]).state),
+    held: [],
+  };
+
+  it.each<[string, RowsState, RowsEvent]>([
+    ['a switch of a deleted row', initialRows(), sw('a', 'deleted')],
+    ['a switch of a pending row', initialRows(), sw('a', 'pending')],
+    ['a delete of a deleted row', initialRows(), del('a', 'deleted', null)],
+    ['a delete of a pending row', initialRows(), del('a', 'pending', null)],
+    ['a delete of the row already being confirmed', confirming, del('a', 'enabled', RECENT)],
+    ['cancelDelete without a confirmation', initialRows(), { type: 'cancelDelete' }],
+    [
+      'deleteAnyway without a confirmation',
+      initialRows(),
+      { type: 'deleteAnyway', id: 'a', state: 'enabled' },
+    ],
+    [
+      'deleteAnyway for another row than the confirmed one',
+      confirming,
+      { type: 'deleteAnyway', id: 'b', state: 'enabled' },
+    ],
+    ['undo without an Undo bar', initialRows(), { type: 'undo', id: 'a' }],
+    [
+      'undoExpired without an Undo bar',
+      run([sw('a', 'enabled')]).state,
+      { type: 'undoExpired', id: 'a' },
+    ],
+    ['saveNote of an unchanged note', initialRows(), note('a', 'same', 'same')],
+    ['retry without a copy', copied, { type: 'retry', id: 'b' }],
+    ['dismissFailure without a copy', copied, { type: 'dismissFailure', id: 'b' }],
+    ['rowUsed without a copy', copied, { type: 'rowUsed', id: 'b' }],
+    [
+      'settled for an alias with no overlay entry',
+      initialRows(),
+      { type: 'settled', id: 'a', patch: {} },
+    ],
+    [
+      'recordsChanged with a failure already copied',
+      copied,
+      changed({ a: { ...copied.shown['a']! } }, [alias('a')]),
+    ],
+    [
+      'recordsChanged with a failure whose alias is not cached',
+      initialRows(),
+      changed({ a: failed('disable', {}) }, [alias('b')]),
+    ],
+    ['recordsChanged with nothing to copy or drop', copied, changed({}, [alias('a')])],
+    ['recordsChanged with no records and no rows', initialRows(), changed({}, [])],
+    ['viewChanged with nothing to release', quiet, { type: 'viewChanged', keep: ['a'] }],
+    [
+      'released for a row that is not held',
+      { ...initialRows(), held: ['b'] },
+      { type: 'released', id: 'a' },
+    ],
+  ])('%s', (_, from, event) => {
+    const result = transition(from, event);
+    expect(result).toEqual(idle(from));
+    expect(result.state).toBe(from);
   });
 });
 
