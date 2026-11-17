@@ -199,22 +199,29 @@ export function App() {
 
   const nowDate = useMemo(() => new Date(now), [now]);
 
-  // The failure bar lists the copies whose row is not rendered (R123, O60). Closing it hides it
-  // until the set of failures changes.
+  // The failure bar lists the copies whose row is not rendered (R123, O60). A failure in a bar
+  // that was closed, or that ran out, does not return to the bar (R177).
   const { state: rowsState, keepRef } = rows;
   const { view: listView, collapsed } = list;
-  const listed = useMemo(
-    () => failureBar({ state: rowsState, records: changes, aliases, view: listView, collapsed }),
-    [rowsState, changes, aliases, listView, collapsed],
+  const [closed, setClosed] = useState<readonly string[]>([]);
+  const bar = useMemo(
+    () =>
+      failureBar({
+        state: rowsState,
+        records: changes,
+        aliases,
+        view: listView,
+        collapsed,
+        closed,
+      }),
+    [rowsState, changes, aliases, listView, collapsed, closed],
   );
-  const [closedKey, setClosedKey] = useState<string | null>(null);
-  const bar = listed !== null && listed.key !== closedKey ? listed : null;
   // A layout effect, so a view change never reads a bar older than the last commit (R128).
   useLayoutEffect(() => {
     keepRef.current = bar?.ids ?? [];
   }, [bar, keepRef]);
   const onBarClose = useCallback(() => {
-    if (bar !== null) setClosedKey(bar.key);
+    if (bar !== null) setClosed((current) => [...current, ...bar.keys]);
   }, [bar]);
 
   const { showRow } = rows;

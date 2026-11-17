@@ -189,6 +189,7 @@ describe('failureBar', () => {
     filter?: Filter;
     overlay?: RowsState['overlay'];
     collapsed?: { site: boolean; other: boolean };
+    closed?: readonly string[];
   }
 
   function bar(input: Input) {
@@ -207,6 +208,7 @@ describe('failureBar', () => {
       aliases,
       view,
       collapsed: input.collapsed ?? collapsedNone,
+      closed: input.closed ?? [],
     });
   }
 
@@ -251,6 +253,14 @@ describe('failureBar', () => {
     expect(
       bar({ shown: { a: failedRecord('disable'), b: failedRecord('note') }, ...extra })?.ids,
     ).toEqual(['b']);
+  });
+
+  it.each<[string, readonly string[], readonly string[]]>([
+    ['leaves out a copy whose id@at was in a closed bar', ['a@1'], ['b']],
+    ['lists a newer failure of an alias whose older one was closed', ['a@0'], ['a', 'b']],
+  ])('%s', (_, closed, ids) => {
+    const shown = { a: failedRecord('disable', 1), b: failedRecord('note', 2) };
+    expect(bar({ shown, closed })?.ids).toEqual(ids);
   });
 
   it('leaves out a copy whose alias is not cached', () => {

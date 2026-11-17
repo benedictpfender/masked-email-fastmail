@@ -1676,8 +1676,8 @@ An alias's change record holds its newest desired state, including a change wait
 
 #### R177 · Ruling
 
-The popup keeps its own copy of each failure it shows while the list is up and asks the background to remove the stored record at once; the same failure is never shown twice in one popup. The strip, the bar and Retry read the copy, which goes when the row is used or its strip dismissed, the view changes (except what the bar shows), the change lands, or a newer change for the alias is pending. A row that is not rendered (in a collapsed group, filtered or searched out, or Deleted under All) gets the bar, a row scrolled out of view counts as shown, and nothing counts as shown in Settings.
+The popup keeps its own copy of each failure it shows while the list is up and asks the background to remove the stored record at once; the same failure is never shown twice in one popup. The strip, the bar and Retry read the copy, which goes when the row is used or its strip dismissed, the view changes (except what the bar shows), the change lands, or a newer change for the alias is pending; a failure whose bar was closed or ran out does not return to the bar. A row that is not rendered (in a collapsed group, filtered or searched out, or Deleted under All) gets the bar, a row scrolled out of view counts as shown, and nothing counts as shown in Settings.
 
 #### R178 · Ruling
 
-The minimal overlay holds per alias the merged patch of the latest clicks and is cleared when the reply to the newest of them arrives, so a click that cannot be delivered shows nothing afterwards and brings the old strip back.
+The minimal overlay holds per alias the merged patch of the latest clicks and is cleared when the reply to the newest of them arrives, so a click that cannot be delivered leaves no change shown and brings back any strip the row had.

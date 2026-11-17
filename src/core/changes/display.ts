@@ -83,14 +83,17 @@ export interface FailureBar {
   /** The ids it lists, oldest `at` first. */
   ids: readonly string[];
   text: string;
+  /** The `id@at` of each listed failure, in the order of `ids`; closing the bar keeps them out of it (R177). */
+  keys: readonly string[];
   /** The ordered `id@at` list: a changed set of failures shows the bar again (R123). */
   key: string;
 }
 
 /**
- * The failure bar (R123, O60): the failure copies whose alias is cached, with no request in flight,
- * and whose row is not rendered: a row the filter or search leaves out, or one in a collapsed
- * group. A rendered row scrolled out of sight shows its strip, so it is not listed.
+ * The failure bar (R123, O60, R177): the failure copies whose alias is cached, with no request in
+ * flight, that were in no closed bar, and whose row is not rendered: a row the filter or search
+ * leaves out, or one in a collapsed group. A rendered row scrolled out of sight shows its strip,
+ * so it is not listed.
  */
 export function failureBar(input: {
   state: RowsState;
@@ -99,8 +102,10 @@ export function failureBar(input: {
   aliases: readonly MaskedEmail[];
   view: ListView;
   collapsed: { site: boolean; other: boolean };
+  /** The `id@at` keys of the failures in every bar the user closed or that ran out. */
+  closed: readonly string[];
 }): FailureBar | null {
-  const { state, records, aliases, view, collapsed } = input;
+  const { state, records, aliases, view, collapsed, closed } = input;
   const ids = Object.keys(state.shown);
   if (ids.length === 0) return null;
   const rendered = new Set<string>();
@@ -113,15 +118,24 @@ export function failureBar(input: {
   for (const id of ids) {
     const copy = state.shown[id]!;
     const alias = aliases.find((candidate) => candidate.id === id);
-    if (alias === undefined || inFlight(state, records, id) || rendered.has(id)) continue;
+    if (
+      alias === undefined ||
+      inFlight(state, records, id) ||
+      rendered.has(id) ||
+      closed.includes(`${id}@${copy.at}`)
+    ) {
+      continue;
+    }
     const address = alias.email.split('@')[0] ?? alias.email;
     listed.push({ id, at: copy.at, text: `${failureText(copy.kind)} ${address}` });
   }
   if (listed.length === 0) return null;
   listed.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const keys = listed.map((entry) => `${entry.id}@${entry.at}`);
   return {
     ids: listed.map((entry) => entry.id),
     text: listed.length === 1 ? listed[0]!.text : `${listed.length} changes didn’t save`,
-    key: listed.map((entry) => `${entry.id}@${entry.at}`).join('|'),
+    keys,
+    key: keys.join('|'),
   };
 }

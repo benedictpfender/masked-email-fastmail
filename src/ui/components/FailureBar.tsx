@@ -14,9 +14,9 @@ interface FailureBarProps {
 }
 
 /**
- * The red bar above the footer when failed changes are not on screen (handoff §7, R123). It fades
- * over `--t-failure-bar` and its animation's end closes it; the pointer moving over it restarts
- * the fade and keyboard focus inside holds it.
+ * The red bar above the footer for failures whose row is not rendered (handoff §7, R123, R177).
+ * It fades over `--t-failure-bar` and its animation's end closes it; the pointer moving over it
+ * restarts the fade and keyboard focus inside holds it.
  */
 export function FailureBar({ text, title, onShow, onClose }: FailureBarProps) {
   return (

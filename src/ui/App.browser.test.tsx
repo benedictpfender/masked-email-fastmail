@@ -11,6 +11,7 @@ import { inRow, makeAlias, makePlatform, rowOf } from './testing/fixtures';
 import { makePng } from './testing/makePng';
 
 const FIRST = 'github.x7p2q';
+const SECOND = 'github.k3m9z';
 
 function failed(kind: 'disable' | 'restore', at: number) {
   const state = kind === 'restore' ? 'enabled' : 'disabled';
@@ -145,7 +146,9 @@ describe('the failure bar in the popup (R123, O60)', () => {
     // The background wrote a second failure.
     await storage.set({ [KEYS.changes]: { 'github.k3m9z': failed('restore', 5) } });
 
-    await expect.poll(barText).toContain('2 changes didn’t save');
+    // The closed failure does not return to the bar: the new bar reads for the newcomer alone.
+    await expect.poll(barText).toContain(`Couldn’t restore ${SECOND}`);
+    expect(barText()).not.toContain('2 changes');
   });
 
   it('a view change removes the strips but keeps the failures the bar shows', async () => {
@@ -170,7 +173,6 @@ describe('the failure bar in the popup (R123, O60)', () => {
     expect(barText()).toContain(`Couldn’t restore ${FIRST}`);
   });
 
-  // Guarantee: decode races
   it('no bar and nothing dismissed in Settings; after Back the bar shows and the record is dismissed', async () => {
     const { storage, dismiss } = await renderApp({ aliases: twoDeleted(), records: {} });
     await userEvent.click(page.getByRole('button', { name: 'Settings' }));
@@ -196,7 +198,6 @@ describe('the failure bar in the popup (R123, O60)', () => {
     expect(dismiss).toHaveBeenCalledExactlyOnceWith(['github.x7p2q']);
   });
 
-  // Guarantee: decode races
   it('a failure recorded while the popup was closed shows on open, is dismissed, and a second open shows nothing', async () => {
     const twoRows = () => [makeAlias({ id: 'github.x7p2q' }), makeAlias({ id: 'github.k3m9z' })];
     const first = await renderApp({

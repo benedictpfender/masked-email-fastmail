@@ -135,8 +135,8 @@ describe('useRowActions records', () => {
 describe('useRowActions failures (O60)', () => {
   // Guarantee: decode races
   it('shows and dismisses a failed record once when the records load late', async () => {
-    const hook = await setup([makeAlias()], NO_RECORDS, false);
-    await hook.rerender({ aliases: [makeAlias()], records: NO_RECORDS, recordsLoaded: true });
+    const hook = await setup([makeAlias()], FAILED, false);
+    expect(hook.dismiss).not.toHaveBeenCalled();
     expect(hook.result.current.rowState('a1').failure).toBeNull();
 
     await hook.rerender({ aliases: [makeAlias()], records: FAILED, recordsLoaded: true });
