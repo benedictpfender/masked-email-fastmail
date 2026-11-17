@@ -585,7 +585,7 @@ The funnel button also cancels the mouse press that Firefox sends after the poin
 
 #### P13 · Gap · Step 4 · Partly closed
 
-Parked by the owner, who accepted the duplicate risk: a timed-out create that reached Fastmail can leave a duplicate (O26); a create that finishes after the popup closed is pinned under Just created on the next open but not copied (O27, R96); under the Last mail sort a never-mailed new alias sits at the bottom of its group; and a create that succeeds at Fastmail while the token is cleared during the request reports failure and caches nothing, although the alias exists. Closed in step 5: the sync's non-atomic window that could drop a new alias from the cache, now covered by the state lock and the generalised merge (R115, O37).
+A timed-out create that reached Fastmail can leave a duplicate, a risk the owner accepted (O26). Still parked: a create that finishes after the popup closed is pinned under Just created on the next open but not copied (O27, R96); under the Last mail sort a never-mailed new alias sits at the bottom of its group; and a create that succeeds at Fastmail while the token is cleared during the request reports failure and caches nothing, although the alias exists. Closed in step 5: the sync's non-atomic window that could drop a new alias from the cache, now covered by the state lock and the generalised merge (R115, O37).
 
 #### P14 · Gap · Step 4 · Parked
 
@@ -627,7 +627,7 @@ Production code is mutated to check a test only when needed, a mutation is never
 
 #### R99 · Ruling · UI harness · Amended by R100, O56 and R163
 
-Browser tests in the harness, on Playwright's patched Firefox, decide keyboard behaviour, focus, accessible wiring, layout stability by comparing boxes, and what the user sees, never pinning CSS classes, computed styles, pixels or animation internals (O56); they no longer decide the Create state machine, whose transitions are node tests (R100), and they decide nothing that depends on a real pointer sequence, the real toolbar popup or the real Esc, which stay with the real-popup e2e scripts (R163) and the owner's hand checks (P10, P15). No test may be named or commented as if it guards the funnel trigger's pointer sequence (R98), because the harness's click sends no mouse press, and if a later Playwright sends one, probe again before relaxing this rule; UI tests sit beside their component or hook and are named as browser tests, apart from the node tests.
+Browser tests in the harness, on Playwright's patched Firefox, decide keyboard behaviour, focus, accessible wiring, layout stability and what the user sees, never pinning CSS classes, computed styles, pixels or animation internals (O56); they no longer decide the Create state machine, whose transitions are node tests (R100), and they decide nothing that depends on a real pointer sequence, the real toolbar popup or the real Esc, which stay with the real-popup e2e scripts (R163) and the owner's hand checks (P10, P15). No test may be named or commented as if it guards the funnel trigger's pointer sequence (R98), because the harness's click sends no mouse press, and if a later Playwright sends one, probe again before relaxing this rule; UI tests sit beside their component or hook and are named as browser tests, apart from the node tests.
 
 ## Step 4 simplification pass rulings (P16)
 
