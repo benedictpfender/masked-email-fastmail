@@ -1,6 +1,6 @@
 # Plan: Step 4 simplification pass (P16)
 
-> **Status: implemented on `simplify-step4` (2026-11-11); not yet merged.** Approved by the owner on 2026-11-11 (candidates 3, 4 and 6, plus pruning the UI tests). Rulings are R100 and R101 in `docs/decisions.md`; P16 records which candidates are done and which are skipped.
+> **Status: implemented on `simplify-step4` (2026-11-11). Merged into `main` on 2026-11-12 (b978d97).** Approved by the owner on 2026-11-11 (candidates 3, 4 and 6, plus pruning the UI tests). Rulings are R100 and R101 in `docs/decisions.md`; P16 records which candidates are done and which are skipped.
 
 Spec: `docs/decisions.md` P16 (the nine candidates), P4, R84, R85, R94, R99, O27, O31. Repo rules: `CLAUDE.md`. The UI test harness (`docs/plans/ui-harness.md`) is the safety net.
 
