@@ -293,7 +293,7 @@ Counts come from the list the popup shows (the cache with pending changes applie
 
 The empty texts are "No aliases for github.com yet. Create makes one and copies it.", "No disabled aliases for github.com.", "No aliases yet", "No disabled aliases.", "No aliases match “x”." and "No disabled aliases match “x”.", with the filter's own word in place of "disabled"; the Other group's text is R42's. They name Create, not the prototype's "New alias" (§12.6).
 
-#### R31 · Ruling · Step 3 · Amended by R107, R111 and R117
+#### R31 · Ruling · Step 3 · Amended by R107 and R111
 
 The expanded row shows the note (an editable line, R111, or text on a deleted row), the alias's own host or "No site", "Last mail …" or "No mail yet" with the exact date on hover, the Disabled or Deleted status line, "Created …", and the Delete or Restore button (R107); while a delete asks first (R117), Cancel and Delete anyway replace the "Created …" line and the Delete button. One row is expanded at a time; a filter change or the failure bar's Show collapses it, and the row stays open while the question is asked.
 
