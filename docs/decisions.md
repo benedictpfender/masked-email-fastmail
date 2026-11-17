@@ -997,7 +997,7 @@ The popup does not use React's `useOptimistic` (handoff §2, §16 name it). The 
 - **Why:** `useOptimistic` reverts when its async action ends, but the truth arrives through `storage.onChanged`, not the action's promise, so it would flash the old value between the ack and the stored record.
 - **Cost if wrong:** A reducer to write and test; the handoff line is amended.
 
-#### R103 · Ruling
+#### R103 · Amended by R176
 
 The key `changes` is `Record<aliasId, { kind, patch, status, at }>` with `patch` limited to `state` (`enabled`, `disabled` or `deleted`) and `description`. Only the background writes it, always while holding the state lock (O37). A change job writes its record when it starts, sends the update, then writes the confirmed row and removes the record (success), or sets `status: 'failed'` and leaves the cache unchanged (failure), in one `store.set`, after checking the token is still the one it started with. A change still waiting behind its alias's running job has no record. `SCHEMA_VERSION` stays 1; `clearToken` removes the key.
 
@@ -1088,7 +1088,7 @@ The state lock is `createLock()` in `src/core/lock.ts`: `run(fn)` runs `fn` afte
 - **Why:** Concurrent jobs interleave at every `await`; without it two read-modify-writes of `aliases` can lose an update (P13 is one such window).
 - **Cost if wrong:** Three services take one more dependency.
 
-#### R116 · Ruling
+#### R116 · Amended by R176
 
 Per-alias queue (`createAliasQueues()` in `src/core/changes/queues.ts`): an alias has at most one running and one waiting job. A new request for an alias with a waiting job merges into it (`description` and `state` each replaced by the newer value, the kind taken from the newer request) and its caller gets the merged job's completion; with no waiting job it becomes the waiting job (or runs at once if none is running). A running job is never cancelled. A request that merges away a whole earlier intent is still correct: Delete then Undo before the delete started sends only the Undo.
 
@@ -1127,7 +1127,7 @@ Step 5 makes the popup open slower, and the plan reports it instead of fixing it
 
 #### P18
 
-Known limits of step 5 as designed: (1) the failure bar for a row that is not on screen, its 9 s timer, "Show", the fade and the "reopen" rule are step 6, so a failed Restore is invisible until the Deleted filter is chosen; (2) a failure strip persists across reopens until dismissed (O34); (3) a record is written when its job starts, so a change queued behind a long request is invisible to a reopened popup (R103); (4) sync consistency rests on the rule "a cached row that changed during the sync was touched by a change" (O37): a change whose patch equals the cached value is a harmless no-op, and a timed-out change that did land after the sync read is repaired by the failure sync and R106. **Items 1 and 2 are closed by step 6 (O41, R121 to R125, R128); items 3 and 4 stay.**
+Known limits of step 5 as designed: (1) the failure bar for a row that is not on screen, its 9 s timer, "Show", the fade and the "reopen" rule are step 6, so a failed Restore is invisible until the Deleted filter is chosen; (2) a failure strip persists across reopens until dismissed (O34); (3) a record is written when its job starts, so a change queued behind a long request is invisible to a reopened popup (R103); (4) sync consistency rests on the rule "a cached row that changed during the sync was touched by a change" (O37): a change whose patch equals the cached value is a harmless no-op, and a timed-out change that did land after the sync read is repaired by the failure sync and R106. **Items 1 and 2 are closed by step 6 (O41, R121 to R125, R128); item 3 is closed by R176; item 4 stays.**
 
 - **Status:** Parked (the owner accepted items 1 to 3 as first listed; the first plan's items 4 and 5 were superseded by O37 and O39, and item 4 above comes from O37)
 
@@ -1665,3 +1665,7 @@ Repeated CSS for the quiet icon button, the quiet text button, truncation and ic
 #### O63 · Owner
 
 The row-action rewrite keeps a minimal popup overlay: each alias holds the patch of its latest click until the background replies, so every click toggles from what the row shows, however fast the clicks come. The latency gate passed (a click reaches the stored record in a median 7 ms, 18 ms with the background asleep), but without the overlay a second click before the record arrives would ask for the same state again. Claude recommended keeping it; the owner agreed (2026-11-17).
+
+#### R176 · Ruling
+
+An alias's change record holds its newest desired state, including a change waiting behind the one in flight, and it is written before anything is sent. When the running change ends, only the waiting change is sent next. A failure with a change waiting leaves the waiting one pending without the failed field.
