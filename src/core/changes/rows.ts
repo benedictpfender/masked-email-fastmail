@@ -1,6 +1,6 @@
 import type { MaskedEmail } from '../types';
 import { satisfies } from './display';
-import { hasRecentMail } from './recent';
+import { hasHadMail } from './hadMail';
 import type { ChangePatch, ChangeRecord, ChangeRecords, ChangeRequest } from './types';
 
 /** The state a deleted row returns to on Undo. */
@@ -23,7 +23,7 @@ export interface RowsState {
   handled: readonly string[];
   /** Per alias id: the state to restore, while the Undo bar is up (R107). */
   undo: Readonly<Record<string, RestoreState>>;
-  /** The alias whose "Still getting mail. Delete anyway?" confirmation is open. */
+  /** The alias whose delete question (it has had mail, O67) is open. */
   confirmId: string | null;
   /** Alias ids the user acted on; they stay in the list until the view changes (R108). */
   held: readonly string[];
@@ -36,13 +36,12 @@ export interface RowsState {
 export type RowsEvent =
   /** The switch; `state` is the displayed state of the row. */
   | { type: 'switch'; id: string; state: MaskedEmail['state'] }
-  /** Delete on a row; `now` is epoch ms and decides whether the alias had mail in the last 7 days. */
+  /** Delete on a row; an alias that has ever had mail asks first (O67). */
   | {
       type: 'delete';
       id: string;
       state: MaskedEmail['state'];
       lastMessageAt: string | null;
-      now: number;
     }
   | { type: 'cancelDelete' }
   | { type: 'deleteAnyway'; id: string; state: MaskedEmail['state'] }
@@ -238,7 +237,7 @@ export function transition(state: RowsState, event: RowsEvent): RowsResult {
     }
     case 'delete': {
       if (!isDeletable(event.state)) return idle(state);
-      if (hasRecentMail({ lastMessageAt: event.lastMessageAt }, event.now)) {
+      if (hasHadMail({ lastMessageAt: event.lastMessageAt })) {
         return idle(state.confirmId === event.id ? state : { ...state, confirmId: event.id });
       }
       return deleteNow(state, event.id, event.state);

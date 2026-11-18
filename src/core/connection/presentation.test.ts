@@ -21,6 +21,9 @@ const TOKEN_ERROR = {
 const REFRESH = 'Refresh from Fastmail';
 const RETRY_TIP = 'It retries by itself; click to retry now.';
 const NOT_SYNCED = 'Not synced yet';
+const SYNCING = { kind: 'syncing', text: 'Syncing…', tooltip: REFRESH } as const;
+/** The Settings sync button when it syncs on click: neutral, whatever went wrong (O69). */
+const settingsSync = (text: string) => ({ kind: 'ok', text, tooltip: REFRESH }) as const;
 
 type Described = ReturnType<typeof describeConnection>;
 type Row = [name: string, connection: Partial<ConnectionState>, expected: Described];
@@ -28,19 +31,19 @@ type Row = [name: string, connection: Partial<ConnectionState>, expected: Descri
 const ok = (text: string, footerText: string): Described => ({
   footer: { kind: 'ok', text, tooltip: REFRESH },
   settings: { label: 'Connected', tone: 'ok', tooltip: null, canRetry: false },
-  settingsFooter: footerText,
+  settingsSync: settingsSync(footerText),
   tokenFieldOpen: false,
 });
 const syncError = (text: string, tooltip: string, footerText: string): Described => ({
   footer: { kind: 'sync-error', text, tooltip },
   settings: { label: 'Couldn’t sync', tone: 'amber', tooltip: DETAIL, canRetry: true },
-  settingsFooter: footerText,
+  settingsSync: settingsSync(footerText),
   tokenFieldOpen: false,
 });
 const rejected = (label: string, footerText: string): Described => ({
   footer: TOKEN_ERROR,
   settings: { label, tone: 'red', tooltip: DETAIL, canRetry: false },
-  settingsFooter: footerText,
+  settingsSync: settingsSync(footerText),
   tokenFieldOpen: false,
 });
 const checking = (footerText: string): Described => ({
@@ -50,7 +53,11 @@ const checking = (footerText: string): Described => ({
     tooltip: 'Checking the token with Fastmail',
   },
   settings: { label: 'Checking token…', tone: 'busy', tooltip: null, canRetry: false },
-  settingsFooter: footerText,
+  settingsSync: {
+    kind: 'checking',
+    text: footerText,
+    tooltip: 'Checking the token with Fastmail',
+  },
   tokenFieldOpen: false,
 });
 
@@ -61,7 +68,11 @@ const rows: Row[] = [
     {
       footer: { kind: 'not-set-up', text: NOT_SYNCED, tooltip: 'Add a Fastmail token in settings' },
       settings: { label: 'Not set up', tone: 'idle', tooltip: null, canRetry: false },
-      settingsFooter: NOT_SYNCED,
+      settingsSync: {
+        kind: 'not-set-up',
+        text: NOT_SYNCED,
+        tooltip: 'Add a Fastmail token above to sync',
+      },
       tokenFieldOpen: true,
     },
   ],
@@ -92,7 +103,8 @@ const rows: Row[] = [
     { status: 'connected', lastSyncedAt: NOW - MIN, syncingSince: NOW - 1000 },
     {
       ...ok('Synced 1 min ago', 'Synced 1 min ago'),
-      footer: { kind: 'syncing', text: 'Syncing…', tooltip: REFRESH },
+      footer: SYNCING,
+      settingsSync: SYNCING,
     },
   ],
   [
@@ -100,7 +112,8 @@ const rows: Row[] = [
     { status: 'invalid-token', errorDetail: DETAIL, syncingSince: NOW - 1000 },
     {
       ...rejected('Invalid token', NOT_SYNCED),
-      footer: { kind: 'syncing', text: 'Syncing…', tooltip: REFRESH },
+      footer: SYNCING,
+      settingsSync: SYNCING,
     },
   ],
   [

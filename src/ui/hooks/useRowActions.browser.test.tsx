@@ -12,7 +12,6 @@ import { useListView } from './useListView';
 import { useRowActions } from './useRowActions';
 
 const HOUR = 3_600_000;
-const DAY = 24 * HOUR;
 
 const NO_RECORDS: ChangeRecords = {};
 
@@ -191,6 +190,8 @@ describe('useRowActions failures (O60)', () => {
 
 describe('useRowActions confirm and Undo bar wiring', () => {
   const recent = () => makeAlias({ lastMessageAt: new Date(Date.now() - HOUR).toISOString() });
+  /** No mail ever, so Delete goes straight to the Undo bar (O67). */
+  const quiet = () => makeAlias({ lastMessageAt: null });
 
   it('closes the question when the row is used or its note is edited', async () => {
     const hook = await setup([recent()]);
@@ -235,7 +236,7 @@ describe('useRowActions confirm and Undo bar wiring', () => {
   });
 
   it('shows no bar when the delete failed and the row is back to normal', async () => {
-    const hook = await setup();
+    const hook = await setup([quiet()]);
     await hook.act(() => {
       hook.result.current.actions.onDelete(aliasOf(hook));
     });
@@ -252,7 +253,7 @@ describe('useRowActions confirm and Undo bar wiring', () => {
   });
 
   it('shows the bar again when a failed delete is retried, because the reducer still holds the state to restore', async () => {
-    const hook = await setup();
+    const hook = await setup([quiet()]);
     await hook.act(() => {
       hook.result.current.actions.onDelete(aliasOf(hook));
     });
@@ -433,7 +434,7 @@ function Popup({
   });
   const searchRef = useRef<HTMLInputElement>(null);
   return (
-    <div style={{ width: 380, ...(fade === undefined ? {} : fadeStyle(fade)) }}>
+    <div style={{ width: 440, ...(fade === undefined ? {} : fadeStyle(fade)) }}>
       <input aria-label="Search" ref={searchRef} />
       <output aria-label="Active count">{list.view.counts.active}</output>
       <button
@@ -502,17 +503,10 @@ function expandRow(id: string): Promise<void> {
 
 const FIRST = 'a1.github@fastmail.com';
 const SECOND = 'b2.github@fastmail.com';
+/** Two aliases that never had mail, so Delete goes straight to the Undo bar (O67); a1 sorts first by address. */
 const two = () => [
-  makeAlias({
-    id: 'a1',
-    email: FIRST,
-    lastMessageAt: new Date(Date.now() - 40 * DAY).toISOString(),
-  }),
-  makeAlias({
-    id: 'b2',
-    email: SECOND,
-    lastMessageAt: new Date(Date.now() - 50 * DAY).toISOString(),
-  }),
+  makeAlias({ id: 'a1', email: FIRST, lastMessageAt: null }),
+  makeAlias({ id: 'b2', email: SECOND, lastMessageAt: null }),
 ];
 
 /** Lets the bar's undo window end, as the browser does when the line's animation finishes. */
@@ -594,7 +588,7 @@ describe('focus after a row action (R109)', () => {
   });
 
   it('goes to the search field when the expired row was the only one', async () => {
-    const only = makeAlias();
+    const only = makeAlias({ lastMessageAt: null });
     await renderPopup([only]);
     await expandRow(only.id);
     await userEvent.click(inRow(only.id, '.alias-row__action--danger'));
@@ -624,10 +618,7 @@ describe('focus after a failed delete (R127)', () => {
   };
 
   async function failDelete(focusSearch: boolean) {
-    const alias = makeAlias({
-      email: FIRST,
-      lastMessageAt: new Date(Date.now() - 40 * DAY).toISOString(),
-    });
+    const alias = makeAlias({ email: FIRST, lastMessageAt: null });
     const screen = await renderPopup([alias]);
     await expandRow('a1');
     await userEvent.click(inRow('a1', '.alias-row__action--danger'));

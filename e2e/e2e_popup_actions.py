@@ -40,8 +40,8 @@ from lib import (ENTER, ACCOUNT, CAPABILITY, FIND_POPUP, TOKEN, Fake, Popup, act
 
 PORT = 2855
 
-# gh-work has mail 2 h ago (a delete asks first), gh-old is disabled with no mail, q-on / q-none are enabled
-# with no mail in the last 7 days (a quiet delete), amazon / netflix are the two aliases of the in-flight checks,
+# gh-work has mail 2 h ago (any mail makes a delete ask first, O67), gh-old is disabled with no mail, q-on / q-none
+# are enabled and never had mail (a quiet delete), amazon / netflix are the two aliases of the in-flight checks,
 # del-a / del-b are deleted. 'pending' is hidden everywhere.
 FIXTURE = [
     alias("gh-work", "work.gh2041@fastmail.com", "enabled", "https://github.com", "GitHub work account", 2, 40),
@@ -49,7 +49,7 @@ FIXTURE = [
     alias("gh-old", "quiet.owl1175@fastmail.com", "disabled", "https://github.com", "Old personal account", None, 400),
     alias("amazon", "calm.reef3390@fastmail.com", "enabled", "https://www.amazon.com", "Orders and delivery", 5 * 24, 200),
     alias("netflix", "swift.pine7712@fastmail.com", "enabled", "https://www.netflix.com", "Family plan", 3 * 24, 90),
-    alias("q-on", "dusk.heron5521@fastmail.com", "enabled", "https://quiet.example.com", "Quiet enabled", 30 * 24, 300),
+    alias("q-on", "dusk.heron5521@fastmail.com", "enabled", "https://quiet.example.com", "Quiet enabled", None, 300),
     alias("q-none", "gentle.elk3309@fastmail.com", "enabled", "https://nomail.example.com", "Never got mail", None, 50),
     alias("forum", "pale.moth4467@fastmail.com", "disabled", "https://forum.example.org", "Forum spam after signup", 60 * 24, 600),
     alias("del-a", "old.crow9001@fastmail.com", "deleted", "https://gone.example.com", "Deleted one", 40 * 24, 700),
@@ -207,7 +207,7 @@ def main():
     def quiet_delete():
         fresh()
         expand("q-on")
-        check("2 delete: a quiet alias (no mail for 30 days) has a Delete button in its details", exists(R("q-on") + ' [aria-label="Delete alias"]'))
+        check("2 delete: a quiet alias (never had mail) has a Delete button in its details", exists(R("q-on") + ' [aria-label="Delete alias"]'))
         pclick(R("q-on") + ' [aria-label="Delete alias"]')
         t_del = time.time()
         wait_for(lambda: has_undo_bar("q-on"))

@@ -61,10 +61,13 @@ function List({
   aliases,
   icons,
   searchRef,
+  undoId = null,
 }: {
   aliases: readonly MaskedEmail[];
   icons: ReadonlyMap<string, string>;
   searchRef: React.RefObject<HTMLInputElement | null>;
+  /** The alias shown as its Undo bar. */
+  undoId?: string | null;
 }) {
   const [view] = useState(() =>
     buildListView({
@@ -92,7 +95,7 @@ function List({
       onCopy={noop}
       onToggleSortMenu={noop}
       sortChipRef={sortChipRef}
-      rowState={rowState}
+      rowState={(id) => ({ ...rowState(), undo: id === undoId })}
       actions={actions}
       searchRef={searchRef}
     />
@@ -141,5 +144,24 @@ describe('AliasList site icons', () => {
     expect(rowOf('gh1').querySelector('.site-tile img')?.getAttribute('src')).toBe(ICON);
     expect(rowOf('gh2').querySelector('.site-tile img')?.getAttribute('src')).toBe(ICON);
     expect([...renders.keys()].toSorted()).toEqual(['gh1', 'gh2']);
+  });
+});
+
+describe('AliasList layout', () => {
+  const searchRef = { current: null };
+
+  it('keeps an Undo bar with a long address inside the list, as wide as the other rows', async () => {
+    const long = 'a.very.long.alias.prefix_that_never_fits.abcde@fastmail.com';
+    const aliases = [
+      makeAlias({ id: 'long1', email: long, forDomain: '' }),
+      makeAlias({ id: 'short1', forDomain: '' }),
+    ];
+    await render(<List aliases={aliases} icons={new Map()} searchRef={searchRef} undoId="long1" />);
+
+    const list = document.querySelector<HTMLElement>('.alias-list__rows');
+    if (!list) throw new Error('No .alias-list__rows rendered');
+    const undo = rowOf('long1').getBoundingClientRect();
+    expect(undo.width).toBe(rowOf('short1').getBoundingClientRect().width);
+    expect(undo.right).toBeLessThanOrEqual(list.getBoundingClientRect().right);
   });
 });

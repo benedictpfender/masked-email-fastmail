@@ -20,8 +20,10 @@
   display: none;
 }
 
+/* One column no wider than the list: an implicit auto track grows to a row's unbroken text (the Undo bar's). */
 .alias-list__rows {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--row-gap);
   margin: 0;
   padding: 0;

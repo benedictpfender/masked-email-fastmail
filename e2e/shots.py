@@ -19,7 +19,7 @@ Views (file names in the output directory):
   09-failure-bar          the failure bar (the failed alias is not on screen under All)
   10-funnel-menu          the funnel menu open
   11-undo-bar             the Undo bar after a quiet delete
-  12-delete-question      the "Still getting mail" question with Delete anyway
+  12-delete-question      the delete question (the alias has had mail) with Delete anyway
   13-create-domain-field  the domain line in field mode, with its clear button (text mode shows it in 04-create-text)
 
 Determinism (two runs of one build give byte-identical PNGs):
@@ -61,10 +61,10 @@ def make(key, email, state, domain, note, last, created):
     return {"id": key, "email": email, "state": state, "forDomain": domain, "description": note,
             "lastMessageAt": last, "createdAt": created, "createdBy": "shots", "url": None}
 
-# github.com has three aliases (gh-work has mail in the last 7 days: a delete asks first; gh-login has not: a quiet delete).
+# github.com has three aliases (gh-work has had mail: a delete asks first, O67; gh-login never had mail: a quiet delete).
 FIXTURE = [
     make("gh-work", "work.gh2041@fastmail.com", "enabled", "https://github.com", "GitHub work account", mail(3), "2025-02-11T09:30:00Z"),
-    make("gh-login", "bold.fox8821@fastmail.com", "enabled", "https://login.github.com", "Login e-mails", mail(10), "2024-06-03T14:05:00Z"),
+    make("gh-login", "bold.fox8821@fastmail.com", "enabled", "https://login.github.com", "Login e-mails", None, "2024-06-03T14:05:00Z"),
     make("gh-old", "quiet.owl1175@fastmail.com", "disabled", "https://github.com", "Old personal account", None, "2023-04-20T08:00:00Z"),
     make("amazon", "calm.reef3390@fastmail.com", "enabled", "https://www.amazon.com", "Orders and delivery", mail(5), "2024-09-14T18:20:00Z"),
     make("netflix", "swift.pine7712@fastmail.com", "enabled", "https://www.netflix.com", "Family plan", mail(100), "2024-11-30T21:10:00Z"),
@@ -143,7 +143,7 @@ def fresh(connection=None, changes=None):
     lib.m.cmd("WebDriver:Navigate", {"url": f"http://github.com:{lib.page_port}/"})
     if open_popup() is None: raise RuntimeError("the action popup did not open")
     if not wait_for(lambda: exists(".alias-row"), 8): raise RuntimeError("no rows in the popup")
-    if not wait_for(lambda: exists(".footer__sync"), 5): raise RuntimeError("no footer")
+    if not wait_for(lambda: exists(".footer .sync-button"), 5): raise RuntimeError("no footer")
 
 def expand(aid):
     click(R(aid) + " .alias-row__chevron")

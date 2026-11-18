@@ -19,4 +19,4 @@ export function undoText(address: string): string {
   return `${address} deleted`;
 }
 
-export const CONFIRM_TEXT = 'Still getting mail. Delete anyway?';
+export const CONFIRM_TEXT = 'This alias has received mail. Delete anyway?';

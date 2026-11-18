@@ -282,7 +282,7 @@ def main():
     # ================= 9. a create while a sync is in flight keeps the alias (R79) =================
     def create_during_sync():
         fresh(site=True, fake={"get_delay": 1.8})
-        click(".footer__sync")
+        click(".footer .sync-button")
         wait_for(lambda: len(FAKE.gets) >= 1, 3)
         started = FAKE.gets[0]["start"] if FAKE.gets else None
         press_create()
@@ -381,7 +381,7 @@ def main():
         fresh(site=True)
         open_panel()
         FAKE.force_status = 401
-        click(".footer__sync")
+        click(".footer .sync-button")
         got = wait_for(lambda: (storage_get_ui("connection") or {}).get("status") == "invalid-token", 8)
         check("8 token: a real 401 on sync sets the invalid-token state", bool(got), (storage_get_ui("connection") or {}).get("status"))
         want = "Fix the Fastmail token in settings to create aliases"

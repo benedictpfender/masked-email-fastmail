@@ -57,7 +57,7 @@ async function mountApp(options: AppOptions) {
       icons: options.icons,
       iconsRead: options.iconsRead,
     });
-  const style: PopupStyle = { width: 380, height: options.height ?? 420 };
+  const style: PopupStyle = { width: 440, height: options.height ?? 420 };
   if (options.barWindow !== undefined) style['--t-failure-bar'] = options.barWindow;
   if (options.fade !== undefined) style['--t-row-fade'] = options.fade;
   const screen = await render(
@@ -607,5 +607,21 @@ describe('saved site icons in the popup (O46, O47, O52, R140 to R142)', () => {
     expect(document.querySelectorAll('li.alias-row').length).toBe(3);
     expect(document.querySelectorAll('li.alias-row img')).toHaveLength(0);
     expect(headerImage()).toBeNull();
+  });
+});
+
+describe('the Settings footer (O69)', () => {
+  it('has a sync button that syncs', async () => {
+    const { platform } = await renderApp({ aliases: [makeAlias()], records: {} });
+    const sync = vi.spyOn(platform.commands, 'sync');
+    await userEvent.click(page.getByRole('button', { name: 'Settings' }));
+    await expect.element(page.getByRole('button', { name: 'Back to aliases' })).toBeVisible();
+
+    const button = document.querySelector<HTMLButtonElement>('.settings__footer .sync-button');
+    if (!button) throw new Error('No sync button in the Settings footer');
+    expect(button.getAttribute('aria-disabled')).toBeNull();
+    await userEvent.click(button);
+
+    expect(sync).toHaveBeenCalledTimes(1);
   });
 });
