@@ -57,7 +57,7 @@ async function mountApp(options: AppOptions) {
       icons: options.icons,
       iconsRead: options.iconsRead,
     });
-  const style: PopupStyle = { width: 380, height: options.height ?? 420 };
+  const style: PopupStyle = { width: 440, height: options.height ?? 420 };
   if (options.barWindow !== undefined) style['--t-failure-bar'] = options.barWindow;
   if (options.fade !== undefined) style['--t-row-fade'] = options.fade;
   const screen = await render(

@@ -216,7 +216,7 @@ Not e2e-tested: keyboard use of the list in the real toolbar popup (the browser 
 
 #### P11 · Gap · Step 3 · Parked
 
-At 380 px the open funnel menu covers the site group's sort chip; left to the designer.
+The open funnel menu covers the site group's sort chip, at 380 px and still at the 440 px of O70; left to the designer.
 
 #### P12 · Gap · Step 3 · Parked
 
@@ -1213,3 +1213,7 @@ The Settings footer's sync status is a working sync button, like the list footer
 #### R185 · Ruling · Owner review · Active
 
 The Settings sync button keeps the neutral grey "Synced …", "Last synced …" or "Not synced yet" text whatever went wrong, because the status row above it names the problem, and it spins and turns green like the list footer's (R184). It does nothing while no token is set up or a token is being checked, because a sync does nothing then.
+
+#### O70 · Owner · Owner review · Active
+
+The popup is 440 px wide instead of handoff §2's 380 px, so a typical Fastmail address (about 33 characters) shows in full on its row; a longer one still ends in an ellipsis with the full address in the tooltip (R32).

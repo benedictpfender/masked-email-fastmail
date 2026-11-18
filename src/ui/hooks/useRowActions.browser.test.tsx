@@ -434,7 +434,7 @@ function Popup({
   });
   const searchRef = useRef<HTMLInputElement>(null);
   return (
-    <div style={{ width: 380, ...(fade === undefined ? {} : fadeStyle(fade)) }}>
+    <div style={{ width: 440, ...(fade === undefined ? {} : fadeStyle(fade)) }}>
       <input aria-label="Search" ref={searchRef} />
       <output aria-label="Active count">{list.view.counts.active}</output>
       <button

@@ -468,7 +468,7 @@ def start(port, main, *, fake=None, page=None, dns=(), detail_limit=None):
                 db.addCertFromBase64(arguments[0], 'C,,'); return 'added';""", ca) == "added")
         addon = m.cmd("Addon:Install", {"path": str(ext), "temporary": True})["value"]
         host = chrome("return WebExtensionPolicy.getByID(arguments[0]).mozExtensionHostname;", addon)
-        m.cmd("WebDriver:SetWindowRect", {"width": 380, "height": 700})
+        m.cmd("WebDriver:SetWindowRect", {"width": 440, "height": 700})
         main()
         if FLAGS - RUN_IF_FLAGS: print(f"WARN unknown flag(s): {' '.join(sorted(FLAGS - RUN_IF_FLAGS))}", flush=True)
     except Exception:
