@@ -9,21 +9,28 @@ import {
 import { describeConnection, normaliseAddressDomain } from '../../core/connection/presentation';
 import { DEFAULT_ADDRESS_DOMAIN, KEYS, type ConnectionState } from '../../core/connection/state';
 import { useStored } from '../hooks/useStored';
-import { ArrowLeftIcon, CloseIcon, EyeIcon, EyeOffIcon, SyncIcon } from '../icons';
+import { ArrowLeftIcon, CloseIcon, EyeIcon, EyeOffIcon } from '../icons';
 import { usePlatform } from '../platform';
+import { SyncButton } from './SyncButton';
 import './Settings.css';
 
 interface SettingsProps {
   connection: ConnectionState;
   now: number;
   onBack: () => void;
+  /** A sync the user started, as from the list footer. */
+  onSync: () => void;
+  /** The user's successful syncs, for the green tick (SyncButton). */
+  syncSuccesses: number;
 }
 
 const SAVED_TOKEN_DOTS = '•'.repeat(12);
 
 /** Settings page, handoff §9. The token is never rendered back: saved means a fixed run of dots. */
-export function Settings({ connection, now, onBack }: SettingsProps) {
-  const { settings: status, settingsFooter, tokenFieldOpen } = describeConnection(connection, now);
+export function Settings({ connection, now, onBack, onSync, syncSuccesses }: SettingsProps) {
+  const { settings: status, settingsSync, tokenFieldOpen } = describeConnection(connection, now);
+  // With no token, or while one is checked, a sync does nothing, so the button is inert (O69).
+  const canSync = settingsSync.kind !== 'not-set-up' && settingsSync.kind !== 'checking';
 
   // Entering Settings (gear, token-error link, not-set-up click or the first-run auto-open) puts focus on Back.
   const backRef = useRef<HTMLButtonElement>(null);
@@ -112,8 +119,11 @@ export function Settings({ connection, now, onBack }: SettingsProps) {
         </ol>
       </main>
       <footer className="settings__footer">
-        <SyncIcon size={14} />
-        <span>{settingsFooter}</span>
+        <SyncButton
+          status={settingsSync}
+          successes={syncSuccesses}
+          onClick={canSync ? onSync : undefined}
+        />
       </footer>
     </div>
   );

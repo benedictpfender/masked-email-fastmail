@@ -1197,3 +1197,19 @@ Delete asks first (the yellow Last mail line, then Cancel and Delete anyway) for
 #### R183 · Ruling · Owner review · Active
 
 The delete question's hidden alert reads "This alias has received mail. Delete anyway?", because "Still getting mail" is untrue for an alias whose last mail is old (O67).
+
+#### O68 · Owner · Owner review · Active
+
+When a sync ends, the sync icon finishes its current turn instead of stopping at once.
+
+#### R184 · Ruling · Owner review · Active
+
+Until that turn ends the sync button still reads "Syncing…" and does nothing when clicked, and the green "Synced just now" of handoff §5.5 starts when the spin stops and lasts 2.5 s (O68). Under reduced motion the icon does not spin, so the result shows at once.
+
+#### O69 · Owner · Owner review · Active
+
+The Settings footer's sync status is a working sync button, like the list footer's, instead of the prototype's static text.
+
+#### R185 · Ruling · Owner review · Active
+
+The Settings sync button keeps the neutral grey "Synced …", "Last synced …" or "Not synced yet" text whatever went wrong, because the status row above it names the problem, and it spins and turns green like the list footer's (R184). It does nothing while no token is set up or a token is being checked, because a sync does nothing then.

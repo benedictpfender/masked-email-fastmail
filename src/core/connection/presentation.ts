@@ -36,6 +36,7 @@ function ago(then: number, now: number): string {
 }
 
 const REFRESH = 'Refresh from Fastmail';
+const SYNCING: FooterStatus = { kind: 'syncing', text: 'Syncing…', tooltip: REFRESH };
 
 /** `failed` statuses show the stored error detail as the Settings tooltip. */
 const SETTINGS: Record<
@@ -95,8 +96,28 @@ function footerFor(status: ConnectionStatus, when: string | null, synced: string
 }
 
 /**
+ * The Settings footer's sync button (O69): neutral, because the status line above it names the
+ * problem; inert while there is no token or the token is being checked, as a sync then does nothing.
+ */
+function settingsSyncFor(
+  status: ConnectionStatus,
+  when: string | null,
+  synced: string,
+): FooterStatus {
+  const text =
+    status === 'connected' ? synced : when === null ? 'Not synced yet' : `Last synced ${when}`;
+  if (status === 'not-set-up') {
+    return { kind: 'not-set-up', text, tooltip: 'Add a Fastmail token above to sync' };
+  }
+  if (status === 'checking') {
+    return { kind: 'checking', text, tooltip: 'Checking the token with Fastmail' };
+  }
+  return { kind: 'ok', text, tooltip: REFRESH };
+}
+
+/**
  * Every text and flag the UI shows about the connection: the popup footer, the Settings status line
- * and sync line, and whether Settings shows the open token field. That field is open only while nothing
+ * and sync button, and whether Settings shows the open token field. That field is open only while nothing
  * has been submitted; a submitted token (checking, saved or rejected) shows as dots that can only be
  * cleared (owner decision O11).
  */
@@ -106,16 +127,15 @@ export function describeConnection(
 ): {
   footer: FooterStatus;
   settings: SettingsStatus;
-  settingsFooter: string;
+  settingsSync: FooterStatus;
   tokenFieldOpen: boolean;
 } {
   const { status, lastSyncedAt, errorDetail } = connection;
   const when = lastSyncedAt === null ? null : ago(lastSyncedAt, now);
   const synced = when === null ? 'Synced' : `Synced ${when}`;
 
-  const footer: FooterStatus = isSyncing(connection, now)
-    ? { kind: 'syncing', text: 'Syncing…', tooltip: REFRESH }
-    : footerFor(status, when, synced);
+  const syncing = isSyncing(connection, now);
+  const footer = syncing ? SYNCING : footerFor(status, when, synced);
 
   const { label, tone, failed } = SETTINGS[status];
   return {
@@ -126,8 +146,7 @@ export function describeConnection(
       tooltip: failed ? errorDetail : null,
       canRetry: status === 'sync-error',
     },
-    settingsFooter:
-      status === 'connected' ? synced : when === null ? 'Not synced yet' : `Last synced ${when}`,
+    settingsSync: syncing ? SYNCING : settingsSyncFor(status, when, synced),
     tokenFieldOpen: status === 'not-set-up',
   };
 }

@@ -143,7 +143,7 @@ def fresh(connection=None, changes=None):
     lib.m.cmd("WebDriver:Navigate", {"url": f"http://github.com:{lib.page_port}/"})
     if open_popup() is None: raise RuntimeError("the action popup did not open")
     if not wait_for(lambda: exists(".alias-row"), 8): raise RuntimeError("no rows in the popup")
-    if not wait_for(lambda: exists(".footer__sync"), 5): raise RuntimeError("no footer")
+    if not wait_for(lambda: exists(".footer .sync-button"), 5): raise RuntimeError("no footer")
 
 def expand(aid):
     click(R(aid) + " .alias-row__chevron")

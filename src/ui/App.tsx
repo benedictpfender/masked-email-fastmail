@@ -34,7 +34,6 @@ const NO_ALIASES: MaskedEmail[] = [];
 const NO_CHANGES: ChangeRecords = {};
 const STALE_AFTER_MS = 60_000;
 const AUTO_RETRY_MS = 30_000;
-const JUST_SYNCED_MS = 2_500;
 const BAR_TITLE = 'Fastmail didn’t accept the change. Show it to try again.';
 
 export function App() {
@@ -118,11 +117,11 @@ export function App() {
     createAlias,
     onCreated,
   });
-  const [justSynced, setJustSynced] = useState(false);
+  // The syncs the user started that succeeded; each turns the sync button green (SyncButton).
+  const [syncSuccesses, setSyncSuccesses] = useState(0);
 
-  // lastSyncedAt at the time the user pressed a footer sync button; null when none is pending.
+  // lastSyncedAt at the time the user pressed a sync button; null when none is pending.
   const pendingSync = useRef<{ from: number; sawSyncing: boolean } | null>(null);
-  const justSyncedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const opened = useRef(false);
 
   // Once per popup open, after the first load: choose the view and refresh a stale list.
@@ -145,7 +144,7 @@ export function App() {
     return () => clearInterval(id);
   }, [retrying, platform]);
 
-  // The green tick follows only a sync the user started from the footer.
+  // The green tick follows only a sync the user started from a sync button.
   useEffect(() => {
     const pending = pendingSync.current;
     if (pending === null) return;
@@ -161,22 +160,10 @@ export function App() {
     if (connection.status !== 'connected' || connection.lastSyncedAt === null) return;
     if (connection.lastSyncedAt <= pending.from) return;
     pendingSync.current = null;
-    if (justSyncedTimer.current !== null) clearTimeout(justSyncedTimer.current);
-    setJustSynced(true);
-    justSyncedTimer.current = setTimeout(() => {
-      justSyncedTimer.current = null;
-      setJustSynced(false);
-    }, JUST_SYNCED_MS);
+    setSyncSuccesses((count) => count + 1);
   }, [connection]);
 
-  useEffect(
-    () => () => {
-      if (justSyncedTimer.current !== null) clearTimeout(justSyncedTimer.current);
-    },
-    [],
-  );
-
-  const syncFromFooter = useCallback(() => {
+  const syncByUser = useCallback(() => {
     if (isSyncing(connection, Date.now())) return;
     pendingSync.current = { from: connection.lastSyncedAt ?? -1, sawSyncing: false };
     void platform.commands.sync();
@@ -238,7 +225,15 @@ export function App() {
   if (!loaded || view === null) return null;
 
   if (view === 'settings') {
-    return <Settings connection={connection} now={now} onBack={backToList} />;
+    return (
+      <Settings
+        connection={connection}
+        now={now}
+        onBack={backToList}
+        onSync={syncByUser}
+        syncSuccesses={syncSuccesses}
+      />
+    );
   }
 
   const { copyFeedback } = list;
@@ -318,9 +313,9 @@ export function App() {
       )}
       <Footer
         status={describeConnection(connection, now).footer}
-        onSync={syncFromFooter}
+        onSync={syncByUser}
         onOpenSettings={() => setView('settings')}
-        justSynced={justSynced}
+        syncSuccesses={syncSuccesses}
         settingsButtonRef={settingsButtonRef}
       />
     </div>

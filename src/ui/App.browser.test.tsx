@@ -609,3 +609,19 @@ describe('saved site icons in the popup (O46, O47, O52, R140 to R142)', () => {
     expect(headerImage()).toBeNull();
   });
 });
+
+describe('the Settings footer (O69)', () => {
+  it('has a sync button that syncs', async () => {
+    const { platform } = await renderApp({ aliases: [makeAlias()], records: {} });
+    const sync = vi.spyOn(platform.commands, 'sync');
+    await userEvent.click(page.getByRole('button', { name: 'Settings' }));
+    await expect.element(page.getByRole('button', { name: 'Back to aliases' })).toBeVisible();
+
+    const button = document.querySelector<HTMLButtonElement>('.settings__footer .sync-button');
+    if (!button) throw new Error('No sync button in the Settings footer');
+    expect(button.getAttribute('aria-disabled')).toBeNull();
+    await userEvent.click(button);
+
+    expect(sync).toHaveBeenCalledTimes(1);
+  });
+});
