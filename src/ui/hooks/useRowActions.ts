@@ -136,7 +136,6 @@ export function useRowActions({
           id: alias.id,
           state: alias.state,
           lastMessageAt: alias.lastMessageAt,
-          now: Date.now(),
         });
       },
       onDeleteAnyway(alias) {

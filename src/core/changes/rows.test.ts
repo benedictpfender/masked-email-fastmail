@@ -7,7 +7,7 @@ import type { ChangeKind, ChangePatch, ChangeRecord, ChangeRecords, ChangeReques
 const NOW = Date.parse('2026-11-12T12:00:00Z');
 const DAY = 24 * 60 * 60 * 1000;
 const RECENT = new Date(NOW - DAY).toISOString();
-const OLD = new Date(NOW - 30 * DAY).toISOString();
+const OLD = new Date(NOW - 400 * DAY).toISOString();
 
 function failed(kind: ChangeKind, patch: ChangePatch, at = 1): ChangeRecord {
   return { kind, patch, status: 'failed', at };
@@ -36,7 +36,6 @@ const del = (id: string, state: MaskedEmail['state'], lastMessageAt: string | nu
   id,
   state,
   lastMessageAt,
-  now: NOW,
 });
 const note = (id: string, value: string, current = ''): RowsEvent => ({
   type: 'saveNote',
@@ -63,7 +62,7 @@ describe('an event that sends', () => {
   it.each<[string, RowsEvent, ChangeRequest, RowsState?]>([
     ['a switch of an enabled row', sw('a', 'enabled'), req('disable', { state: 'disabled' })],
     ['a switch of a disabled row', sw('a', 'disabled'), req('enable', { state: 'enabled' })],
-    ['a delete of a row with old mail', del('a', 'enabled', OLD), deleteA],
+    ['a delete of an enabled row with no mail', del('a', 'enabled', null), deleteA],
     ['a delete of a row with no mail', del('a', 'disabled', null), deleteA],
     ['deleteAnyway', anyway, deleteA, confirming],
     ['restore', { type: 'restore', id: 'a' }, req('restore', { state: 'enabled' })],
@@ -80,7 +79,7 @@ describe('an event that sends', () => {
   });
 
   it.each<[string, RowsEvent, RowsState['undo'], RowsState?]>([
-    ['a delete of an enabled row', del('a', 'enabled', OLD), { a: 'enabled' }],
+    ['a delete of an enabled row', del('a', 'enabled', null), { a: 'enabled' }],
     ['a delete of a disabled row', del('a', 'disabled', null), { a: 'disabled' }],
     ['deleteAnyway', anyway, { a: 'disabled' }, confirming],
     ['a retried delete, which leaves it alone', retryA, {}, failedDelete],
@@ -91,7 +90,8 @@ describe('an event that sends', () => {
 
 describe('delete', () => {
   it.each([
-    ['had mail in the last 7 days', RECENT],
+    ['had mail yesterday', RECENT],
+    ['last had mail long ago', OLD],
     ['has a mail date that does not parse', 'garbage'],
     ['has a mail date in the future', new Date(NOW + DAY).toISOString()],
   ])('asks for confirmation and sends nothing for an alias that %s', (_, date) => {
@@ -169,13 +169,13 @@ describe('the overlay merges the requests in flight per field, the newest winnin
     ],
     [
       'a delete after a note',
-      [note('a', 'hello'), del('a', 'enabled', OLD)],
+      [note('a', 'hello'), del('a', 'enabled', null)],
       { id: 'a', kind: 'delete', patch: { state: 'deleted' } },
       { a: { description: 'hello', state: 'deleted' } },
     ],
     [
       'an undo of a delete still in flight',
-      [del('a', 'disabled', OLD), { type: 'undo', id: 'a' }],
+      [del('a', 'disabled', null), { type: 'undo', id: 'a' }],
       { id: 'a', kind: 'undo', patch: { state: 'disabled' } },
       { a: { state: 'disabled' } },
     ],
@@ -240,7 +240,7 @@ describe('settled (R104, R178)', () => {
     ],
     [
       'keeps the undo on the reply to the delete it undid',
-      [del('a', 'enabled', OLD), { type: 'undo', id: 'a' }],
+      [del('a', 'enabled', null), { type: 'undo', id: 'a' }],
       [0],
       { a: { state: 'enabled' } },
     ],
@@ -254,7 +254,7 @@ describe('settled (R104, R178)', () => {
 
 describe('undo', () => {
   it('removes the bar at once but keeps the row held', () => {
-    const { state } = run([del('a', 'enabled', OLD), { type: 'undo', id: 'a' }]);
+    const { state } = run([del('a', 'enabled', null), { type: 'undo', id: 'a' }]);
     expect(state.undo).toEqual({});
     expect(state.held).toEqual(['a']);
   });
@@ -262,7 +262,7 @@ describe('undo', () => {
 
 describe('undoExpired', () => {
   it('removes the bar and releases the row at once, and keeps the delete still in flight', () => {
-    const { state, request } = run([del('a', 'enabled', OLD), { type: 'undoExpired', id: 'a' }]);
+    const { state, request } = run([del('a', 'enabled', null), { type: 'undoExpired', id: 'a' }]);
     expect(state.undo).toEqual({});
     expect(state.held).toEqual([]);
     expect(request).toBeNull();
@@ -272,7 +272,7 @@ describe('undoExpired', () => {
   it('releases only that row', () => {
     const { state } = run([
       sw('b', 'enabled'),
-      del('a', 'enabled', OLD),
+      del('a', 'enabled', null),
       { type: 'undoExpired', id: 'a' },
     ]);
     expect(state.held).toEqual(['b']);
@@ -392,7 +392,7 @@ describe('viewChanged', () => {
   it('empties undo, confirmId, held and outlined, keeps only the kept copies, and dismisses nothing', () => {
     const busy = run([
       sw('x', 'enabled'),
-      del('y', 'enabled', OLD),
+      del('y', 'enabled', null),
       del('z', 'enabled', RECENT),
     ]).state;
     const from: RowsState = {
@@ -425,7 +425,7 @@ describe('showRow', () => {
   it('holds only that row, clears undo and confirm, outlines it and sends nothing', () => {
     const busy = run([
       sw('x', 'enabled'),
-      del('w', 'enabled', OLD),
+      del('w', 'enabled', null),
       del('y', 'enabled', RECENT),
     ]).state;
     expect(busy.confirmId).toBe('y');
@@ -558,7 +558,7 @@ describe('purity', () => {
   it('does not change the state it is given', () => {
     const start = withCopies(
       { c: failed('note', { description: 'x' }) },
-      run([sw('a', 'enabled'), del('b', 'enabled', OLD)]).state,
+      run([sw('a', 'enabled'), del('b', 'enabled', null)]).state,
     );
     const frozen = structuredClone(start);
     transition(start, sw('c', 'enabled'));

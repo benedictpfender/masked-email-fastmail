@@ -46,7 +46,7 @@ export function effectiveAliases(
 export interface RowState {
   /** The Undo bar replaces the card. */
   undo: boolean;
-  /** The "Still getting mail" confirmation is open. */
+  /** The delete question (the alias has had mail, O67) is open. */
   confirming: boolean;
   /** The strip's wording, or null for no strip. */
   failure: string | null;

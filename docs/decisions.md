@@ -5,7 +5,7 @@ This file is the index of the project's current rules: one block per decision ID
 Each block is a heading `#### <ID> · <Kind> · <Step> · <Status>` followed by the current rule in at most three sentences (O58); a superseded block is the heading alone. Blocks are never tables, because oxfmt pads table columns (R162).
 
 - **Kind:** `Owner` (an O block, decided by the project owner), `Ruling` (an R block, decided by Claude while building) or `Gap` (a P block, a known gap).
-- **Step:** the step whose build or review raised the entry: `Spike`, `Step N` for a numbered step (for example `Step 2`), `UI harness`, `Step 4 simplification` or `Simplification`.
+- **Step:** the step whose build or review raised the entry: `Spike`, `Step N` for a numbered step (for example `Step 2`), `UI harness`, `Step 4 simplification`, `Simplification` or `Owner review` (the owner's feedback on the built popup).
 - **Status:**
   - `Active`: the rule holds as written.
   - `Amended by X`: the later block X changed the rule; X may be a list (for example "Amended by R153 and R156"), and the sentence here already states the amended rule.
@@ -708,9 +708,9 @@ Each row the user acts on is held: it stays in the list although it no longer ma
 
 Focus: after Delete on a quiet alias it goes to Undo, after Undo to the row's copy target, after Cancel in the delete question back to Delete, after Delete anyway to Undo and after Restore to the copy target; when an Undo bar expires with focus inside it, focus moves to the next shown row's copy target, else the previous one's, else the search field. A note edit ends as in the Create panel: Enter and Esc return focus to the note button, and blur leaves it where the user moved it.
 
-#### R110 · Ruling · Step 5 · Active
+#### R110 · Ruling · Step 5 · Amended by O67
 
-"Mail in the last 7 days" (handoff §8) means at most 7 × 24 hours between the last mail and now: a last-mail date in the future or one that does not parse counts as recent, the safe side for the delete question, and an alias with no mail is quiet.
+An alias has received mail when it has a last-mail date, whatever its age: a date in the future or one that does not parse counts as mail, the safe side for the delete question, and only an alias with no last-mail date is quiet.
 
 #### R111 · Ruling · Step 5 · Active
 
@@ -736,9 +736,9 @@ The state lock runs each call after every earlier one has finished, one at a tim
 
 An alias has at most one change in flight and one waiting: a new change for an alias with one waiting merges into it (the state and the note each replaced by the newer value, the kind taken from the newer change) and is answered when the merged change ends, a change in flight is never cancelled, and Delete then Undo before the delete was sent sends only the Undo. When the change in flight ends, only the waiting change is sent next, with the token stored at that moment, and it is dropped with its record when there is no token or its alias left the cache; a failure with a change waiting leaves the waiting change alone in the record, still pending, so what only the failed change asked for drops out of it (R176).
 
-#### R117 · Ruling · Step 5 · Active
+#### R117 · Ruling · Step 5 · Amended by R183
 
-The delete question "Still getting mail. Delete anyway?" is a visually hidden alert in the expanded footer, because handoff §11 requires the alert and §5.1 forbids visible extra warning text: the visible signal is the yellow Last mail line, as in the prototype.
+The delete question "This alias has received mail. Delete anyway?" is a visually hidden alert in the expanded footer, because handoff §11 requires the alert and §5.1 forbids visible extra warning text: the visible signal is the yellow Last mail line, as in the prototype.
 
 #### R118 · Ruling · Step 5 · Active
 
@@ -1187,3 +1187,13 @@ A popup opened while an alias still has a pending change from an earlier popup p
 #### R182 · Ruling · Simplification · Active
 
 The merged step plans are archived; what stays binding from them is in CLAUDE.md.
+
+## Owner review of the built popup (2026-11-18)
+
+#### O67 · Owner · Owner review · Active
+
+Delete asks first (the yellow Last mail line, then Cancel and Delete anyway) for every alias that has ever received mail, not only for mail in the last 7 days; an alias that never received mail goes straight to the Undo bar. This replaces the seven-day rule of handoff §5.1 and §8.
+
+#### R183 · Ruling · Owner review · Active
+
+The delete question's hidden alert reads "This alias has received mail. Delete anyway?", because "Still getting mail" is untrue for an alias whose last mail is old (O67).
