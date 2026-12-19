@@ -9,3 +9,4 @@ web-ext.config.*.local.ts
 .superpowers/
 __screenshots__/
 .vitest/
+.impeccable/

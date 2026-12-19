@@ -513,6 +513,27 @@ describe('apply: one running and one waiting request per alias (R116)', () => {
     await two;
   });
 
+  it("a failed note merged with a waiting disable keeps the note's kind (R186)", async () => {
+    const { store, client, service } = setup();
+    const sent = gated(store, client);
+    const one = service.apply(note('n'));
+    await ticks(3);
+    const two = service.apply(disable('a'));
+    sent[0]?.gate.resolve('rejected');
+    await one;
+
+    expect((await recordsOf(store)).a).toEqual({
+      kind: 'note',
+      patch: { description: 'n', state: 'disabled' },
+      status: 'pending',
+      at: NOW,
+    });
+    await ticks(3);
+    expect(sent[1]?.patch).toEqual({ description: 'n', state: 'disabled' });
+    sent[1]?.gate.resolve('updated');
+    await two;
+  });
+
   it('with the token changed during the failed request, the waiting change is sent alone', async () => {
     const { store, client, service } = setup();
     const sent = gated(store, client);

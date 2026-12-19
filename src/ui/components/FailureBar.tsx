@@ -11,7 +11,7 @@ interface FailureBarProps {
   /** Takes the user to the failed alias (R123). */
   onShow: () => void;
   /**
-   * The bar was dismissed or its fade finished (R123). `focusInside` is whether keyboard focus
+   * The bar was dismissed or its fade finished (R123). `focusInside` is whether focus
    * was inside the bar, true only for ×, so the caller can move it somewhere that stays (R188).
    */
   onClose: (focusInside: boolean) => void;

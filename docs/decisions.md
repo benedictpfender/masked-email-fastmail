@@ -1272,7 +1272,7 @@ Opening the popup also starts a sync when any change is still pending, however f
 
 #### R188 · Ruling · Ship review · Active
 
-When the failure bar closes while keyboard focus is inside it, focus moves to the Settings gear, the one footer control present in every footer state. Any key press in the popup also restarts the bar's fade, like pointer movement (O76).
+When the failure bar closes while focus is inside it, focus moves to the Settings gear, the one footer control present in every footer state. Any key press in the popup also restarts the bar's fade, like pointer movement (O76).
 
 #### R189 · Ruling · Ship review · Active
 

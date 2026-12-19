@@ -18,7 +18,7 @@ export default defineConfig({
       ],
     },
   }),
-  // Bundles are minified so the popup opens fast; `npm run zip` also produces the
+  // Bundles are minified so the popup opens fast; `pnpm zip` also produces the
   // sources zip AMO reviewers need (handoff §20 "Add-on review").
   zip: {
     sourcesRoot: '.',

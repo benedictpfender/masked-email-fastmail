@@ -184,7 +184,10 @@ export function createChangeService(deps: {
         // changed, it belonged to the old account and the waiting change goes alone.
         const carried =
           continues && same && !updated ? mergeFailed(request, waiting.request) : null;
-        const continuing = carried ?? (continues ? waiting.request : null);
+        const resumed = continues
+          ? { waiting: { ...waiting, request: carried ?? waiting.request }, token: current }
+          : null;
+        const continuing = resumed?.waiting.request ?? null;
         let record: ChangeRecord | null = null;
         if (continuing) record = recordOf(continuing, 'pending');
         else if (failedAlone) record = recordOf(request, 'failed');
@@ -195,11 +198,7 @@ export function createChangeService(deps: {
         await store.set(
           landed ? { [KEYS.aliases]: rows, [KEYS.changes]: changes } : { [KEYS.changes]: changes },
         );
-        if (continues)
-          next = {
-            waiting: { ...waiting, request: continuing ?? waiting.request },
-            token: current,
-          };
+        if (resumed) next = resumed;
         return { failed: same && !updated, next };
       } finally {
         // Still under the lock, also when storage failed: the jobs move on together with the record.
