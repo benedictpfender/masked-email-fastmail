@@ -10,3 +10,6 @@ web-ext.config.*.local.ts
 __screenshots__/
 .vitest/
 .impeccable/
+
+# Editor settings
+.vscode/
