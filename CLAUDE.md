@@ -38,6 +38,7 @@ pnpm test:ui          # Vitest browser mode in headless Playwright Firefox (UI t
 pnpm browsers:install # one-time download of Playwright's Firefox (about 294 MB, outside the pnpm age gate); run it before `test:ui` and before a push
 pnpm lint:ext         # web-ext lint on the build (three warnings expected: two innerHTML from React DOM, one Android minimum version while v1 is desktop only)
 pnpm zip              # extension zip plus sources zip for AMO review (the sources zip holds only the allowlist in wxt.config.ts)
+pnpm listing:images   # docs/images/listing-*.png (store and README images) from the e2e shots in .output/shots
 ```
 
 UI tests are `*.browser.test.tsx` beside the code. They cannot reproduce real pointer sequences, the real popup or the real Esc; those stay with the real-popup Marionette e2e (`e2e/`) and the owner's hand checks. The e2e scripts (`e2e/*.py`, usage in each docstring) launch `/Applications/Firefox.app` unless `FIREFOX` names another binary, such as Playwright's (`~/Library/Caches/ms-playwright/firefox-*/firefox/Nightly.app/Contents/MacOS/firefox`). A dependency a UI test imports for the first time may need adding to `optimizeDeps.include` of the `ui` project in `vitest.config.ts`, otherwise the first `pnpm test:ui` can fail once with a Vite "dependency optimized ... reloading" notice.

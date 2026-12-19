@@ -46,13 +46,14 @@ Your token is stored only in this browser and sent only to Fastmail. The extensi
 
 ## Screenshots
 
-Upload in this order (440 × 600 px, fake data, from `e2e/shots.py`; do not commit the PNGs):
+Upload `docs/images/listing-1.png` to `listing-6.png` in that order (1280 × 800 px, fake data). `pnpm listing:images` makes them from the popup screenshots of `e2e/shots.py`: each shows one popup view on a dithered blue background with a headline and one line of text, which the script holds.
 
-1. `01-list.png`: the aliases for the current site, first in the list.
-2. `02-row-expanded.png`: a row opened to show its details and actions.
-3. `04-create-text.png`: the create panel with prefix, domain and note.
-4. `06-settings-connected.png`: Settings with the token saved and the setup steps.
-5. `08-failure-strip.png`: a change that failed, with its message and Retry.
+1. The aliases for the current site, first in the list.
+2. A row opened to show its details and actions.
+3. The Create panel with prefix, note and site.
+4. A deleted alias with its Undo bar.
+5. A change that failed, with its message and Retry.
+6. Settings with the token saved and the setup steps.
 
 ## Notes to reviewers
 

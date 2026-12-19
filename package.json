@@ -21,7 +21,8 @@
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
     "lint:ext": "web-ext lint --source-dir .output/firefox-mv3",
     "postinstall": "wxt prepare",
-    "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true"
+    "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true",
+    "listing:images": "node scripts/listing-images.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dropdown-menu": "2.2.1",

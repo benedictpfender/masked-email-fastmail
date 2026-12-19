@@ -4,6 +4,14 @@ A Firefox extension that creates and manages [Fastmail](https://www.fastmail.com
 
 Desktop Firefox 140 or later only. It needs a paid Fastmail account with Masked Email, and an API token.
 
+![The popup listing the aliases for github.com first, then the other aliases](docs/images/listing-1.png)
+
+|                                                                                         |                                                                           |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| ![An expanded row with its note, site, last mail and Delete](docs/images/listing-2.png) | ![The Create panel with prefix, note and site](docs/images/listing-3.png) |
+| ![A deleted alias with its Undo button](docs/images/listing-4.png)                      | ![A failed change with Retry](docs/images/listing-5.png)                  |
+| ![Settings with the token saved and connected](docs/images/listing-6.png)               |                                                                           |
+
 ## Install
 
 It will be installable from addons.mozilla.org once listed. Until then, build it from source (below) and load `.output/firefox-mv3` through `about:debugging` as a temporary add-on.
@@ -35,6 +43,7 @@ pnpm check            # typecheck, lint, format check and unit tests (the pre-co
 pnpm browsers:install # one-time download of Playwright's Firefox
 pnpm test:ui          # UI tests in headless Firefox (the pre-push hook)
 pnpm lint:ext         # web-ext lint on the build
+pnpm listing:images   # the images in docs/images, from the e2e popup screenshots (run e2e/shots.py first)
 ```
 
 The end-to-end scripts in `e2e/` drive the real built extension in a headless Firefox against a fake Fastmail. Each script's docstring has its usage line. Set `FIREFOX` to the Firefox binary to run them on, for example:
