@@ -15,7 +15,7 @@ export interface ListViewInput {
   query: string;
   justCreatedId: string | null;
   /**
-   * Rows the user just acted on (R108). A held row stays in its natural group although it no
+   * Rows the user just acted on. A held row stays in its natural group although it no
    * longer matches the filter or the search; it is left out of the group header counts.
    */
   heldIds?: ReadonlySet<string>;
@@ -42,12 +42,12 @@ export interface ListView {
   groups: ListGroup[];
   counts: FilterCounts;
   /**
-   * Held rows (R108) that match neither the filter nor, in results mode, the query: they still
-   * show, and fade out (R125). In the groups view the pinned Just created row is never in it; in
-   * results mode a held Just created row is an ordinary row and may be (R129).
+   * Held rows that match neither the filter nor, in results mode, the query: they still
+   * show, and fade out. In the groups view the pinned Just created row is never in it; in
+   * results mode a held Just created row is an ordinary row and may be.
    */
   leavingIds: ReadonlySet<string>;
-  /** Search field placeholder (R29). */
+  /** Search field placeholder. */
   placeholder: string;
   /** Search field accessible name. */
   searchLabel: string;
@@ -173,7 +173,7 @@ export function buildListView(input: ListViewInput): ListView {
     return key;
   };
 
-  // Held rows that no longer match the filter stay in their group but are not counted (R108).
+  // Held rows that no longer match the filter stay in their group but are not counted.
   const siteRows: MaskedEmail[] = [];
   const otherRows: MaskedEmail[] = [];
   let siteMatching = 0;
@@ -196,7 +196,7 @@ export function buildListView(input: ListViewInput): ListView {
   siteRows.sort(compare);
   otherRows.sort(compare);
 
-  // R69: a Just created alias on the current site is counted by the site group (when it matches
+  // A Just created alias on the current site is counted by the site group (when it matches
   // the filter) although it renders only under Just created, so the header never reads "0 aliases".
   const justOnSite =
     site !== null &&

@@ -10,7 +10,7 @@ land in <work-dir>.
 Usage:
   pnpm build && python3 -I e2e/e2e_popup_list.py <work-dir> .output/firefox-mv3 [group ...]
 (with group names, only those groups run; the names are the strings passed to run() below)
-The groups "timing" and "icons timing" are measurements (P8, R120), not checks: they run only with --timing,
+The groups "timing" and "icons timing" are measurements, not checks: they run only with --timing,
 which adds them to the run and does not filter the others (--timing alone: every group and the timing ones;
 --timing timing: only the timing group; "timing" without --timing: nothing runs).
 
@@ -263,7 +263,7 @@ def main():
     # The popup sends icons/save after its first paint when the tab's site has a non-pending alias; the
     # background rasterises and writes storage.local.icons. Storage is polled through the popup's own
     # page (same extension storage), each poll ending as soon as the value appears. The background
-    # writes nothing without a connection.account (R138), so the seed is a connected state with an
+    # writes nothing without a connection.account, so the seed is a connected state with an
     # account and a fresh lastSyncedAt: the popup then starts no sync (a sync with no token would reset
     # the connection to Not set up and race the save), which the first check verifies.
     ICON_ALIASES = [BY_ID["gh-work"], BY_ID["gh-login"], BY_ID["gh-old"],
@@ -312,7 +312,7 @@ def main():
         got = wait_for(lambda: stored_icon("github.com"), 5, 0.1)
         ok = isinstance(got, str) and got.startswith("data:image/png;base64,") and all(d <= 64 for d in png_dims(got))
         check("icons-saved: icons.sites['github.com'] is a data:image/png;base64 URL of at most 64 x 64", ok, (got or "none")[:60])
-        if ok: check("icons-saved: ... stored at the source's own size, 32 x 32 (O49: never upscaled)", png_dims(got) == (32, 32), png_dims(got))
+        if ok: check("icons-saved: ... stored at the source's own size, 32 x 32 (never upscaled)", png_dims(got) == (32, 32), png_dims(got))
         stored = stored_icons() or {}
         check("icons-saved: icons.account is the connection's account and only github.com is stored", stored.get("account") == "e2e@example.com" and list(stored.get("sites", {})) == ["github.com"], stored.get("account"))
         after = popup_eval("return window.browser.storage.local.get('connection').then((r) => r.connection);")
@@ -349,7 +349,7 @@ def main():
         check("icons-svg: the stored map holds github.com and the SVG host, nothing else", sorted((stored_icons() or {}).get("sites", {})) == sorted(["github.com", SVG_HOST]), sorted((stored_icons() or {}).get("sites", {})))
 
         # --- icons-no-alias
-        # Absence cannot be polled for (it would run a timer out, O44). Instead a witness save for another key is
+        # Absence cannot be polled for (it would run a timer out). Instead a witness save for another key is
         # sent from the popup and awaited: the background answers once it has written, so the popup's own first-paint
         # save (if the code wrongly sent one) has gone through by then, and only the witness may be new.
         open_site_popup(NOALIAS_HOST)
@@ -360,7 +360,7 @@ def main():
               NOALIAS_HOST not in sites and "witness.example" in sites, sorted(sites))
         close_popup()
 
-        # --- icons-first-seen (O53): a site that already has a saved icon keeps it. The stored icon is replaced by a
+        # --- icons-first-seen: a site that already has a saved icon keeps it. The stored icon is replaced by a
         # 25 x 25 one the tab's own 32 x 32 favicon cannot be mistaken for; the popup opened on the site must send
         # nothing, which is shown the same way as above: an awaited witness save for another key orders the check after
         # any save the popup might wrongly have sent.
@@ -449,7 +449,7 @@ def main():
             skip("timing: extension page in a tab", "no first-contentful-paint entry")
     lib.run_if("--timing", "timing", timing)
 
-    # ================= open time with 300 saved icons (measurement, not a check; O40) =================
+    # ================= open time with 300 saved icons (measurement, not a check) =================
     def icons_timing():
         sites = {f"site{i}.example": noise_png(i) for i in range(299)}
         sites["example.com"] = noise_png(299)   # the key the 500-alias fixture's rows all share (www.siteN.example.com)

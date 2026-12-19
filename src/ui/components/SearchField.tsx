@@ -26,7 +26,7 @@ interface SearchFieldProps {
   label: string;
   /** Rendered after the divider: the funnel trigger and menu. */
   funnel: ReactNode;
-  /** For the list to move focus here when the row it was on goes away (R109). */
+  /** For the list to move focus here when the row it was on goes away. */
   inputRef?: RefObject<HTMLInputElement | null>;
 }
 
@@ -146,7 +146,7 @@ export function SearchField({
       }
     }
     if (event.key === 'Escape') {
-      // R70: the first Esc only leaves the field; it must not also close the action popup.
+      // The first Esc only leaves the field; it must not also close the action popup.
       event.preventDefault();
       inputRef.current?.blur(); // the blur handler drops any command text
     } else if (event.key === 'Backspace' && value === '' && filter !== 'all') {

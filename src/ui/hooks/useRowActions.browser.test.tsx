@@ -131,7 +131,7 @@ describe('useRowActions records', () => {
   });
 });
 
-describe('useRowActions failures (O60)', () => {
+describe('useRowActions failures', () => {
   // Guarantee: decode races
   it('shows and dismisses a failed record once when the records load late', async () => {
     const hook = await setup([makeAlias()], FAILED, false);
@@ -190,7 +190,7 @@ describe('useRowActions failures (O60)', () => {
 
 describe('useRowActions confirm and Undo bar wiring', () => {
   const recent = () => makeAlias({ lastMessageAt: new Date(Date.now() - HOUR).toISOString() });
-  /** No mail ever, so Delete goes straight to the Undo bar (O67). */
+  /** No mail ever, so Delete goes straight to the Undo bar. */
   const quiet = () => makeAlias({ lastMessageAt: null });
 
   it('closes the question when the row is used or its note is edited', async () => {
@@ -503,7 +503,7 @@ function expandRow(id: string): Promise<void> {
 
 const FIRST = 'a1.github@fastmail.com';
 const SECOND = 'b2.github@fastmail.com';
-/** Two aliases that never had mail, so Delete goes straight to the Undo bar (O67); a1 sorts first by address. */
+/** Two aliases that never had mail, so Delete goes straight to the Undo bar; a1 sorts first by address. */
 const two = () => [
   makeAlias({ id: 'a1', email: FIRST, lastMessageAt: null }),
   makeAlias({ id: 'b2', email: SECOND, lastMessageAt: null }),
@@ -514,7 +514,7 @@ function expire(id: string): void {
   inRow(id, '.undo-bar__line').dispatchEvent(new AnimationEvent('animationend', { bubbles: true }));
 }
 
-describe('focus after a row action (R109)', () => {
+describe('focus after a row action', () => {
   it('goes to the Undo button after a quiet Delete', async () => {
     await renderPopup(two());
     await expandRow('a1');
@@ -612,7 +612,7 @@ describe('focus after a row action (R109)', () => {
   });
 });
 
-describe('focus after a failed delete (R127)', () => {
+describe('focus after a failed delete', () => {
   const failedDelete: ChangeRecords = {
     a1: { kind: 'delete', patch: { state: 'deleted' }, status: 'failed', at: 1 },
   };
@@ -723,7 +723,7 @@ async function disableFirstUnderActive(fade: string, aliases = two()) {
   return popup;
 }
 
-describe('the row fade (R125)', () => {
+describe('the row fade', () => {
   it('disabling a row under the Active filter keeps it, then removes it after the fade, and the counts update at once', async () => {
     await disableFirstUnderActive('80ms');
 

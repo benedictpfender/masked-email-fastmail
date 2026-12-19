@@ -16,7 +16,7 @@ const pending = (patch: ChangeRecord['patch'], at = 5): ChangeRecord => ({
   at,
 });
 
-describe('reconcileRecords (R106)', () => {
+describe('reconcileRecords', () => {
   // Guarantee: reconcile on wake
   it('removes a failed record whose patch the cache already holds', () => {
     const records: ChangeRecords = { a: failed({ state: 'disabled' }) };

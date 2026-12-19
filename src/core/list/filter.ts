@@ -3,7 +3,7 @@ import type { MaskedEmail } from '../types';
 export type Filter = 'all' | 'active' | 'disabled' | 'deleted';
 export const FILTERS: readonly Filter[] = ['all', 'active', 'disabled', 'deleted'];
 
-/** all = enabled and disabled; active = enabled. Pending never matches (O4). */
+/** all = enabled and disabled; active = enabled. Pending never matches. */
 export function matchesFilter(alias: MaskedEmail, filter: Filter): boolean {
   switch (filter) {
     case 'all':

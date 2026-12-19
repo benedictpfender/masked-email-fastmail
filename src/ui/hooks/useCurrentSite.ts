@@ -12,7 +12,7 @@ interface CurrentSiteState {
 }
 
 /**
- * The current tab's origin and icon, read once on mount (R50). A rejection, or no answer within
+ * The current tab's origin and icon, read once on mount. A rejection, or no answer within
  * SITE_TIMEOUT_MS, counts as no site; a result that arrives later is ignored.
  * `loaded` turns true after the read settles, so the list never paints "All aliases" and then
  * switches to the site groups.

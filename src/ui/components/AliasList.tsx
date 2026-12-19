@@ -15,7 +15,7 @@ interface AliasListProps {
   view: ListView;
   sort: SortPrefs;
   /**
-   * The saved site icons by site key (R141). Each row gets only its own icon, so a write for one
+   * The saved site icons by site key. Each row gets only its own icon, so a write for one
    * site leaves the rows of the other sites alone.
    */
   icons: ReadonlyMap<string, string>;
@@ -27,7 +27,7 @@ interface AliasListProps {
   collapsed: { site: boolean; other: boolean };
   onToggleCollapse: (group: 'site' | 'other') => void;
   justCreatedId: string | null;
-  /** When this changes while the Just created group has its row, the list jumps to the top (R88). */
+  /** When this changes while the Just created group has its row, the list jumps to the top. */
   scrollTopSeq?: number;
   copyFeedback: CopyFeedback | null;
   /** The result is ignored; the handler may be async. */
@@ -38,7 +38,7 @@ interface AliasListProps {
   rowState: (id: string) => RowState;
   /** The rows' handlers, one stable object. */
   actions: RowActions;
-  /** The search field, where focus lands when the last row goes away (R109). */
+  /** The search field, where focus lands when the last row goes away. */
   searchRef: RefObject<HTMLInputElement | null>;
 }
 
@@ -72,14 +72,14 @@ function focusNeighbour(list: HTMLElement, rowId: string, search: HTMLInputEleme
   target?.focus();
 }
 
-/** Pointer movement over a fading row starts its fade over; a pointer at rest does not (R125). */
+/** Pointer movement over a fading row starts its fade over; a pointer at rest does not. */
 function restartFade(event: MouseEvent<HTMLDivElement>): void {
   if (!(event.target instanceof Element)) return;
   const row = event.target.closest<HTMLElement>('.alias-row[data-leaving="true"]');
   if (row !== null) restartAnimations(row, 'row-fade');
 }
 
-/** The scrolling list: each group's header, then its rows or its empty text (docs/design.md, Popup layout and Section header, R23). */
+/** The scrolling list: each group's header, then its rows or its empty text (docs/design.md, Popup layout and Section header). */
 export function AliasList({
   view,
   sort,
@@ -104,7 +104,7 @@ export function AliasList({
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // A bar that expires, or a row that finishes fading, while focus is inside it takes its focused
-  // control away: focus moves first (R109).
+  // control away: focus moves first.
   const rowActions = useMemo<RowActions>(() => {
     const leave = (id: string): void => {
       if (scrollRef.current !== null) focusNeighbour(scrollRef.current, id, searchRef.current);

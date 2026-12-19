@@ -5,7 +5,7 @@ import { usePlatform } from '../platform';
 import { useStored } from './useStored';
 
 /**
- * The persisted sort choice (R24). The stored value is untrusted and is parsed on every change.
+ * The persisted sort choice. The stored value is untrusted and is parsed on every change.
  * `loaded` turns true after the first read, so the popup can wait instead of painting the default.
  */
 export function useSortPrefs(): {

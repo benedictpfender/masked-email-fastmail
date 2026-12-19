@@ -8,7 +8,7 @@ import * as wording from './wording';
 export interface CreateOptions {
   domain: string;
   prefix: string;
-  /** True once the user typed in the prefix field; the prefix then stops following the domain (R72). */
+  /** True once the user typed in the prefix field; the prefix then stops following the domain. */
   prefixEdited: boolean;
   note: string;
 }
@@ -18,7 +18,7 @@ export function initialOptions(origin: string | null): CreateOptions {
   return { domain, prefix: autoPrefix(domain), prefixEdited: false, note: '' };
 }
 
-/** While the prefix is automatic it follows the normalised host (R72). */
+/** While the prefix is automatic it follows the normalised host. */
 function withDomain(o: CreateOptions, domain: string, host: string): CreateOptions {
   return { ...o, domain, prefix: o.prefixEdited ? o.prefix : autoPrefix(host) };
 }
@@ -28,7 +28,7 @@ export function typeDomain(o: CreateOptions, raw: string): CreateOptions {
   return withDomain(o, raw, normaliseDomain(raw).host);
 }
 
-/** On blur or Enter: replaces the text with the normalised host (R73). */
+/** On blur or Enter: replaces the text with the normalised host. */
 export function commitDomain(o: CreateOptions): { options: CreateOptions; trimmed: boolean } {
   const { host, trimmed } = normaliseDomain(o.domain);
   return { options: withDomain(o, host, host), trimmed };
@@ -38,7 +38,7 @@ export function clearDomain(o: CreateOptions): CreateOptions {
   return withDomain(o, '', '');
 }
 
-/** O5: lower-case with all whitespace removed. Always marks the prefix as edited, even when empty. */
+/** Lower-case with all whitespace removed. Always marks the prefix as edited, even when empty. */
 export function typePrefix(o: CreateOptions, raw: string): CreateOptions {
   return { ...o, prefix: raw.toLowerCase().replace(/\s+/g, ''), prefixEdited: true };
 }
@@ -57,7 +57,7 @@ export function domainProblem(domain: string, tabHost: string | null): string | 
 }
 
 export interface CreateViewState {
-  /** An address when the prefix is non-empty (R78), else the plain "New alias" label. */
+  /** An address when the prefix is non-empty, else the plain "New alias" label. */
   label: { kind: 'address'; prefix: string; domain: string } | { kind: 'new' };
   disabledReason: string | null;
   chevronDisabled: boolean;
@@ -65,7 +65,7 @@ export interface CreateViewState {
   domainProblem: string | null;
 }
 
-/** Why the connection forbids creating, if it does (R76). */
+/** Why the connection forbids creating, if it does. */
 function connectionReason(status: ConnectionStatus): string | null {
   switch (status) {
     case 'invalid-token':
@@ -116,7 +116,7 @@ function cutNote(note: string): string {
   return whole.trimEnd();
 }
 
-/** R74, O24: only non-empty values are sent; forDomain is an https origin. */
+/** Only non-empty values are sent; forDomain is an https origin. */
 export function buildCreateArgs(o: CreateOptions): CreateArgs {
   const args: CreateArgs = {};
   const { host } = normaliseDomain(o.domain);

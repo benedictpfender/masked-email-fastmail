@@ -1,5 +1,5 @@
 /**
- * The state lock (R115): a short in-memory mutex that guards every
+ * The state lock: a short in-memory mutex that guards every
  * read-modify-write of `token`, `aliases`, `changes`, `icons` and
  * `unseenCreateId`, and the `session` and `connection` writes made together
  * with them. Hold it only around storage reads and writes, never around a

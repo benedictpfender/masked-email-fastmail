@@ -21,7 +21,7 @@ export type CreateField = 'prefix' | 'note' | 'domain';
  */
 export interface MachineState {
   options: CreateOptions;
-  /** True until the user changes an option. While true the options follow `origin` (R72, O24). */
+  /** True until the user changes an option. While true the options follow `origin`. */
   pristine: boolean;
   /** The last origin the machine was told about. */
   seenOrigin: string | null;
@@ -75,7 +75,7 @@ export function initialMachine(origin: string | null): MachineState {
   };
 }
 
-/** Any option edit: the options stop following the tab (R72). */
+/** Any option edit: the options stop following the tab. */
 function edited(state: MachineState, options: CreateOptions): MachineState {
   return { ...state, options, pristine: false };
 }
@@ -85,7 +85,7 @@ function edited(state: MachineState, options: CreateOptions): MachineState {
  * a `press` moved `phase` from `idle` to `creating`, and sends `createSucceeded`, `createFailed` and
  * `doneElapsed` when the request, the copy and the timer finish.
  *
- * While a create runs (R84) edits, the domain commit and clear, the panel toggle and starting an edit
+ * While a create runs edits, the domain commit and clear, the panel toggle and starting an edit
  * are ignored; ending an edit stays allowed because the press on Create blurs the field.
  */
 export function transition(

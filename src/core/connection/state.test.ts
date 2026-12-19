@@ -17,7 +17,7 @@ describe('syncOnOpen', () => {
     expect(syncOnOpen(connected(), {}, NOW)).toBe(false);
   });
 
-  it('is true on a fresh list with a pending record (R187)', () => {
+  it('is true on a fresh list with a pending record', () => {
     expect(syncOnOpen(connected(), record('pending'), NOW)).toBe(true);
   });
 

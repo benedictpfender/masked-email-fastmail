@@ -17,7 +17,7 @@ interface SyncButtonProps {
 }
 
 /**
- * The sync button of the list footer and the Settings footer (O68, O69).
+ * The sync button of the list footer and the Settings footer.
  *
  * The spin outlives the sync until its current turn ends, so the icon never snaps back mid-turn;
  * until then the button still reads "Syncing…". Under reduced motion there is no turn, so it stops

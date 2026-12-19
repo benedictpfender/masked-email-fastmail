@@ -7,25 +7,25 @@ import type { ChangePatch, ChangeRecord, ChangeRecords, ChangeRequest } from './
 export type RestoreState = 'enabled' | 'disabled';
 
 /**
- * Everything the rows remember between events (R102). It is plain data, so a UI shell can keep it
+ * Everything the rows remember between events. It is plain data, so a UI shell can keep it
  * in any state container.
  */
 export interface RowsState {
   /**
    * Per alias id: the patches of its requests still waiting for their reply, merged per field, the
-   * newest value winning (R104, O63). Each send makes a new object, which `settled` compares by
+   * newest value winning. Each send makes a new object, which `settled` compares by
    * identity to tell the newest request's reply from an older one's.
    */
   overlay: Readonly<Record<string, ChangePatch>>;
-  /** Per alias id: the copy of the failed record the popup shows; its stored record is dismissed (O60). */
+  /** Per alias id: the copy of the failed record the popup shows; its stored record is dismissed. */
   shown: Readonly<Record<string, ChangeRecord>>;
   /** The `id@at` of every failure copied in this popup: none is copied twice, even once dropped. */
   handled: readonly string[];
-  /** Per alias id: the state to restore, while the Undo bar is up (R107). */
+  /** Per alias id: the state to restore, while the Undo bar is up. */
   undo: Readonly<Record<string, RestoreState>>;
-  /** The alias whose delete question (it has had mail, O67) is open. */
+  /** The alias whose delete question (it has had mail) is open. */
   confirmId: string | null;
-  /** Alias ids the user acted on; they stay in the list until the view changes (R108). */
+  /** Alias ids the user acted on; they stay in the list until the view changes. */
   held: readonly string[];
   /** The alias the failure bar's Show brought into view; its card is outlined until it is used or the view changes. */
   outlined: string | null;
@@ -36,7 +36,7 @@ export interface RowsState {
 export type RowsEvent =
   /** The switch; `state` is the displayed state of the row. */
   | { type: 'switch'; id: string; state: MaskedEmail['state'] }
-  /** Delete on a row; an alias that has ever had mail asks first (O67). */
+  /** Delete on a row; an alias that has ever had mail asks first. */
   | {
       type: 'delete';
       id: string;
@@ -55,13 +55,13 @@ export type RowsEvent =
   | { type: 'rowUsed'; id: string }
   /** The background answered the request whose overlay patch was `patch` (or it could not be delivered). */
   | { type: 'settled'; id: string; patch: ChangePatch }
-  /** The stored records or the cached rows changed while the list is up (O60). */
+  /** The stored records or the cached rows changed while the list is up. */
   | { type: 'recordsChanged'; records: ChangeRecords; aliases: readonly MaskedEmail[] }
   /** The failure bar's Show: only this row is held, and it is outlined. */
   | { type: 'showRow'; id: string }
   /** The row's held state ends, for instance when its failure strip fades out. */
   | { type: 'released'; id: string }
-  /** `keep` holds the ids the failure bar shows; their copies stay (R177). */
+  /** `keep` holds the ids the failure bar shows; their copies stay. */
   | { type: 'viewChanged'; keep: readonly string[] };
 
 export interface RowsResult {
@@ -107,7 +107,7 @@ function closeConfirm(state: RowsState): RowsState {
 
 /**
  * Sends a request for the row. Its patch merges into the alias's overlay entry per field as a new
- * object, so the row keeps showing what the user chose while an older request is in flight (R104).
+ * object, so the row keeps showing what the user chose while an older request is in flight.
  * The row is held and loses its outline.
  */
 function send(
@@ -155,7 +155,7 @@ function dropCopy(state: RowsState, id: string): RowsState {
 
 /**
  * Copies each failed record of a cached alias whose `id@at` this popup has never copied, and
- * dismisses it at once: it counts as seen once shown (O60). An alias with an overlay entry shows no
+ * dismisses it at once: it counts as seen once shown. An alias with an overlay entry shows no
  * strip or bar, so its record waits until the entry clears. Drops a copy whose alias left the
  * cache, whose alias has a newer change pending, or whose change landed (the cache holds its patch).
  */

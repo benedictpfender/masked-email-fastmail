@@ -76,7 +76,7 @@ describe('readMessage', () => {
     expect(rejected.map((value) => readMessage(value))).toEqual(rejected.map(() => null));
   });
 
-  describe('alias/create domain (O62)', () => {
+  describe('alias/create domain', () => {
     const create = (forDomain: unknown) => ({ type: 'alias/create', options: { forDomain } });
 
     it('accepts an absent domain and exactly https://<legal host>', () => {

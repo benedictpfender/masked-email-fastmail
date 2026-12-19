@@ -3,8 +3,8 @@ import { isBracketedIpv6, isIpLiteral, isLegalHost, urlHostname } from './host';
 import { stripToPrefix } from './limits';
 
 /**
- * Domain helpers for the Create panel: normalising typed input (R73), validating it (R73), the
- * default from the active tab (O24) and the automatic prefix (R72).
+ * Domain helpers for the Create panel: normalising typed input, validating it, the
+ * default from the active tab and the automatic prefix.
  */
 
 const BRACKETED_IPV6_WITH_PORT = /^(\[[0-9a-f:.]*:[0-9a-f:.]*\])(:\d+)?$/;
@@ -13,7 +13,7 @@ const NON_ASCII = /[\u0080-\uffff]/;
 const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//;
 
 /**
- * Normalises the text of the domain line (R73): trimmed, lower-cased, a leading "www." removed.
+ * Normalises the text of the domain line: trimmed, lower-cased, a leading "www." removed.
  * Text containing `/ : ? # @` is parsed as a URL and reduced to its hostname (`trimmed: true`
  * for the "Trimmed to the site's domain" line). If that fails the text comes back as typed.
  */
@@ -47,7 +47,7 @@ export function normaliseDomain(raw: string): { host: string; trimmed: boolean }
 }
 
 /**
- * R73: empty is valid (no site). The tab's own host is always valid, whatever its shape, because
+ * Empty is valid (no site). The tab's own host is always valid, whatever its shape, because
  * the default from the tab must never be invalid. Otherwise a legal host that has a dot, is
  * `localhost` or is an IP literal.
  */
@@ -57,14 +57,14 @@ export function isValidDomain(host: string, tabHost: string | null): boolean {
   return host.includes('.') || host === 'localhost' || isIpLiteral(host);
 }
 
-/** O24: the tab's full host with a leading "www." stripped, or '' for no site. */
+/** The tab's full host with a leading "www." stripped, or '' for no site. */
 export function defaultDomain(origin: string | null): string {
   if (origin === null) return '';
   return siteHost(origin) ?? '';
 }
 
 /**
- * R72: the first label of the site key, keeping only `a-z`, `0-9` and `_`, cut to 64 characters.
+ * The first label of the site key, keeping only `a-z`, `0-9` and `_`, cut to 64 characters.
  * IP addresses and hosts with no site key give ''.
  */
 export function autoPrefix(host: string): string {

@@ -96,7 +96,7 @@ function footerFor(status: ConnectionStatus, when: string | null, synced: string
 }
 
 /**
- * The Settings footer's sync button (O69): neutral, because the status line above it names the
+ * The Settings footer's sync button: neutral, because the status line above it names the
  * problem; inert while there is no token or the token is being checked, as a sync then does nothing.
  */
 function settingsSyncFor(
@@ -119,7 +119,7 @@ function settingsSyncFor(
  * Every text and flag the UI shows about the connection: the popup footer, the Settings status line
  * and sync button, and whether Settings shows the open token field. That field is open only while nothing
  * has been submitted; a submitted token (checking, saved or rejected) shows as dots that can only be
- * cleared (owner decision O11).
+ * cleared.
  */
 export function describeConnection(
   connection: ConnectionState,

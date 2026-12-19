@@ -28,7 +28,7 @@ function byAddress(a: MaskedEmail, b: MaskedEmail): number {
 }
 
 /**
- * Comparator for Array.prototype.toSorted (R26). `reversed` flips only the primary key: the
+ * Comparator for Array.prototype.toSorted. `reversed` flips only the primary key: the
  * tie-breaks, and the "never mailed sorts last" rule, hold in both directions.
  */
 export function compareAliases(prefs: SortPrefs): (a: MaskedEmail, b: MaskedEmail) => number {

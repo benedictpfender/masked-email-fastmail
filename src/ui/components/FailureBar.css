@@ -12,7 +12,7 @@
   animation: failure-bar-fade var(--t-failure-bar) linear forwards;
 }
 
-/* Full strength for 88 % of the run, then it fades; the animation's end closes the bar (R123). */
+/* Full strength for 88 % of the run, then it fades; the animation's end closes the bar (docs/features.md, The failure bar). */
 @keyframes failure-bar-fade {
   0%,
   88% {
@@ -30,7 +30,7 @@
   opacity: 1;
 }
 
-/* The animation still runs, so its end still closes the bar: a short blink after the full window (O39). */
+/* The animation still runs, so its end still closes the bar: a short blink after the full window. */
 @media (prefers-reduced-motion: reduce) {
   .failure-bar {
     animation-duration: var(--t-failure-bar-reduced);

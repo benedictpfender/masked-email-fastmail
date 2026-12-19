@@ -19,11 +19,11 @@
   --surface: #ffffff;
   --surface-grey: #f8f9fa; /* disabled and deleted rows */
   --surface-grey-2: #f5f6f8; /* Settings page background */
-  --tile-icon-surface: var(--surface); /* a saved site icon sits on white (O48) */
-  --tile-icon-muted-opacity: 0.45; /* a saved icon of a disabled or deleted alias (O50) */
-  --tile-muted-surface: #e9ecef; /* tile of a disabled, deleted or no-site alias; --muted letter gives 5.06:1 (R39) */
+  --tile-icon-surface: var(--surface); /* a saved site icon sits on white */
+  --tile-icon-muted-opacity: 0.45; /* a saved icon of a disabled or deleted alias */
+  --tile-muted-surface: #e9ecef; /* tile of a disabled, deleted or no-site alias; --muted letter gives 5.06:1 */
   --badge-surface: #eceef1;
-  --disabled-surface: #e6e9ed; /* greyed Create button; --muted text gives 4.9:1 (R76) */
+  --disabled-surface: #e6e9ed; /* greyed Create button; --muted text gives 4.9:1 */
   --disabled-divider: #d0d4da; /* line between the greyed Create button's two parts; decorative */
 
   /* Accent */
@@ -32,7 +32,7 @@
   --on-accent: #ffffff;
   --on-accent-address: rgb(
     255 255 255 / 0.85
-  ); /* ".xxxxx@domain" on the Create button, 5.3:1 on --accent (R78) */
+  ); /* ".xxxxx@domain" on the Create button, 5.3:1 on --accent */
   --on-accent-divider: rgb(
     255 255 255 / 0.4
   ); /* line between the Create button's two parts; decorative */
@@ -152,7 +152,7 @@
   /* Shadow */
   --shadow-popover: 0 8px 24px rgb(20 23 28 / 0.14);
   --focus-glow: 0 0 0 3px rgb(36 80 211 / 0.15);
-  --row-outline: 0 0 0 2px rgb(36 80 211 / 0.45); /* the row Show brought into view (R124) */
+  --row-outline: 0 0 0 2px rgb(36 80 211 / 0.45); /* the row Show brought into view */
 
   /* Focus */
   --focus-ring: 2px solid var(--accent);

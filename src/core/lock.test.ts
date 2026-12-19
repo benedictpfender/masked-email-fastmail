@@ -10,7 +10,7 @@ const flush = async (turns = 10): Promise<void> => {
   }
 };
 
-describe('createLock (R115)', () => {
+describe('createLock', () => {
   // Guarantee: lock ordering
   it('returns the value of fn', async () => {
     const lock = createLock();

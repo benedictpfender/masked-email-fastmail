@@ -1,6 +1,6 @@
 import { MAX_ICON_CHARS, MAX_SOURCE_CHARS, PNG_PREFIX, type SiteIcons } from './types';
 
-/** MIME types a saved icon's source may have (R136). */
+/** MIME types a saved icon's source may have. */
 const SOURCE_MIMES: ReadonlySet<string> = new Set([
   'image/png',
   'image/jpeg',
@@ -22,19 +22,19 @@ export function iconMime(source: string): string | null {
   return match?.[1] === undefined ? null : match[1].toLowerCase();
 }
 
-/** R136 source rule: a `data:` URL of an allowed image type, at most MAX_SOURCE_CHARS long. */
+/** Source rule: a `data:` URL of an allowed image type, at most MAX_SOURCE_CHARS long. */
 export function isIconSource(value: unknown): value is string {
   if (typeof value !== 'string' || value.length > MAX_SOURCE_CHARS) return false;
   const mime = iconMime(value);
   return mime !== null && SOURCE_MIMES.has(mime);
 }
 
-/** R136 key rule: a lower-case host made of letters, digits and inner hyphens, at most 253 characters. */
+/** Key rule: a lower-case host made of letters, digits and inner hyphens, at most 253 characters. */
 export function isSiteKeyShape(value: unknown): value is string {
   return typeof value === 'string' && value.length <= MAX_KEY_CHARS && SITE_KEY.test(value);
 }
 
-/** A saved icon: the background's own PNG output, within the size cap (R137). */
+/** A saved icon: the background's own PNG output, within the size cap. */
 export function isStoredIcon(value: unknown): value is string {
   return (
     typeof value === 'string' && value.length <= MAX_ICON_CHARS && value.startsWith(PNG_PREFIX)

@@ -45,7 +45,7 @@ function fadeAnimation(element: HTMLElement): CSSAnimation {
   return found;
 }
 
-describe('FailureBar (R123)', () => {
+describe('FailureBar', () => {
   it('shows the text, Show and the dismiss button', async () => {
     const { container } = await render(<Bar />);
 
@@ -143,7 +143,7 @@ describe('FailureBar (R123)', () => {
     expect(animation.currentTime).toBeLessThan(1000);
   });
 
-  it('a key press anywhere in the popup restarts the fade (O76)', async () => {
+  it('a key press anywhere in the popup restarts the fade', async () => {
     const { container } = await render(<Bar window="60s" />);
     const animation = fadeAnimation(bar(container));
 
@@ -209,7 +209,7 @@ describe('FailureBar (R123)', () => {
       await commands.setReducedMotion(false);
     });
 
-    it('still runs the animation, as a blink after the full window (O39)', async () => {
+    it('still runs the animation, as a blink after the full window', async () => {
       await commands.setReducedMotion(true);
       const { container } = await render(<Bar />);
 

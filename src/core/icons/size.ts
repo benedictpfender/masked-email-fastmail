@@ -1,7 +1,7 @@
 import { MAX_ICON_PX } from './types';
 
 /**
- * The side in px of the square canvas an icon is drawn on (R137): an SVG gets MAX_ICON_PX, a raster
+ * The side in px of the square canvas an icon is drawn on: an SVG gets MAX_ICON_PX, a raster
  * its larger natural side capped at MAX_ICON_PX. Null when a raster has no usable size.
  */
 export function rasterSize(input: { svg: boolean; width: number; height: number }): number | null {

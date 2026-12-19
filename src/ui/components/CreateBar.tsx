@@ -41,7 +41,7 @@ import './CreateBar.css';
 
 interface CreateBarProps {
   model: CreateModel;
-  /** The display domain after `.xxxxx@` (O2). */
+  /** The display domain after `.xxxxx@`. */
   addressDomain: string;
 }
 
@@ -88,7 +88,7 @@ function MainLabel({
 }
 
 /**
- * The Create split button, its options panel and the failure footer (docs/features.md, Creating an alias; docs/design.md, Create bar and panel; R72–R78, R83–R87).
+ * The Create split button, its options panel and the failure footer (docs/features.md, Creating an alias; docs/design.md, Create bar and panel).
  * Fully controlled: the model owns every value and decides what each press does (see the
  * create machine's `transition`).
  */
@@ -115,7 +115,7 @@ export function CreateBar({ model, addressDomain }: CreateBarProps) {
   const reasonId = useId();
   const panelId = useId();
 
-  // Editing is blocked while a create runs (R84, O27).
+  // Editing is blocked while a create runs.
   const creating = phase === 'creating';
   const off = view.disabledReason !== null;
   const panelShown = open && !view.chevronDisabled;

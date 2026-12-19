@@ -19,7 +19,7 @@ export interface CopyFeedback {
   kind: 'copied' | 'copy-failed';
 }
 
-/** Which control opened the funnel menu, so focus can return to it on close (R35). */
+/** Which control opened the funnel menu, so focus can return to it on close. */
 export type MenuOpener = 'funnel' | 'chip';
 
 export interface ListViewModel {
@@ -38,7 +38,7 @@ export interface ListViewModel {
   expandedId: string | null;
   collapsed: { site: boolean; other: boolean };
   justCreatedId: string | null;
-  /** Bumped by showCreated; the list scrolls to the top when it changes (R88). */
+  /** Bumped by showCreated; the list scrolls to the top when it changes. */
   scrollTopSeq: number;
   menuOpen: boolean;
   menuOpener: MenuOpener;
@@ -59,10 +59,10 @@ export interface ListViewModel {
    * supersedes the visible feedback, not this result.
    */
   copy: (alias: MaskedEmail) => Promise<boolean>;
-  /** Pins a just-created alias under Just created (O25, R88): clears the search, keeps the filter. */
+  /** Pins a just-created alias under Just created: clears the search, keeps the filter. */
   showCreated: (alias: MaskedEmail) => void;
   /**
-   * The failure bar's Show (R124): filter All, no search, both groups open, no expanded row, Just
+   * The failure bar's Show: filter All, no search, both groups open, no expanded row, Just
    * created released. It is not a view change: `onViewChange` is not called, so no failed record
    * is dismissed.
    */
@@ -72,11 +72,11 @@ export interface ListViewModel {
 const NO_HELD: ReadonlySet<string> = new Set();
 
 interface ListViewOptions {
-  /** Rows the user acted on; they stay in the list although they no longer match (R108). */
+  /** Rows the user acted on; they stay in the list although they no longer match. */
   heldIds?: ReadonlySet<string>;
   /**
    * The view changed: a different filter, sort or search. Called exactly when "Just created"
-   * is released (R36, R71), so held rows, Undo bars and failure strips go with it.
+   * is released, so held rows, Undo bars and failure strips go with it.
    */
   onViewChange?: () => void;
 }
@@ -173,7 +173,7 @@ export function useListView(
 
   const showCreated = useCallback((alias: MaskedEmail) => {
     // Clear the query first and without release(): the alias is pinned right after, and a query
-    // would hide Just created (R25). The filter stays (O25).
+    // would hide Just created. The filter stays.
     setQueryState('');
     setJustCreatedId(alias.id);
     setScrollTopSeq((seq) => seq + 1);
@@ -205,7 +205,7 @@ export function useListView(
     chipRef,
     copyFeedback,
     setFilter(next) {
-      // R71: re-choosing the current filter changes nothing, so it keeps the expanded row.
+      // Re-choosing the current filter changes nothing, so it keeps the expanded row.
       if (next === filter) return;
       setFilterState(next);
       setExpandedId(null);

@@ -36,9 +36,9 @@ export interface RowActions {
   onSaveNote: (alias: MaskedEmail, text: string) => void;
   onRetry: (id: string) => void;
   onDismissFailure: (id: string) => void;
-  /** The row was used (chevron, copy target, note), which replaces or dismisses its strip (R113). */
+  /** The row was used (chevron, copy target, note), which replaces or dismisses its strip. */
   onUse: (id: string) => void;
-  /** A leaving row finished fading and goes away (R125). */
+  /** A leaving row finished fading and goes away. */
   onFadeEnd: (id: string) => void;
 }
 
@@ -46,7 +46,7 @@ export interface RowActions {
 type AliasRowProps = {
   alias: MaskedEmail;
   now: Date;
-  /** Normalised search query; highlights matches in the note (R25). */
+  /** Normalised search query; highlights matches in the note. */
   query: string;
   expanded: boolean;
   /** Stable handlers that take the row's own id or alias, so memo can skip unchanged rows. */
@@ -55,13 +55,13 @@ type AliasRowProps = {
   onCopy: (alias: MaskedEmail) => unknown;
   feedback: 'copied' | 'copy-failed' | null;
   justCreated: boolean;
-  /** The row no longer matches the view and fades out (R125). */
+  /** The row no longer matches the view and fades out. */
   leaving: boolean;
   row: RowState;
   actions: RowActions;
   /** The alias's site key (null for no site), computed once by the list. */
   siteKey: string | null;
-  /** The saved icon of the alias's site (R141), or null; never set for a row with no site (R142). */
+  /** The saved icon of the alias's site, or null; never set for a row with no site. */
   icon: string | null;
 };
 
@@ -106,7 +106,7 @@ function sameRow(a: RowState, b: RowState): boolean {
   );
 }
 
-/** `row` is a fresh object on every list render, so it is compared field by field (O40). */
+/** `row` is a fresh object on every list render, so it is compared field by field. */
 function sameProps(prev: AliasRowProps, next: AliasRowProps): boolean {
   const before: Readonly<Record<string, unknown>> = prev;
   const after: Readonly<Record<string, unknown>> = next;
@@ -119,7 +119,7 @@ function sameProps(prev: AliasRowProps, next: AliasRowProps): boolean {
  * Alias row, docs/features.md, What a row shows and docs/design.md, Row: the collapsed card (tile, address, switch, copy), the expanded details
  * (note editor, delete or restore footer, confirm for an alias with recent mail), the Undo bar that
  * replaces the card after a delete, and the failure strip. It holds no state about the change
- * itself: `row` and `actions` come from the popup's rows hook, and it only restores focus (R109).
+ * itself: `row` and `actions` come from the popup's rows hook, and it only restores focus.
  */
 export const AliasRow = memo(function AliasRow({
   alias,
@@ -137,7 +137,7 @@ export const AliasRow = memo(function AliasRow({
   icon,
 }: AliasRowProps) {
   const detailsId = useId();
-  // Where focus goes once the action just taken has changed the row (R109): the control it was on
+  // Where focus goes once the action just taken has changed the row: the control it was on
   // is gone by then. Set in the handler, used after the next render, then forgotten.
   const copyRef = useRef<HTMLButtonElement>(null);
   const undoRef = useRef<HTMLButtonElement>(null);
@@ -150,8 +150,8 @@ export const AliasRow = memo(function AliasRow({
     if (target === 'undo') undoRef.current?.focus();
     else if (target === 'copy') copyRef.current?.focus();
     else if (target === 'delete') deleteRef.current?.focus();
-    // The bar went while the row stays (a delete that failed, R107): focus fell to the body when
-    // the Undo button unmounted, so give it back to the copy target (R127). Focus elsewhere stays.
+    // The bar went while the row stays (a delete that failed): focus fell to the body when
+    // the Undo button unmounted, so give it back to the copy target. Focus elsewhere stays.
     const barWent = previousUndo.current && !row.undo;
     previousUndo.current = row.undo;
     const active = document.activeElement;
@@ -160,7 +160,7 @@ export const AliasRow = memo(function AliasRow({
     }
   });
   // Show may render the row for the first time in the same update, so this runs on mount too. The
-  // row is scrolled in instantly, never smoothly, and focus goes to the next action (R124).
+  // row is scrolled in instantly, never smoothly, and focus goes to the next action.
   const rowRef = useRef<HTMLLIElement>(null);
   const { outlined, showSeq } = row;
   useEffect(() => {

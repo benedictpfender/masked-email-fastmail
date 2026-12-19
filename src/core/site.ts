@@ -27,11 +27,11 @@ export function siteHost(forDomain: string): string | null {
 }
 
 /**
- * Grouping key (O17): the registrable domain, so login.github.com and github.com share a key.
+ * Grouping key: the registrable domain, so login.github.com and github.com share a key.
  * Private Public Suffix List entries are ignored (tldts default), so a.github.io and b.github.io
  * both give "github.io". IP addresses and "localhost" key on the full host. When tldts finds no
  * registrable domain (for example a bare public suffix such as "co.uk"), the lower-cased host is
- * the key (R40). Null for no site.
+ * the key. Null for no site.
  */
 export function siteKey(forDomain: string): string | null {
   const host = parseHostname(forDomain);
@@ -41,7 +41,7 @@ export function siteKey(forDomain: string): string | null {
   return parsed.domain ?? host;
 }
 
-/** The tile letter for a site key: its first letter or digit (R40), upper case; "@" for none. */
+/** The tile letter for a site key: its first letter or digit, upper case; "@" for none. */
 export function tileLetterFromKey(key: string | null): string {
   const match = key?.match(/[a-z0-9]/i);
   return match ? match[0].toUpperCase() : '@';

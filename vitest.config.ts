@@ -39,7 +39,7 @@ export default defineConfig({
             provider: playwright(),
             instances: [{ browser: 'firefox' }],
             commands: {
-              // Lets a UI test check what the rows do under prefers-reduced-motion (O39).
+              // Lets a UI test check what the rows do under prefers-reduced-motion.
               setReducedMotion: defineBrowserCommand<[reduce: boolean]>(async (ctx, reduce) => {
                 await ctx.page.emulateMedia({ reducedMotion: reduce ? 'reduce' : 'no-preference' });
               }),

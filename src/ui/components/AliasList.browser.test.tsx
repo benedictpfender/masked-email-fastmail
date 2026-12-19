@@ -105,7 +105,7 @@ function List({
 describe('AliasList site icons', () => {
   const searchRef = { current: null };
 
-  it('gives each row the icon of its own site, and a row with no site none (R142)', async () => {
+  it('gives each row the icon of its own site, and a row with no site none', async () => {
     const aliases = [
       makeAlias({ id: 'gh1', forDomain: 'https://github.com' }),
       makeAlias({ id: 'ex1', forDomain: 'https://example.org' }),

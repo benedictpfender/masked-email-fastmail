@@ -32,13 +32,13 @@ interface EditableLineProps {
   clear?: { label: string; onClear: () => void };
   /**
    * Editing is blocked (a create is running): the text button and the × are `aria-disabled` and
-   * ignore presses, and the field cannot be reopened. Never the `disabled` attribute (R11).
+   * ignore presses, and the field cannot be reopened. Never the `disabled` attribute.
    */
   disabled?: boolean;
 }
 
 /**
- * One line of the Create panel: an icon with either a text button or a field (R85, R86). Both modes are
+ * One line of the Create panel: an icon with either a text button or a field. Both modes are
  * the same 34 px box with the same inset, so nothing shifts when editing starts or ends.
  */
 export function EditableLine({
@@ -96,7 +96,7 @@ export function EditableLine({
     if (event.key !== 'Enter' && event.key !== 'Escape') return;
     // Enter or Esc that confirms or cancels an IME composition belongs to the IME, not to the field.
     if (event.nativeEvent.isComposing) return;
-    // Not R70's popup-closing Esc: the first Esc only ends the edit.
+    // Not the popup-closing Esc: the first Esc only ends the edit.
     event.preventDefault();
     event.stopPropagation();
     finish(true);

@@ -141,7 +141,7 @@ describe('the confirmation and the other events', () => {
   });
 });
 
-describe('the overlay merges the requests in flight per field, the newest winning (R104)', () => {
+describe('the overlay merges the requests in flight per field, the newest winning', () => {
   it.each<[string, RowsEvent[], ChangeRequest, RowsState['overlay']]>([
     [
       'a note after a switch',
@@ -192,7 +192,7 @@ describe('the overlay merges the requests in flight per field, the newest winnin
   });
 });
 
-describe('settled (R104, R178)', () => {
+describe('settled', () => {
   /** Applies `events`, then the reply to each send listed in `replies` (by index into `events`). */
   function reply(events: RowsEvent[], replies: number[]): RowsResult {
     const sent: RowsState[] = [];

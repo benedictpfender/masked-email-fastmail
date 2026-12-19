@@ -9,28 +9,28 @@ import type { RowActions } from '../components/AliasRow';
 interface UseRowActionsInput {
   /** The cached rows (confirmed values only). */
   aliases: readonly MaskedEmail[];
-  /** The background's records of changes in flight or failed (R103). */
+  /** The background's records of changes in flight or failed. */
   records: ChangeRecords;
   /** True once `records` holds what storage has, not the empty fallback. */
   recordsLoaded: boolean;
-  /** The list is up: only then is a failed record shown, so only then is it copied (O60). */
+  /** The list is up: only then is a failed record shown, so only then is it copied. */
   active: boolean;
 }
 
 export interface RowActionsModel {
-  /** What the popup shows: the cache with the overlay and pending records applied (R104). */
+  /** What the popup shows: the cache with the overlay and pending records applied. */
   aliases: readonly MaskedEmail[];
-  /** Ids of the rows that stay in the list although they no longer match the view (R108). */
+  /** Ids of the rows that stay in the list although they no longer match the view. */
   held: ReadonlySet<string>;
   /** What a row shows beyond its alias. */
   rowState: (id: string) => RowState;
   /** The rows' handlers, one stable object. */
   actions: RowActions;
-  /** The ids the failure bar shows, kept by a view change (R177). */
+  /** The ids the failure bar shows, kept by a view change. */
   keepRef: { current: readonly string[] };
-  /** The failure bar's Show: holds and outlines only this row, closes undo bars and the question (R124). */
+  /** The failure bar's Show: holds and outlines only this row, closes undo bars and the question. */
   showRow: (id: string) => void;
-  /** The filter, sort or search changed: release the held rows, the bars and the strips (R36). */
+  /** The filter, sort or search changed: release the held rows, the bars and the strips. */
   onViewChange: () => void;
   /** The reducer's state, for the failure bar. */
   state: RowsState;
@@ -49,9 +49,9 @@ function ignore(): void {
 }
 
 /**
- * The popup's row actions (O32, R102, R104): the pure reducer from `core/changes/rows` plus its
+ * The popup's row actions: the pure reducer from `core/changes/rows` plus its
  * effects. The state sits in `useState` and in a ref that follows every transition synchronously,
- * so two events in one tick see each other (R100). Events are dispatched from handlers and
+ * so two events in one tick see each other. Events are dispatched from handlers and
  * effects, never in render.
  */
 export function useRowActions({
@@ -87,7 +87,7 @@ export function useRowActions({
           try {
             await changes.apply(request);
           } catch {
-            // The row reverts, and a strip it had comes back (R104, O63).
+            // The row reverts, and a strip it had comes back.
             ignore();
           }
           if (patch !== undefined) run({ type: 'settled', id: request.id, patch });
@@ -98,7 +98,7 @@ export function useRowActions({
   );
 
   // While the list is up, a failed record is copied and dismissed in the commit that brings it
-  // (O60), or, while its alias has an overlay entry, in the commit that clears the entry. A layout
+  //, or, while its alias has an overlay entry, in the commit that clears the entry. A layout
   // effect, so the copy is there before the paint and before a view change reads the bar. A second
   // run with the same records finds nothing new, so StrictMode dismisses once.
   const { overlay } = state;

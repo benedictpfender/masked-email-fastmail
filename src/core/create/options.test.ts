@@ -23,7 +23,7 @@ const github: CreateOptions = {
   note: '',
 };
 
-describe('initialOptions (O24, R72)', () => {
+describe('initialOptions', () => {
   it('defaults from the tab origin', () => {
     expect(initialOptions('https://login.github.com/x')).toEqual({
       domain: 'login.github.com',
@@ -32,7 +32,7 @@ describe('initialOptions (O24, R72)', () => {
       note: '',
     });
   });
-  it('keeps localhost, whose automatic prefix is localhost (R72)', () => {
+  it('keeps localhost, whose automatic prefix is localhost', () => {
     expect(initialOptions('http://localhost:3000')).toEqual({
       domain: 'localhost',
       prefix: 'localhost',
@@ -50,7 +50,7 @@ describe('initialOptions (O24, R72)', () => {
   });
 });
 
-describe('domain edits and the automatic prefix (R72)', () => {
+describe('domain edits and the automatic prefix', () => {
   it('typeDomain stores the raw text and the prefix follows the normalised host', () => {
     const o = typeDomain(base, 'https://www.Example.com/path');
     expect(o.domain).toBe('https://www.Example.com/path');
@@ -95,7 +95,7 @@ describe('domain edits and the automatic prefix (R72)', () => {
   });
 });
 
-describe('typePrefix (O5)', () => {
+describe('typePrefix', () => {
   it('lower-cases and removes all whitespace', () => {
     expect(typePrefix(base, 'Foo Bar_1').prefix).toBe('foobar_1');
     expect(typePrefix(base, ' a\tb\nc ').prefix).toBe('abc');
@@ -116,7 +116,7 @@ describe('typeNote', () => {
   });
 });
 
-describe('prefixProblem (R75)', () => {
+describe('prefixProblem', () => {
   it('accepts empty and valid prefixes', () => {
     expect(prefixProblem('')).toBeNull();
     expect(prefixProblem('abc_123')).toBeNull();
@@ -130,7 +130,7 @@ describe('prefixProblem (R75)', () => {
   });
 });
 
-describe('domainProblem (R73)', () => {
+describe('domainProblem', () => {
   it('flags a dotless host', () => {
     expect(domainProblem('github', null)).toBe(wording.DOMAIN_PROBLEM);
   });
@@ -150,7 +150,7 @@ describe('domainProblem (R73)', () => {
   });
 });
 
-describe('createView (R76-R78)', () => {
+describe('createView', () => {
   const ok = github;
   const statuses: [ConnectionStatus, string | null, boolean][] = [
     ['connected', null, false],
@@ -223,7 +223,7 @@ describe('createView (R76-R78)', () => {
   });
 });
 
-describe('buildCreateArgs (R74, O24)', () => {
+describe('buildCreateArgs', () => {
   it('omits everything that is empty, with no undefined-valued keys', () => {
     const args = buildCreateArgs(base);
     expect(args).toEqual({});

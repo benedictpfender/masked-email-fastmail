@@ -11,13 +11,13 @@ export interface UnseenCreate {
   pending: boolean;
   /**
    * Removes the marker if it still names `id`. For the popup that started the create: it pins and
-   * copies from the reply, so nothing may be left for the next popup (R96). Never throws.
+   * copies from the reply, so nothing may be left for the next popup. Never throws.
    */
   drop: (id: string) => Promise<void>;
 }
 
 /**
- * Pins an alias that was created while no popup was waiting for it (O27, R96). The background
+ * Pins an alias that was created while no popup was waiting for it. The background
  * writes `unseenCreateId` together with the new row; this pins the alias under Just created, without
  * copying (the clipboard needs the popup's own user gesture), and removes the marker. If the row is
  * not cached yet, it waits for it. It works for a marker that is already stored at open and for one

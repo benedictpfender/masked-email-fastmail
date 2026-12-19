@@ -83,7 +83,7 @@ describe('createIconService.save', () => {
     expect(set).not.toHaveBeenCalled();
   });
 
-  it('keeps the first icon seen: a different PNG for a stored site writes nothing (O53)', async () => {
+  it('keeps the first icon seen: a different PNG for a stored site writes nothing', async () => {
     const { memory, set, service } = setup({
       [KEYS.connection]: connected(),
       [KEYS.icons]: { account: ACCOUNT, sites: { 'example.com': OTHER_PNG, 'a.com': OTHER_PNG } },

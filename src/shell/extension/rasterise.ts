@@ -2,7 +2,7 @@ import { rasterSize } from '../../core/icons/size';
 import { DECODE_TIMEOUT_MS } from '../../core/icons/types';
 import { iconMime, isIconSource, isStoredIcon } from '../../core/icons/validate';
 
-/** The source decodes as an `Image` only; it is never parsed or inserted as markup (R137). */
+/** The source decodes as an `Image` only; it is never parsed or inserted as markup. */
 async function decode(image: HTMLImageElement, timeoutMs: number): Promise<boolean> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -27,7 +27,7 @@ function hasVisiblePixel(data: Uint8ClampedArray): boolean {
 }
 
 /**
- * Re-encodes a tab icon (a `data:` URL, untrusted) as a PNG of at most 64 × 64 px (R137). Gives null
+ * Re-encodes a tab icon (a `data:` URL, untrusted) as a PNG of at most 64 × 64 px. Gives null
  * for anything that fails to decode in time, has no usable size, is fully transparent or does not
  * fit the stored-icon rules. Never throws.
  */

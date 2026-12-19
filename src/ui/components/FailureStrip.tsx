@@ -2,13 +2,13 @@ import { CloseIcon, SyncIcon, WarningIcon } from '../icons';
 import './FailureStrip.css';
 
 interface FailureStripProps {
-  /** The wording of the failed change (R113), for example "Couldn’t disable". */
+  /** The wording of the failed change, for example "Couldn’t disable". */
   text: string;
   onRetry: () => void;
   onDismiss: () => void;
 }
 
-/** The red strip along the bottom of a card whose change failed (docs/features.md, The row's failure strip, R113). */
+/** The red strip along the bottom of a card whose change failed (docs/features.md, The row's failure strip). */
 export function FailureStrip({ text, onRetry, onDismiss }: FailureStripProps) {
   return (
     <div className="failure-strip" role="alert">

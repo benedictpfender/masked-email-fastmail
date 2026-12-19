@@ -20,7 +20,7 @@ import './FunnelMenu.css';
 interface FunnelMenuProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Focus goes back here on close; null means the funnel trigger (R35). */
+  /** Focus goes back here on close; null means the funnel trigger. */
   returnFocusTo: RefObject<HTMLElement | null> | null;
   filter: Filter;
   onFilter: (filter: Filter) => void;

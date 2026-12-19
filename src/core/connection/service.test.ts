@@ -143,7 +143,7 @@ describe('saveToken', () => {
   });
 });
 
-describe('saveToken and the change records (R103)', () => {
+describe('saveToken and the change records', () => {
   it('drops the previous account’s change records on success', async () => {
     const { store, service } = setup({
       [KEYS.token]: 'fmu1-old',
@@ -159,7 +159,7 @@ describe('saveToken and the change records (R103)', () => {
   });
 });
 
-describe('saveToken with a rejected token and the change records (R103)', () => {
+describe('saveToken with a rejected token and the change records', () => {
   it.each(['unauthorized', 'no-permission'] as const)(
     'drops the change records, keeps the cached aliases (%s)',
     async (kind) => {
@@ -450,7 +450,7 @@ describe('sync racing with clearToken or saveToken', () => {
   });
 });
 
-describe('sync merging aliases added during the sync (R79)', () => {
+describe('sync merging aliases added during the sync', () => {
   const seed = {
     [KEYS.token]: TOKEN,
     [KEYS.session]: SESSION,
@@ -561,7 +561,7 @@ describe('startup', () => {
       INITIAL_CONNECTION,
       false,
     ],
-    ['a token with no stored connection (P32)', { [KEYS.token]: TOKEN }, UNREACHABLE, false],
+    ['a token with no stored connection', { [KEYS.token]: TOKEN }, UNREACHABLE, false],
   ])('repairs %s', async (_name, seed, expected, needsSync) => {
     const { store, service } = setup({ [KEYS.schemaVersion]: SCHEMA_VERSION, ...seed });
     await expect(service.startup()).resolves.toEqual({ needsSync });
@@ -666,7 +666,7 @@ describe('saveToken takes the lock only around its store writes', () => {
   });
 });
 
-describe('icons and the account (R139)', () => {
+describe('icons and the account', () => {
   const ICONS = { account: SESSION.username, sites: { 'example.com': `${PNG_PREFIX}AAAA` } };
   const OTHER_ICONS = {
     account: 'other@example.com',

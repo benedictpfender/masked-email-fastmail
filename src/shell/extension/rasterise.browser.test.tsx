@@ -110,6 +110,8 @@ describe('rasteriseIcon', () => {
     const source = svgSource(
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><script>globalThis.rasteriseScriptRan = true; window.parent.rasteriseScriptRan = true;</script><rect width="10" height="10" fill="#369"/></svg>',
     );
+    // This test must be able to fail: it watches for any added node and checks the globals the script
+    // would set, so a rasteriser that ran the script or attached the SVG to the page is caught.
     const added: Node[] = [];
     const observer = new MutationObserver((records) => {
       for (const record of records) added.push(...record.addedNodes);

@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-// R94: the background event page must stay small and free of UI code. In particular it must not
+// The background event page must stay small and free of UI code. In particular it must not
 // reach `tldts` (the public-suffix list, hundreds of kB) through core/site.ts, which only the
 // popup needs. This walks the static value-import graph from the background entry point.
 
@@ -59,7 +59,7 @@ function findViolation(entry: string): string[] | null {
   return visit(entry, []);
 }
 
-describe('the background import graph (R94)', () => {
+describe('the background import graph', () => {
   it('never reaches tldts, core/site.ts, React or src/ui', () => {
     const violation = findViolation(ENTRY);
     expect(violation === null ? '' : `reaches ${violation.join(' -> ')}`).toBe('');

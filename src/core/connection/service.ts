@@ -37,7 +37,7 @@ export function createConnectionService(deps: {
   store: KeyValueStore;
   client: JmapClient;
   now: () => number;
-  /** Guards the final read and write of `aliases` against the change and create services, and the store writes of `saveToken` and `clearToken` (R115). */
+  /** Guards the final read and write of `aliases` against the change and create services, and the store writes of `saveToken` and `clearToken`. */
   lock: Lock;
 }): ConnectionService {
   const { store, client, now, lock } = deps;
@@ -47,7 +47,7 @@ export function createConnectionService(deps: {
   }
 
   /**
-   * True when `icons` is stored and does not belong to `account` (R139). A malformed value counts
+   * True when `icons` is stored and does not belong to `account`. A malformed value counts
    * as another account's. Icons are only written for the connected account, so when the stored
    * connection is already that account the icons value is not read at all. Call it under the lock.
    */
@@ -119,9 +119,9 @@ export function createConnectionService(deps: {
     try {
       const session = await client.getSession(token);
       const aliases = await client.getMaskedEmails(session, token);
-      // A new account has no use for the old one's notes of changes (R103) or saved icons
-      // (R139). The store writes are locked, so a settle of the old account cannot land
-      // between them (R115).
+      // A new account has no use for the old one's notes of changes or saved icons
+      //. The store writes are locked, so a settle of the old account cannot land
+      // between them.
       await lock.run(async () => {
         await store.remove(
           (await iconsAreStale(session.username)) ? [KEYS.changes, KEYS.icons] : [KEYS.changes],
@@ -176,7 +176,7 @@ export function createConnectionService(deps: {
   }
 
   async function clearToken(): Promise<void> {
-    // Locked, so a settle in flight cannot write the old account's rows or records back (R115).
+    // Locked, so a settle in flight cannot write the old account's rows or records back.
     await lock.run(async () => {
       await store.remove([
         KEYS.token,
@@ -228,12 +228,12 @@ export function createConnectionService(deps: {
       );
       if (result === TOKEN_CHANGED) return;
       const { session, aliases } = result;
-      // One flat locked section, with no request in it (R115). The token check is inside it,
+      // One flat locked section, with no request in it. The token check is inside it,
       // so a clearToken or saveToken that landed first makes this write nothing.
       await lock.run(async () => {
         if (!(await isCurrent())) return;
         if (await iconsAreStale(session.username)) await store.remove([KEYS.icons]);
-        // A create or a settled change may have cached a row while the fetch ran (R79, O37).
+        // A create or a settled change may have cached a row while the fetch ran.
         const cachedNow = (await store.get<MaskedEmail[]>(KEYS.aliases)) ?? [];
         await store.set({
           [KEYS.aliases]: mergeSyncResult(aliases, cachedAtStart, cachedNow),

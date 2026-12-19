@@ -27,15 +27,15 @@ export function createBackground(deps: {
   rasterise: typeof rasteriseIcon;
 }): { handle(message: Message): Promise<unknown> } {
   const { store, client, now, rasterise } = deps;
-  // One lock for every read-modify-write of `aliases` and `changes` (R115).
+  // One lock for every read-modify-write of `aliases` and `changes`.
   const lock = createLock();
   const service = createConnectionService({ store, client, now, lock });
-  // A failed create or change runs the ordinary sync and then the reconcile (R80, R105). Both
-  // hooks come from failureSync, so the reply to the popup is never held up by the sync (R95).
+  // A failed create or change runs the ordinary sync and then the reconcile. Both
+  // hooks come from failureSync, so the reply to the popup is never held up by the sync.
   const failureHook = failureSync(() => syncThenReconcile());
   const createService = createCreateService({ store, client, lock, onFailure: failureHook });
   const changes = createChangeService({ store, client, now, lock, onFailure: failureHook });
-  // Icons share the lock with `aliases` and `changes` (R115); the rasterise runs outside it.
+  // Icons share the lock with `aliases` and `changes`; the rasterise runs outside it.
   const icons = createIconService({ store, lock, rasterise });
   // `changes` is initialised before any message or hook can call this.
   const syncThenReconcile = async (): Promise<void> => {
@@ -43,9 +43,9 @@ export function createBackground(deps: {
     await changes.reconcile({ deadPage: false });
   };
 
-  // Create waits only for startup (O26: available at once). Change, dismiss and the connection
+  // Create waits only for startup (available at once). Change, dismiss and the connection
   // messages wait for `ready`: a record written before the dead-page reconcile would be failed
-  // as a dead page's (O33). A `pending` record left by a dead page needs a sync before it is
+  // as a dead page's. A `pending` record left by a dead page needs a sync before it is
   // reconciled, so it asks for one like a schema change does.
   const started = service.startup();
   const ready = (async (): Promise<void> => {

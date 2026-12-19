@@ -39,7 +39,7 @@ function setup(initial: Record<string, unknown> = seed()) {
   return { store, client, onFailure, service };
 }
 
-describe('mergeCreated (R82)', () => {
+describe('mergeCreated', () => {
   it('combines the response fields with the arguments', () => {
     expect(mergeCreated(ARGS, FIELDS)).toEqual({
       id: 'new1',
@@ -73,7 +73,7 @@ describe('create', () => {
     expect(onFailure).not.toHaveBeenCalled();
   });
 
-  it('writes the unseen marker in the same store write as the aliases (R96)', async () => {
+  it('writes the unseen marker in the same store write as the aliases', async () => {
     const memory = createMemoryStore(seed());
     const writes: Record<string, unknown>[] = [];
     const store: KeyValueStore = {
@@ -304,7 +304,7 @@ describe('create', () => {
 /** A lock that guards nothing, to show the interleaving test can lose an update. */
 const NO_LOCK: Lock = { run: (fn) => fn() };
 
-describe('create interleaved with a sync (R115)', () => {
+describe('create interleaved with a sync', () => {
   const created = mergeCreated(ARGS, FIELDS);
 
   /**

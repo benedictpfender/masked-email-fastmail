@@ -3,7 +3,7 @@ import { siteHost } from '../site';
 import { autoPrefix, defaultDomain, isValidDomain, normaliseDomain } from './domain';
 import { isLegalHost } from './host';
 
-describe('normaliseDomain (R73)', () => {
+describe('normaliseDomain', () => {
   it.each([
     ['GitHub.com', 'github.com', false],
     ['  github.com  ', 'github.com', false],
@@ -61,7 +61,7 @@ describe('normaliseDomain edge cases (pinned behaviour)', () => {
   });
 });
 
-describe('isValidDomain (R73)', () => {
+describe('isValidDomain', () => {
   it('treats empty as valid (no site)', () => {
     expect(isValidDomain('', null)).toBe(true);
     expect(isValidDomain('', 'github.com')).toBe(true);
@@ -93,7 +93,7 @@ describe('isValidDomain (R73)', () => {
   );
 });
 
-describe('the tab host is always valid (R73)', () => {
+describe('the tab host is always valid', () => {
   it.each([
     'https://a_b.example.com',
     'https://example.com.',
@@ -115,7 +115,7 @@ describe('the tab host is always valid (R73)', () => {
   });
 });
 
-describe('defaultDomain (O24)', () => {
+describe('defaultDomain', () => {
   it.each([
     ['https://www.github.com', 'github.com'],
     ['https://login.github.com', 'login.github.com'],
@@ -130,7 +130,7 @@ describe('defaultDomain (O24)', () => {
   });
 });
 
-describe('autoPrefix (R72)', () => {
+describe('autoPrefix', () => {
   it.each([
     ['github.com', 'github'],
     ['login.github.com', 'github'],

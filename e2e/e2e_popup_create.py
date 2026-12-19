@@ -253,7 +253,7 @@ def main():
         groups = [(g["label"], g["count"]) for g in s["groups"]]
         check("5 create: the new row sits alone under 'Just created' at the top",
               s["groups"][0]["label"] == "Just created" and s["groups"][0]["rows"] == [new["email"]], groups[:3])
-        check("5 create: the site group counts it: 'github.com' with '4 aliases' (R69)", ("github.com", "4 aliases") in groups, groups[:3])
+        check("5 create: the site group counts it: 'github.com' with '4 aliases'", ("github.com", "4 aliases") in groups, groups[:3])
         pos = ev(SCROLLER + """
             const main = sc || document.querySelector('.popup__main');
             const row = document.querySelector('.alias-list__group .alias-row');
@@ -265,7 +265,7 @@ def main():
         check("5 create: the cache holds the merged row (state, forDomain https://github.com, description, email)",
               len(cached) == 1 and cached[0]["forDomain"] == SITE and cached[0]["description"] == "e2e note" and cached[0]["state"] == "enabled"
               and cached[0]["email"] == new["email"], cached)
-        check("5 create: no unseenCreateId is left in storage.local (the popup that pinned it dropped the marker, R96)",
+        check("5 create: no unseenCreateId is left in storage.local (the popup that pinned it dropped the marker)",
               storage_get_ui("unseenCreateId") is None, storage_get_ui("unseenCreateId"))
         # a second create with no note: nothing empty is sent
         FAKE.create_delay = 0
@@ -279,7 +279,7 @@ def main():
         check("5 create: the second create replaces Just created (one row, the newer address)", s["groups"][0]["label"] == "Just created" and s["groups"][0]["rows"] == [FAKE.aliases[-1]["email"]], s["groups"][0])
     run("create", create_flow)
 
-    # ================= 9. a create while a sync is in flight keeps the alias (R79) =================
+    # ================= 9. a create while a sync is in flight keeps the alias =================
     def create_during_sync():
         fresh(site=True, fake={"get_delay": 1.8})
         click(".footer .sync-button")
@@ -319,7 +319,7 @@ def main():
         check(f"7 failure ({mode}): the button is back to '{CREATE_LABEL}'", main_label() == CREATE_LABEL, main_label())
         shot_popup(f"7-failure-{mode}")
         got = wait_for(lambda: len(FAKE.gets) >= 1, 4)
-        check(f"7 failure ({mode}): the background then ran the ordinary sync (R80: a MaskedEmail/get reached the fake)", bool(got), len(FAKE.gets))
+        check(f"7 failure ({mode}): the background then ran the ordinary sync (a MaskedEmail/get reached the fake)", bool(got), len(FAKE.gets))
         if not at_once:
             gone = wait_for(lambda: not exists(".create__failure"), 10, 0.1)
             lasted = time.time() - t_shown
@@ -345,7 +345,7 @@ def main():
         check("7 hang: while the request hangs the button reads 'Creating…'", main_label() == "Creating…", main_label())
         press_create(); time.sleep(0.4)  # kept: nothing more may be sent, an absence
         check("7 hang: a second press while it runs sends nothing more", len(FAKE.creates) == 1, len(FAKE.creates))
-        # edits are blocked while the create runs (R84, O27): inert, never the disabled attribute (R11)
+        # edits are blocked while the create runs: inert, never the disabled attribute
         before_lines = [line_text(n) for n in range(3)]
         before_label = main_label()
         for n in range(3): click(LINE_SELECTORS[n] + " .create-line__text")
@@ -356,7 +356,7 @@ def main():
               [line_text(n) for n in range(3)] == before_lines and exists(LINE_SELECTORS[2] + " .create-line__clear") and main_label() == before_label == "Creating…",
               ([line_text(n) for n in range(3)], before_lines, main_label()))
         inert = ev("return [...document.querySelectorAll('.create__panel .create-line__text, .create__panel .create-line__clear')].map(b => [b.getAttribute('aria-disabled'), b.disabled]);")
-        check("7 hang: the three text buttons and the × are aria-disabled='true' and not disabled (R11)", len(inert) == 4 and all(i == ["true", False] for i in inert), inert)
+        check("7 hang: the three text buttons and the × are aria-disabled='true' and not disabled", len(inert) == 4 and all(i == ["true", False] for i in inert), inert)
         check("7 hang: still only the one request", len(FAKE.creates) == 1, len(FAKE.creates))
         shown = wait_for(lambda: exists(".create__failure"), 16, 0.1)
         t_fail = time.time() - t0
@@ -372,7 +372,7 @@ def main():
         press_create()
         wait_for(lambda: len(FAKE.creates) == 2, 3)
         wait_for(lambda: snap()["groups"][0]["label"] == "Just created", 4)
-        check("7 hang: an immediate second press works (O26, no lock) and the alias is added",
+        check("7 hang: an immediate second press works (no lock) and the alias is added",
               len(FAKE.creates) == 2 and snap()["groups"][0]["label"] == "Just created" and create_body().get("description") == "slow one", (len(FAKE.creates), snap()["groups"][0]["label"]))
     run("failure-hang", hang)
 
@@ -396,7 +396,7 @@ def main():
         FAKE.force_status = None
     run("token", token_states)
 
-    # ================= R81 / P13: the popup closes while the create is running =================
+    # ================= the popup closes while the create is running =================
     def closed_popup():
         # Nothing here may load popup.html as a tab (to_ext_page) before the popup is reopened: that page is a
         # full popup too and would take the marker itself. Storage is read through the popup instead.
@@ -412,28 +412,28 @@ def main():
         open_popup(); wait_for(lambda: exists(".alias-row"), 8)
         wait_for(lambda: snap()["groups"][0]["label"] == "Just created")
         cached = [a for a in storage_get_ui("aliases") if a["id"] == new["id"]]
-        check("R81: a create that finishes after the popup closed is still cached by the background", len(cached) == 1 and cached[0]["forDomain"] == SITE, cached)
+        check("a create that finishes after the popup closed is still cached by the background", len(cached) == 1 and cached[0]["forDomain"] == SITE, cached)
         s = snap()
-        check("O27: when the popup is opened again the new alias is pinned alone under Just created at the top",
+        check("reopen: when the popup is opened again the new alias is pinned alone under Just created at the top",
               s["groups"][0]["label"] == "Just created" and s["groups"][0]["rows"] == [new["email"]], [(g["label"], g["count"]) for g in s["groups"]])
-        check("R81/O27: ... it was not copied (the clipboard still holds the sentinel)", clipboard_text() == "e2e-sentinel", clipboard_text())
+        check("reopen: ... it was not copied (the clipboard still holds the sentinel)", clipboard_text() == "e2e-sentinel", clipboard_text())
         gone = wait_for(lambda: storage_get_ui("unseenCreateId") is None, 3)
-        check("O27: ... and the marker is gone afterwards (R96)", bool(gone), storage_get_ui("unseenCreateId"))
-        # a marker that names an alias that is not cached must not break the popup, and stays until consumed (R97)
+        check("reopen: ... and the marker is gone afterwards", bool(gone), storage_get_ui("unseenCreateId"))
+        # a marker that names an alias that is not cached must not break the popup, and stays until consumed
         popup_eval("return window.browser.storage.local.set({unseenCreateId: 'no-such-alias'}).then(() => 'ok');")
         time.sleep(0.4)  # kept: nothing may be pinned, an absence
-        check("O27: a marker naming an alias that is not cached, arriving while the popup is open, pins nothing and breaks nothing",
+        check("a marker naming an alias that is not cached, arriving while the popup is open, pins nothing and breaks nothing",
               snap()["groups"][0]["rows"] == [new["email"]] and exists(".alias-row"), snap()["groups"][0])
         close_popup()
         open_popup(); ok = wait_for(lambda: exists(".alias-row"), 8); time.sleep(0.4)  # kept: nothing may be pinned, an absence
         s = snap()
-        check("O27: ... and one already stored at open does not break the popup (rows listed, nothing pinned)",
+        check("... and one already stored at open does not break the popup (rows listed, nothing pinned)",
               bool(ok) and s["groups"][0]["label"] != "Just created" and len(all_rows()) > 10, [(g["label"], g["count"]) for g in s["groups"]])
-        check("R97: ... and the marker stays (no expiry)", storage_get_ui("unseenCreateId") == "no-such-alias", storage_get_ui("unseenCreateId"))
+        check("... and the marker stays (no expiry)", storage_get_ui("unseenCreateId") == "no-such-alias", storage_get_ui("unseenCreateId"))
         popup_eval("return window.browser.storage.local.remove('unseenCreateId').then(() => 'ok');")
     run("closed-popup", closed_popup)
 
-    # ================= O27: the popup is closed and reopened while the create is still running =================
+    # ================= the popup is closed and reopened while the create is still running =================
     def reopened_popup():
         # The marker then arrives through storage.onChanged while the new popup is open.
         set_clipboard("e2e-sentinel")
@@ -442,26 +442,26 @@ def main():
         wait_for(lambda: len(FAKE.creates) == 1, 3)
         close_popup()
         open_popup(); wait_for(lambda: exists(".alias-row"), 8)
-        check("O27 reopen: the new popup shows no Just created group before the create finishes", snap()["groups"][0]["label"] != "Just created", snap()["groups"][0]["label"])
+        check("reopen 2: the new popup shows no Just created group before the create finishes", snap()["groups"][0]["label"] != "Just created", snap()["groups"][0]["label"])
         pinned = wait_for(lambda: snap()["groups"][0]["label"] == "Just created", 8, 0.1)
         new = FAKE.aliases[-1]
         s = snap()
-        check("O27 reopen: when the create finishes the popup that is open pins the alias at the top",
+        check("reopen 2: when the create finishes the popup that is open pins the alias at the top",
               bool(pinned) and s["groups"][0]["rows"] == [new["email"]], [(g["label"], g["count"]) for g in s["groups"]])
-        check("O27 reopen: ... without copying it", clipboard_text() == "e2e-sentinel", clipboard_text())
+        check("reopen 2: ... without copying it", clipboard_text() == "e2e-sentinel", clipboard_text())
         gone = wait_for(lambda: storage_get_ui("unseenCreateId") is None, 3)
-        check("O27 reopen: ... and the marker is gone", bool(gone), storage_get_ui("unseenCreateId"))
+        check("reopen 2: ... and the marker is gone", bool(gone), storage_get_ui("unseenCreateId"))
     run("reopened-popup", reopened_popup)
 
     # ================= step 7: saved site icons (the fake's session names e2e@example.com) =================
-    # The icon service writes only for a known account (R138); the background reads the tab's icon only
+    # The icon service writes only for a known account; the background reads the tab's icon only
     # through the popup. Every wait polls storage and ends when the value appears.
     def icons_now(): return storage_get_ui("icons")
     def wait_icon(key, timeout=5.0):
         return wait_for(lambda: ((icons_now() or {}).get("sites") or {}).get(key), timeout, 0.1)
     ICON_A, ICON_B = png_url(FAVICON_PNG), png_url(make_png(8, 8, lambda x, y: (200, 30, 30, 255)))
     def icons_state(token, icons=None):
-        """Each icons group writes the storage it needs at its start (P29): the extension page as the tab, the fake reset,
+        """Each icons group writes the storage it needs at its start: the extension page as the tab, the fake reset,
         then either a connected state (token, cached aliases, the connected connection) or the state clearToken leaves
         (no token, session, aliases, unseenCreateId or changes; the initial connection: not-set-up, no account, whose shape
         mirrors INITIAL_CONNECTION in src/core/connection/state.ts), and the icons record (or none)."""
@@ -480,7 +480,7 @@ def main():
         to_ext_page()   # the view (Settings when not set up, else the list) is chosen once per open, so reopen on the new state
 
     def icons_create():
-        # A site with no alias: nothing is saved on open; a create there saves the tab's icon (R140).
+        # A site with no alias: nothing is saved on open; a create there saves the tab's icon.
         icons_state(token=True)
         fresh(site=True, site_host=NEW_HOST, wait_icon=True)
         check("icons-create: opening on a site with no alias saves nothing", ((icons_now() or {}).get("sites") or {}).get(NEW_HOST) is None, icons_now())
@@ -532,7 +532,7 @@ def main():
 
     # ================= token-reopen: the token field locks to dots after accept and stays locked after a reopen =================
     # Moved from the old e2e_popup_token.py. The fake answers 401 to everything, so the token is rejected. Every wait polls
-    # the page and ends when the value appears (O44); the status is read with wait_for, not after a fixed sleep (P22).
+    # the page and ends when the value appears; the status is read with wait_for, not after a fixed sleep.
     def token_reopen():
         def status(): return text_of(".settings__status output")
         def row():

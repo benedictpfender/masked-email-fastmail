@@ -1,4 +1,4 @@
-# pnpm settings (pnpm 12). See docs/decisions.md O14.
+# pnpm settings (pnpm 12). See docs/architecture.md, Build and tooling.
 
 # Supply chain: never install a version younger than 14 days (CLAUDE.md "at least two weeks old").
 minimumReleaseAge: 20160

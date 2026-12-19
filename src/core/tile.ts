@@ -1,4 +1,4 @@
-/** Letter-tile colours (R38): each gives at least 5:1 contrast with the white letter. */
+/** Letter-tile colours: each gives at least 5:1 contrast with the white letter. */
 export const TILE_PALETTE: readonly string[] = [
   '#4338CA',
   '#0E7490',

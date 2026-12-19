@@ -104,7 +104,7 @@ function twoDeleted() {
   ];
 }
 
-describe('the failure bar in the popup (R123, O60)', () => {
+describe('the failure bar in the popup', () => {
   it('a failed record for a row under a collapsed group gives the bar', async () => {
     await renderApp({
       aliases: [makeAlias({ id: 'github.x7p2q' }), makeAlias({ id: 'github.k3m9z' })],
@@ -151,7 +151,7 @@ describe('the failure bar in the popup (R123, O60)', () => {
     expect(barText()).not.toContain('2 changes');
   });
 
-  it('× on the failure bar by keyboard moves focus to the Settings gear (R188)', async () => {
+  it('× on the failure bar by keyboard moves focus to the Settings gear', async () => {
     await renderApp({
       aliases: twoDeleted(),
       records: { 'github.x7p2q': failed('restore', 1) },
@@ -299,7 +299,7 @@ async function showSetup(options: { records?: ChangeRecords } = {}) {
   await userEvent.click(page.getByRole('button', { name: 'Filter and sort' }));
   await userEvent.click(page.getByRole('menuitemradio', { name: /^Deleted/ }));
   // The row is now rendered under a collapsed group: wait for the bar to list it again, so the
-  // search below keeps it (R177).
+  // search below keeps it.
   await vi.waitFor(() => {
     expect(stripOf('github.x7p2q')).not.toBeNull();
   });
@@ -311,7 +311,7 @@ async function showSetup(options: { records?: ChangeRecords } = {}) {
   return view;
 }
 
-describe('Show on the failure bar (R124)', () => {
+describe('Show on the failure bar', () => {
   it('Show clears the filter and the search, opens both groups and outlines the row with its strip', async () => {
     await showSetup();
     await expect.poll(barText).toContain(`Couldn’t restore ${FIRST}`);
@@ -389,7 +389,7 @@ describe('Show on the failure bar (R124)', () => {
   });
 });
 
-describe('saved site icons in the popup (O46, O47, O52, R140 to R142)', () => {
+describe('saved site icons in the popup', () => {
   const GITHUB = 'github.x7p2q';
   const GITHUB_OFF = 'github.k3m9z';
   const OTHER = 'example.q1w2e';
@@ -512,7 +512,7 @@ describe('saved site icons in the popup (O46, O47, O52, R140 to R142)', () => {
     expect(saveIcon).toHaveBeenCalledTimes(1);
   });
 
-  it('a create on a site whose icon is already stored sends nothing (O53)', async () => {
+  it('a create on a site whose icon is already stored sends nothing', async () => {
     const favIconUrl = makePng(16, 'rgb(9, 9, 9)');
     const { saveIcon } = await renderApp({
       aliases: [],
@@ -627,7 +627,7 @@ describe('saved site icons in the popup (O46, O47, O52, R140 to R142)', () => {
 });
 
 describe('the sync on open', () => {
-  it('opening on a fresh list with a pending change record asks for a sync (R187)', async () => {
+  it('opening on a fresh list with a pending change record asks for a sync', async () => {
     const fake = makePlatform({
       aliases: [makeAlias({ id: FIRST })],
       records: {
@@ -642,7 +642,7 @@ describe('the sync on open', () => {
   });
 });
 
-describe('the Settings footer (O69)', () => {
+describe('the Settings footer', () => {
   it('has a sync button that syncs', async () => {
     const { platform } = await renderApp({ aliases: [makeAlias()], records: {} });
     const sync = vi.spyOn(platform.commands, 'sync');

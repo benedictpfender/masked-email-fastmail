@@ -46,7 +46,7 @@ describe('applyPatch', () => {
   });
 });
 
-describe('effectiveAliases (R104)', () => {
+describe('effectiveAliases', () => {
   it('returns the input array when nothing applies', () => {
     const aliases = [alias('a'), alias('b')];
     expect(effectiveAliases(aliases, {}, {})).toBe(aliases);

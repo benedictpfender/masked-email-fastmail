@@ -1,7 +1,7 @@
 /**
  * Host-shape helpers shared by the Create panel's domain logic and the background's create
- * message check (O62). This module must not import `tldts` or `../site`: the background reaches it, and the
- * public-suffix list is far too big to ship there (R94, enforced by background-imports.test.ts).
+ * message check. This module must not import `tldts` or `../site`: the background reaches it, and the
+ * public-suffix list is far too big to ship there (enforced by background-imports.test.ts).
  */
 
 const IPV4 = /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/;

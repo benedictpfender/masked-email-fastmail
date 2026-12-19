@@ -25,10 +25,10 @@ interface UseCreateInput {
   /** The current tab's origin, or null when there is no site. */
   origin: string | null;
   status: ConnectionStatus;
-  /** The display domain after `.xxxxx@` (O2). */
+  /** The display domain after `.xxxxx@`. */
   addressDomain: string;
   createAlias: (args: CreateArgs) => Promise<CreateResult>;
-  /** Pins and copies the new alias. Resolves true when the address reached the clipboard (R83). */
+  /** Pins and copies the new alias. Resolves true when the address reached the clipboard. */
   onCreated: (alias: MaskedEmail) => Promise<boolean>;
 }
 
@@ -54,8 +54,8 @@ export interface CreateModel {
 
 /**
  * The state behind the Create bar: the create state machine (`core/create/machine`) plus its effects,
- * per docs/features.md, Creating an alias, and R72-R88. Requests go through `createAlias`, which the platform runs in the
- * background (R81).
+ * per docs/features.md, Creating an alias. Requests go through `createAlias`, which the platform runs in the
+ * background.
  */
 export function useCreate({
   origin,
@@ -87,7 +87,7 @@ export function useCreate({
   );
 
   // The tab is read asynchronously, so while the options are untouched they follow `origin` once it
-  // arrives (R72, O24). The machine ignores an origin it has already seen, so a re-run changes nothing.
+  // arrives. The machine ignores an origin it has already seen, so a re-run changes nothing.
   // oxlint-disable-next-line react/refs -- setState during render is allowed; the ref write is only safe because transition returns the same state for a seen origin, so a re-run changes nothing
   if (state.seenOrigin !== origin) dispatch({ type: 'originChanged', origin });
 

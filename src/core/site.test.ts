@@ -43,7 +43,7 @@ describe('tileLetter', () => {
     expect(tileLetter('https://9gag.com')).toBe('9');
   });
 
-  it('uses the registrable domain, not a subdomain (R40)', () => {
+  it('uses the registrable domain, not a subdomain', () => {
     expect(tileLetter('https://login.github.com')).toBe('G');
   });
 

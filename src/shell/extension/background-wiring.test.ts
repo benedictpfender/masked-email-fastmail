@@ -120,7 +120,7 @@ describe('a failed change', () => {
 });
 
 describe('ordering at startup', () => {
-  it("a change sent during startup is not failed as a dead page's record (O33)", async () => {
+  it("a change sent during startup is not failed as a dead page's record", async () => {
     const server = deferred();
     // A dead page's record for `b` holds `ready` in its sync, after startup itself is done.
     const { memory, client, background, records } = setup({

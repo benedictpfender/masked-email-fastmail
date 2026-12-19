@@ -7,7 +7,7 @@ const NOW = Date.parse('2026-11-12T12:00:00Z');
 
 const aliasWith = (lastMessageAt: string | null): MaskedEmail => alias('a1', { lastMessageAt });
 
-describe('hasHadMail (O67)', () => {
+describe('hasHadMail', () => {
   it('is false when no mail ever arrived', () => {
     expect(hasHadMail(aliasWith(null))).toBe(false);
   });

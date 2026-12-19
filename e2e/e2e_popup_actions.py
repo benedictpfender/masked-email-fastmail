@@ -4,7 +4,7 @@ It installs the built extension, connects it the real way (a token typed into Se
 session check runs), and drives the rows of the real toolbar popup: the switch, Delete with its Undo bar,
 Restore, the failure strip with Retry and dismiss, a burst of clicks on one alias, two aliases changed
 together, a change made while the popup is closed, and the failure bar (a failure that is not on screen,
-Show and ×). No check waits for a timer (O44).
+Show and ×). No check waits for a timer.
 The background talks to a local HTTPS server that stands in for api.fastmail.com: the extension's host
 check is untouched and the shipped extension has no test hook.
 
@@ -22,11 +22,11 @@ strings passed to run() below)
 
 Uses its own profile (<work-dir>/profile) and Marionette port 2855; it never touches another Firefox.
 Side effects: no check clicks a copy target, but a click that lands on one would write a fake alias address
-(@fastmail.com) to the system clipboard, which headless Firefox on macOS shares with the host (P9). The run
+(@fastmail.com) to the system clipboard, which headless Firefox on macOS shares with the host. The run
 creates a throwaway CA that exists only in <work-dir> and is trusted only in this script's own Firefox profile.
 
 The real popup is driven by the helpers in lib.py (frame script plus a Sandbox over the popup window).
-Every mouse path uses real pointer input (R98): Marionette pointer actions in chrome context (offset by the
+Every mouse path uses real pointer input: Marionette pointer actions in chrome context (offset by the
 popup's browser element); never element.click(). Typing and Enter inside the popup are real key events from an
 nsITextInputProcessor.
 """
@@ -40,7 +40,7 @@ from lib import (ENTER, ACCOUNT, CAPABILITY, FIND_POPUP, TOKEN, Fake, Popup, act
 
 PORT = 2855
 
-# gh-work has mail 2 h ago (any mail makes a delete ask first, O67), gh-old is disabled with no mail, q-on / q-none
+# gh-work has mail 2 h ago (any mail makes a delete ask first), gh-old is disabled with no mail, q-on / q-none
 # are enabled and never had mail (a quiet delete), amazon / netflix are the two aliases of the in-flight checks,
 # del-a / del-b are deleted. 'pending' is hidden everywhere.
 FIXTURE = [
@@ -223,7 +223,7 @@ def main():
         wait_for(lambda: line_state() == "running")
         focused = ev(f"return document.activeElement === document.querySelector({json.dumps(R('q-on') + ' .undo-bar__button')});")
         playing = line_state()
-        check("2 delete: after a pointer Delete (focus moved to Undo from code, R109) with the pointer away, the 2 px line runs (R-I)",
+        check("2 delete: after a pointer Delete (focus moved to Undo from code) with the pointer away, the 2 px line runs (R-I)",
               playing == "running" and focused and has_undo_bar("q-on"), (playing, f"focus on Undo: {focused}"))
         phover(R("q-on") + " .undo-bar__text")
         wait_for(lambda: line_state() == "paused")
@@ -274,7 +274,7 @@ def main():
     run("undo-expiry", undo_expires)
 
     def undo_keyboard():
-        # A keyboard Delete leaves focus on Undo (R109) and that keyboard focus holds the line (R-I).
+        # A keyboard Delete leaves focus on Undo and that keyboard focus holds the line (R-I).
         fresh()
         expand("q-none")
         focus(R("q-none") + ' [aria-label="Delete alias"]')
@@ -322,7 +322,7 @@ def main():
         wait_for(lambda: switch_state("gh-work") == ["true", "enabled"] and not records())
         check("6 failure: the cache keeps the old state and the switch is back on",
               (cached("gh-work") or {}).get("state") == "enabled" and switch_state("gh-work") == ["true", "enabled"], (cached("gh-work"), switch_state("gh-work")))
-        check("6 failure: the stored record is gone while the strip stays (O60)", not records() and strip_text("gh-work") == "Couldn’t disable", (records(), strip_text("gh-work")))
+        check("6 failure: the stored record is gone while the strip stays", not records() and strip_text("gh-work") == "Couldn’t disable", (records(), strip_text("gh-work")))
         shot_popup("6a-failure-strip")
         FAKE.update_mode = "updated"
         n = n_updates()
@@ -423,7 +423,7 @@ def main():
         shot_popup("9b-closed-failed")
     run("closed-popup-failed", closed_popup_failed)
 
-    # ================= 9c. the failure bar (O60, R124, R177) =================
+    # ================= 9c. the failure bar =================
     def failed_restore_closed():
         """A Restore from the Deleted filter that fails while the popup is closed; leaves the popup reopened (on All)."""
         fresh(fake={"update_mode": "notUpdated", "update_delay": 1.5}, filter_text=":deleted")
@@ -443,7 +443,7 @@ def main():
               exists(BAR) and text_of(BAR + " .failure-bar__text") == "Couldn’t restore old.crow9001" and text_of(BAR + " .failure-bar__show") == "Show" and not row_exists("del-a"),
               (text_of(BAR), row_exists("del-a")))
         gone = wait_for(lambda: not records(), 3)  # the popup asks the background to remove the record as soon as it shows it, so the wait is for that message
-        check("9c bar: ... the bar is a role=alert and the stored record is gone (O60)",
+        check("9c bar: ... the bar is a role=alert and the stored record is gone",
               attr(BAR, "role") == "alert" and bool(gone), records())
         # A filter and a search that exclude del-a are set first, so that Show has something to clear.
         focus(".search-field__input"); keys(":disabled", ENTER)
@@ -479,7 +479,7 @@ def main():
         wait_for(lambda: not exists(BAR))
         check("9d bar ×: a click on × (real pointer) closes the bar at once", not exists(BAR), text_of(BAR))
         close_popup(); open_popup(); wait_for(lambda: exists(".alias-row"), 8)
-        check("9d: after a reopen neither the bar nor the strip comes back (O60)", not exists(BAR) and strip_text("del-a") is None and not records(), (text_of(BAR), strip_text("del-a"), records()))
+        check("9d: after a reopen neither the bar nor the strip comes back", not exists(BAR) and strip_text("del-a") is None and not records(), (text_of(BAR), strip_text("del-a"), records()))
         check("9d bar ×: closing the bar sent nothing to the fake", n_updates() == 1, patches())
     run("bar-close", bar_close)
 

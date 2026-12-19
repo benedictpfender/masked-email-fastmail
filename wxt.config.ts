@@ -50,7 +50,7 @@ export default defineConfig({
         id: 'masked-email-fastmail@bljp',
         // 140 is the first Firefox with built-in data-collection consent.
         strict_min_version: '140.0',
-        // O72: the token and the visited site's domain are sent to Fastmail.
+        // The token and the visited site's domain are sent to Fastmail (see PRIVACY.md).
         data_collection_permissions: {
           required: ['authenticationInfo', 'browsingActivity'],
         },

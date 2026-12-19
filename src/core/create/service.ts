@@ -13,7 +13,7 @@ export interface CreateService {
   create(args: CreateArgs): Promise<CreateResult>;
 }
 
-/** The cached row for a new alias (R82): Fastmail echoes neither the state nor the arguments, so merge them in. */
+/** The cached row for a new alias: Fastmail echoes neither the state nor the arguments, so merge them in. */
 export function mergeCreated(args: CreateArgs, fields: CreatedFields): MaskedEmail {
   return {
     id: fields.id,
@@ -33,9 +33,9 @@ const FAILED: CreateResult = { ok: false };
 export function createCreateService(deps: {
   store: KeyValueStore;
   client: JmapClient;
-  /** Guards the read-modify-write of `aliases` (R115). */
+  /** Guards the read-modify-write of `aliases`. */
   lock: Lock;
-  /** Runs after any failure (R80: the background syncs). A throw from it is swallowed. */
+  /** Runs after any failure (the background syncs). A throw from it is swallowed. */
   onFailure?: () => Promise<void>;
 }): CreateService {
   const { store, client, lock, onFailure } = deps;
@@ -56,7 +56,7 @@ export function createCreateService(deps: {
     if (outcome === TOKEN_CHANGED) return FAILED;
     if (outcome.kind !== 'created') return FAILED;
 
-    // One flat locked section, with no request in it (R115). Clearing the token must leave
+    // One flat locked section, with no request in it. Clearing the token must leave
     // no alias data behind (docs/architecture.md, Storage), so the token check is inside it.
     const alias = mergeCreated(args, outcome.fields);
     return lock.run(async (): Promise<CreateResult> => {
@@ -66,7 +66,7 @@ export function createCreateService(deps: {
       const next = existing.some((item) => item.id === alias.id)
         ? existing.map((item) => (item.id === alias.id ? alias : item))
         : [...existing, alias];
-      // One write, so a popup never sees the alias without the marker or the marker without the alias (R96).
+      // One write, so a popup never sees the alias without the marker or the marker without the alias.
       await store.set({ [KEYS.aliases]: next, [KEYS.unseenCreateId]: alias.id });
       return { ok: true, alias };
     });

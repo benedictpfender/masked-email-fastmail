@@ -22,7 +22,7 @@ export function applyPatch(alias: MaskedEmail, patch: ChangePatch): MaskedEmail 
 }
 
 /**
- * What the popup shows (R104): per alias the overlay patch, else the patch of a `pending`
+ * What the popup shows: per alias the overlay patch, else the patch of a `pending`
  * record, else the cached row. A `failed` record changes nothing. Untouched rows keep their
  * identity, and the input array is returned when nothing applies.
  */
@@ -42,15 +42,15 @@ export function effectiveAliases(
   return changed ? result : aliases;
 }
 
-/** What a row shows beyond the alias itself (R104, R107, R113). */
+/** What a row shows beyond the alias itself. */
 export interface RowState {
   /** The Undo bar replaces the card. */
   undo: boolean;
-  /** The delete question (the alias has had mail, O67) is open. */
+  /** The delete question (the alias has had mail) is open. */
   confirming: boolean;
   /** The strip's wording, or null for no strip. */
   failure: string | null;
-  /** The failure bar's Show brought this row into view: ring it until it is used (R124). */
+  /** The failure bar's Show brought this row into view: ring it until it is used. */
   outlined: boolean;
   /** Counts the Shows of this row while it is outlined, so a repeated Show scrolls and focuses again. */
   showSeq: number;
@@ -63,7 +63,7 @@ function inFlight(state: RowsState, records: ChangeRecords, id: string): boolean
 
 /**
  * What the row of `alias`, the displayed alias, shows. The Undo bar shows only while the row is
- * deleted, so a failed delete brings the card back. The strip reads the failure copy (O60) and
+ * deleted, so a failed delete brings the card back. The strip reads the failure copy and
  * gives way to a request in flight, so Retry or a new switch gives feedback at once.
  */
 export function rowView(state: RowsState, alias: MaskedEmail, records: ChangeRecords): RowState {
@@ -84,14 +84,14 @@ export interface FailureBar {
   ids: readonly string[];
   text: string;
   /**
-   * The `id@at` of each listed failure, in the order of `ids`: a changed list is a new bar (R123),
-   * and closing the bar keeps them out of it (R177).
+   * The `id@at` of each listed failure, in the order of `ids`: a changed list is a new bar,
+   * and closing the bar keeps them out of it.
    */
   keys: readonly string[];
 }
 
 /**
- * The failure bar (R123, O60, R177): the failure copies whose alias is cached, with no request in
+ * The failure bar: the failure copies whose alias is cached, with no request in
  * flight, that were in no closed bar, and whose row is not rendered: a row the filter or search
  * leaves out, or one in a collapsed group. A rendered row scrolled out of sight shows its strip,
  * so it is not listed.

@@ -10,11 +10,11 @@ export const KEYS = {
   aliases: 'aliases',
   addressDomain: 'addressDomain',
   listSort: 'listSort',
-  /** Id of an alias created while no popup was waiting for it; the next popup pins it (O27, R96). */
+  /** Id of an alias created while no popup was waiting for it; the next popup pins it. */
   unseenCreateId: 'unseenCreateId',
-  /** One record per alias with a row action in flight or failed; only the background writes it (O32, R103). */
+  /** One record per alias with a row action in flight or failed; only the background writes it. */
   changes: 'changes',
-  /** Saved site icons, `{ account, sites }`; only the background writes it (R135). */
+  /** Saved site icons, `{ account, sites }`; only the background writes it. */
   icons: 'icons',
 } as const;
 export const SECRET_KEYS: readonly string[] = [KEYS.token];
@@ -57,7 +57,7 @@ export const STALE_AFTER_MS = 60_000;
 
 /**
  * Whether opening the popup starts a sync: not when nothing is set up or one is running; otherwise
- * when the list was never synced or is stale, or while any change is pending (R6, R187).
+ * when the list was never synced or is stale, or while any change is pending.
  */
 export function syncOnOpen(
   connection: ConnectionState,

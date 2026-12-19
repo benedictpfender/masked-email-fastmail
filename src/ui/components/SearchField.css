@@ -63,7 +63,7 @@
   display: flex;
 }
 
-/* The button is the small-target size (O81); the negative margin keeps its margin box, and so the
+/* The button is the small-target size; the negative margin keeps its margin box, and so the
    chip's layout, at --search-chip-x, and the ::before circle draws the unchanged round hover. */
 .search-field__chip-clear {
   position: relative;

@@ -1,6 +1,6 @@
 import { MAX_PREFIX } from './limits';
 
-/** Visible and accessible strings of the Create panel, exactly as ruled in docs/decisions.md. */
+/** Visible and accessible strings of the Create panel, the add-on's visible wording, described in docs/features.md. */
 
 export const NEW_ALIAS = 'New alias';
 export const CREATING = 'Creating…';
@@ -37,7 +37,7 @@ export const CREATE_VERB = 'Create';
 
 /**
  * Accessible name of a text-line button: the action, then the visible text verbatim, so the name
- * contains what is shown (WCAG 2.5.3) and assistive technology still hears the value (R55).
+ * contains what is shown (WCAG 2.5.3) and assistive technology still hears the value.
  */
 export function lineButtonName(action: string, visibleText: string): string {
   return `${action}: ${visibleText}`;

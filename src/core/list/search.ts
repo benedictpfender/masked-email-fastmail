@@ -8,7 +8,7 @@ export function normaliseQuery(raw: string): string {
 
 /**
  * q must already be normalised. '' matches everything. Substring match on the email, the display
- * host (siteHost, so the "https://" of the stored origin never matches) and the note (R25).
+ * host (siteHost, so the "https://" of the stored origin never matches) and the note.
  */
 export function matchesQuery(alias: MaskedEmail, q: string): boolean {
   if (q === '') return true;
@@ -26,7 +26,7 @@ export interface Segment {
 /**
  * Splits text into segments, marking every non-overlapping case-insensitive occurrence of q.
  * q '' → one unmatched segment; text '' → []. If lower-casing changes the text's length
- * (for example "İ"), returns one unmatched segment (R48).
+ * (for example "İ"), returns one unmatched segment.
  */
 export function highlight(text: string, q: string): Segment[] {
   if (text === '') return [];

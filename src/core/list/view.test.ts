@@ -183,7 +183,7 @@ describe('buildListView: Just created', () => {
     expect(ids(group(view, 'other'))).toEqual(['gone']);
   });
 
-  it('is counted by the current site group, without empty text, when it is the only one (R69)', () => {
+  it('is counted by the current site group, without empty text, when it is the only one', () => {
     const only = [alias('j', { forDomain: GH }), alias('o')];
     const view = buildListView(input({ aliases: only, currentSite: GH, justCreatedId: 'j' }));
     const site = group(view, 'site');
@@ -194,14 +194,14 @@ describe('buildListView: Just created', () => {
     expect(group(view, 'other').countText).toBe('1 alias');
   });
 
-  it('is counted along with the other aliases of the current site (R69)', () => {
+  it('is counted along with the other aliases of the current site', () => {
     const view = buildListView(input({ aliases, currentSite: GH, justCreatedId: 'j' }));
     const site = group(view, 'site');
     expect(site.countText).toBe('2 aliases');
     expect(ids(site)).toEqual(['s']);
   });
 
-  it('leaves the site count alone when it belongs to another site (R69)', () => {
+  it('leaves the site count alone when it belongs to another site', () => {
     const other = [alias('j', { forDomain: 'https://example.org' }), alias('s', { forDomain: GH })];
     const view = buildListView(input({ aliases: other, currentSite: GH, justCreatedId: 'j' }));
     expect(group(view, 'site').countText).toBe('1 alias');
@@ -330,7 +330,7 @@ describe('buildListView: empty-state text', () => {
   });
 });
 
-describe('buildListView: sort chip placement (R22)', () => {
+describe('buildListView: sort chip placement', () => {
   const aliases = [alias('j', { forDomain: GH }), alias('a')];
 
   it('sits on Other without a site', () => {
@@ -353,7 +353,7 @@ describe('buildListView: sort chip placement (R22)', () => {
   });
 });
 
-describe('buildListView: placeholder and search label (R29)', () => {
+describe('buildListView: placeholder and search label', () => {
   const state = (s: MaskedEmailState, id: string): MaskedEmail => alias(id, { state: s });
 
   it('counts the all total when the filter is all', () => {
@@ -385,7 +385,7 @@ describe('buildListView: placeholder and search label (R29)', () => {
   });
 });
 
-describe('buildListView: held rows (R108)', () => {
+describe('buildListView: held rows', () => {
   const held = (...heldIds: string[]) => ({ heldIds: new Set(heldIds) });
 
   it('keeps a disabled alias under the Active filter, in its natural group', () => {
@@ -501,7 +501,7 @@ describe('buildListView: held rows (R108)', () => {
   });
 });
 
-describe('buildListView: leavingIds (R125)', () => {
+describe('buildListView: leavingIds', () => {
   const held = (...heldIds: string[]) => ({ heldIds: new Set(heldIds) });
 
   it('a held row that no longer matches the filter is leaving', () => {

@@ -35,12 +35,12 @@ export function directionLabel(prefs: SortPrefs): string {
   return pick(DIRECTION_WORDS[prefs.key], prefs);
 }
 
-/** 'Last mail · newest', 'Created · oldest', 'Address · A–Z', and so on (O19). */
+/** 'Last mail · newest', 'Created · oldest', 'Address · A–Z', and so on. */
 export function sortChipText(prefs: SortPrefs): string {
   return `${SORT_LABEL[prefs.key]} · ${pick(CHIP_DIRECTION[prefs.key], prefs)}`;
 }
 
-/** 'Sorted by last mail, newest first. Click to change.' and so on (R43). */
+/** 'Sorted by last mail, newest first. Click to change.' and so on. */
 export function sortChipTooltip(prefs: SortPrefs): string {
   const direction = directionLabel(prefs);
   const lowered = prefs.key === 'address' ? direction : direction.toLowerCase();
@@ -54,7 +54,7 @@ export const FILTER_LABEL: Record<Filter, string> = {
   deleted: 'Deleted',
 };
 
-/** The `:` command list's descriptions, from the prototype (O22). */
+/** The `:` command list's descriptions, from the prototype. */
 export const COMMAND_DESCRIPTION: Record<Filter, string> = {
   active: 'Active aliases',
   disabled: 'Disabled aliases',

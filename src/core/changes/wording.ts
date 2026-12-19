@@ -1,6 +1,6 @@
 import type { ChangeKind } from './types';
 
-/** Strip and Undo bar strings of the row actions, exactly as ruled in docs/decisions.md. */
+/** Strip and Undo bar strings of the row actions, the add-on's visible wording, described in docs/features.md. */
 
 const FAILURE_TEXT: Record<ChangeKind, string> = {
   enable: 'Couldn’t enable',

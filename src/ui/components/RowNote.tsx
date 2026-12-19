@@ -18,14 +18,14 @@ interface RowNoteProps {
   value: string;
   /** How a non-empty note is drawn in text mode, for example with search matches marked. */
   children?: ReactNode;
-  /** The edit began: using the row replaces or dismisses its failure strip (R113). */
+  /** The edit began: using the row replaces or dismisses its failure strip. */
   onStart: () => void;
   /** A changed, trimmed note. Never called for an unchanged one. */
   onSave: (text: string) => void;
 }
 
 /**
- * The note of an expanded row (docs/features.md, Row actions, R111): a dashed-underline button that becomes a 30 px
+ * The note of an expanded row (docs/features.md, Row actions): a dashed-underline button that becomes a 30 px
  * field. Not `EditableLine`, which cannot tell Esc (cancel) from Enter (save) and is the Create
  * panel's 34 px box. Enter and blur save, Esc cancels; Enter and Esc return focus to the button.
  */
@@ -69,7 +69,7 @@ export function RowNote({ value, children, onStart, onSave }: RowNoteProps) {
     if (event.key !== 'Enter' && event.key !== 'Escape') return;
     // Enter or Esc that confirms or cancels an IME composition belongs to the IME, not to the field.
     if (event.nativeEvent.isComposing) return;
-    // Not R70's popup-closing Esc: the first Esc only ends the edit.
+    // Not the popup-closing Esc: the first Esc only ends the edit.
     event.preventDefault();
     event.stopPropagation();
     finish(event.key === 'Enter', true);

@@ -10,19 +10,19 @@ import type { ChangePatch, ChangeRecord, ChangeRecords, ChangeRequest } from './
 
 export interface ChangeService {
   /**
-   * Runs one row action in the background (O32, O37). Resolves when the job that carries
+   * Runs one row action in the background. Resolves when the job that carries
    * the request has ended; never rejects, never logs.
    */
   apply(request: ChangeRequest): Promise<void>;
   /** Removes the `failed` records of these aliases; a `pending` record is never removed. */
   dismiss(ids: readonly string[]): Promise<void>;
-  /** Settles the records against the cache (R106). `deadPage` is true only at background start. */
+  /** Settles the records against the cache. `deadPage` is true only at background start. */
   reconcile(options: { deadPage: boolean }): Promise<void>;
   /** Whether any record is `pending`. */
   hasPending(): Promise<boolean>;
 }
 
-/** Newer values replace older ones per field; the kind is the newer request's (R116). */
+/** Newer values replace older ones per field; the kind is the newer request's. */
 function mergeRequests(older: ChangeRequest, incoming: ChangeRequest): ChangeRequest {
   const patch: ChangePatch = { ...older.patch };
   if (incoming.patch.state !== undefined) patch.state = incoming.patch.state;
@@ -30,7 +30,7 @@ function mergeRequests(older: ChangeRequest, incoming: ChangeRequest): ChangeReq
   return { id: incoming.id, kind: incoming.kind, patch };
 }
 
-/** The failed request merged into the waiting one; it keeps its kind while a field of it survives (R186). */
+/** The failed request merged into the waiting one; it keeps its kind while a field of it survives. */
 function mergeFailed(failed: ChangeRequest, waiting: ChangeRequest): ChangeRequest {
   const merged = mergeRequests(failed, waiting);
   const survives =
@@ -43,9 +43,9 @@ export function createChangeService(deps: {
   store: KeyValueStore;
   client: JmapClient;
   now: () => number;
-  /** Guards the read-modify-write of `aliases` and `changes` (R115). */
+  /** Guards the read-modify-write of `aliases` and `changes`. */
   lock: Lock;
-  /** Runs after a failed change is recorded (R105: the background syncs). A throw from it is swallowed. */
+  /** Runs after a failed change is recorded (the background syncs). A throw from it is swallowed. */
   onFailure?: () => Promise<void>;
 }): ChangeService {
   const { store, client, now, lock, onFailure } = deps;
@@ -63,7 +63,7 @@ export function createChangeService(deps: {
   }
 
   /**
-   * Each alias with a job in flight (R116): one running request, the token it is sent with,
+   * Each alias with a job in flight: one running request, the token it is sent with,
    * and at most one waiting request. Read and changed only while holding the lock, so it
    * always agrees with the stored record.
    */
@@ -89,7 +89,7 @@ export function createChangeService(deps: {
         const aliases = await store.get<MaskedEmail[]>(KEYS.aliases);
         if (!Array.isArray(aliases) || !aliases.some((item) => item.id === request.id)) return;
         const entry = jobs.get(request.id);
-        // The record is the alias's desired state: the running, waiting and new patches (R176).
+        // The record is the alias's desired state: the running, waiting and new patches.
         // A running request sent with an earlier token belongs to the old account, so it is left out.
         const desired = [
           entry?.token === stored ? entry.running : undefined,
@@ -149,7 +149,7 @@ export function createChangeService(deps: {
   }
 
   /**
-   * Locked: one `store.set` for the outcome (R103, R176). A waiting request becomes the record
+   * Locked: one `store.set` for the outcome. A waiting request becomes the record
    * and the next to run, with the token stored now; otherwise the alias's jobs end and any
    * waiting caller is released. With the token changed it writes nothing unless a waiting
    * request continues or the alias still has a record.
@@ -178,9 +178,9 @@ export function createChangeService(deps: {
         const landed = same && updated && present;
         const continues = waiting !== null && present && current !== undefined && current !== '';
         const failedAlone = same && !updated && !waiting;
-        // With the token changed and the record gone, there is nothing to write (R115).
+        // With the token changed and the record gone, there is nothing to write.
         if (!continues && !same && !(request.id in stored)) return { failed: false, next };
-        // A failed change is sent again inside the waiting one (O71, R186); with the token
+        // A failed change is sent again inside the waiting one; with the token
         // changed, it belonged to the old account and the waiting change goes alone.
         const carried =
           continues && same && !updated ? mergeFailed(request, waiting.request) : null;

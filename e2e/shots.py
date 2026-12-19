@@ -61,7 +61,7 @@ def make(key, email, state, domain, note, last, created):
     return {"id": key, "email": email, "state": state, "forDomain": domain, "description": note,
             "lastMessageAt": last, "createdAt": created, "createdBy": "shots", "url": None}
 
-# github.com has three aliases (gh-work has had mail: a delete asks first, O67; gh-login never had mail: a quiet delete).
+# github.com has three aliases (gh-work has had mail: a delete asks first; gh-login never had mail: a quiet delete).
 FIXTURE = [
     make("gh-work", "work.gh2041@fastmail.com", "enabled", "https://github.com", "GitHub work account", mail(3), "2025-02-11T09:30:00Z"),
     make("gh-login", "bold.fox8821@fastmail.com", "enabled", "https://login.github.com", "Login e-mails", None, "2024-06-03T14:05:00Z"),
@@ -148,7 +148,7 @@ addMessageListener('e2e:seed', async (msg) => {
 
 def seed_changes(changes):
     """Writes `changes` from the background page's own context, not from an extension page: every extension page is
-    an App, and an App that shows a failure marks it seen (O60), which would consume the seed before the real popup
+    an App, and an App that shows a failure marks it seen, which would consume the seed before the real popup
     opens. (The parent process has no window of the background page, so a frame script on its browser does the write.)"""
     lib.m.cmd("Marionette:SetContext", {"value": "chrome"})
     try:

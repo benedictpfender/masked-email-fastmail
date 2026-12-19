@@ -66,7 +66,7 @@ describe('SiteTile', () => {
     expect(getComputedStyle(img).objectFit).toBe('cover');
   });
 
-  it('only an icon tile clips its content; a letter tile does not (R155)', async () => {
+  it('only an icon tile clips its content; a letter tile does not', async () => {
     const letter = await render(
       <SiteTile size="row" letter="G" colour={TILE_COLOUR} icon={null} muted={false} />,
     );

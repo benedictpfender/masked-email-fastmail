@@ -10,15 +10,15 @@ interface SaveSiteIconInput {
   origin: string | null;
   favIconUrl: string | null;
   aliases: readonly MaskedEmail[];
-  /** The saved icons by site key: a site that has one is never sent again (O53). */
+  /** The saved icons by site key: a site that has one is never sent again. */
   stored: ReadonlyMap<string, string>;
 }
 
 /**
- * Asks the background to save the tab's icon (R140), at most once per open and fire and forget.
- * After the first paint, when the user has a non-pending alias for the tab's site (O47); or after
- * a create on that site, when none was sent yet. Only a `data:` icon is sent (O52), and only for a
- * site with no saved icon: the first one seen stays (O53).
+ * Asks the background to save the tab's icon, at most once per open and fire and forget.
+ * After the first paint, when the user has a non-pending alias for the tab's site; or after
+ * a create on that site, when none was sent yet. Only a `data:` icon is sent, and only for a
+ * site with no saved icon: the first one seen stays.
  */
 export function useSaveSiteIcon({
   ready,
@@ -55,7 +55,7 @@ export function useSaveSiteIcon({
     (alias: MaskedEmail) => {
       if (sent.current || origin === null || favIconUrl === null) return;
       if (!favIconUrl.startsWith('data:') || !createdOnSite(origin, alias)) return;
-      // The key is the tab's, never the create's edited domain (R140); createdOnSite made them equal.
+      // The key is the tab's, never the create's edited domain; createdOnSite made them equal.
       const key = siteKey(origin);
       if (key !== null && !stored.has(key)) send(key, favIconUrl);
     },

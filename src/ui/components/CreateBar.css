@@ -21,7 +21,7 @@
   filter: brightness(var(--hover-brightness));
 }
 
-/* A blue button cannot show the accent ring; the ink ring sits outside it, on white (R78). */
+/* A blue button cannot show the accent ring; the ink ring sits outside it, on white. */
 .create__button:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
@@ -125,7 +125,7 @@
 
 /*
  * One panel line. Text and field modes share the box (34 px, the same inset, a transparent border
- * in text mode), so nothing moves when editing starts (R86).
+ * in text mode), so nothing moves when editing starts.
  */
 .create-line {
   display: flex;

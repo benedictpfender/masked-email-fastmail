@@ -28,7 +28,7 @@ function endTurn(): void {
   icon().dispatchEvent(new AnimationEvent('animationiteration', { bubbles: true }));
 }
 
-describe('SyncButton (O68)', () => {
+describe('SyncButton', () => {
   it('spins while syncing, and keeps spinning after the sync ends until the turn is over', async () => {
     const screen = await render(<SyncButton status={SYNCING} successes={0} onClick={ignore} />);
     expect(spinning()).toBe(true);

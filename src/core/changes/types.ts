@@ -1,4 +1,4 @@
-/** What a row action asks for; it picks the failure text (R105, R113). */
+/** What a row action asks for; it picks the failure text. */
 export type ChangeKind = 'enable' | 'disable' | 'delete' | 'restore' | 'undo' | 'note';
 
 /** The states a row action can ask for. `pending` is never requested. */
@@ -10,7 +10,7 @@ export interface ChangePatch {
   description?: string;
 }
 
-/** The background's note of one alias's change in flight or failed (R103). `at` is epoch ms. */
+/** The background's note of one alias's change in flight or failed. `at` is epoch ms. */
 export interface ChangeRecord {
   kind: ChangeKind;
   patch: ChangePatch;
@@ -21,7 +21,7 @@ export interface ChangeRecord {
 /** Stored under `KEYS.changes`, keyed by alias id. */
 export type ChangeRecords = Record<string, ChangeRecord>;
 
-/** The `alias/change` message body (R105). */
+/** The `alias/change` message body. */
 export interface ChangeRequest {
   id: string;
   kind: ChangeKind;

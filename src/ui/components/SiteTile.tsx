@@ -7,9 +7,9 @@ interface SiteTileProps {
   letter: string;
   /** The hash colour behind the letter, or null for the grey surface (muted or no site). */
   colour: string | null;
-  /** A saved site icon (a `data:image/png` URL), or null for the letter tile (O48, R141). */
+  /** A saved site icon (a `data:image/png` URL), or null for the letter tile. */
   icon: string | null;
-  /** The alias is disabled or deleted: the icon is greyed (O50) and the surface is grey (R39). */
+  /** The alias is disabled or deleted: the icon is greyed and the surface is grey. */
   muted: boolean;
 }
 

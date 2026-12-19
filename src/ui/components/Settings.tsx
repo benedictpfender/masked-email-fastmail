@@ -29,7 +29,7 @@ const SAVED_TOKEN_DOTS = '•'.repeat(12);
 /** Settings page, docs/features.md, Settings. The token is never rendered back: saved means a fixed run of dots. */
 export function Settings({ connection, now, onBack, onSync, syncSuccesses }: SettingsProps) {
   const { settings: status, settingsSync, tokenFieldOpen } = describeConnection(connection, now);
-  // With no token, or while one is checked, a sync does nothing, so the button is inert (O69).
+  // With no token, or while one is checked, a sync does nothing, so the button is inert.
   const canSync = settingsSync.kind !== 'not-set-up' && settingsSync.kind !== 'checking';
 
   // Entering Settings (gear, token-error link, not-set-up click or the first-run auto-open) puts focus on Back.
@@ -144,7 +144,7 @@ function keepFocus(event: MouseEvent): void {
 }
 
 /**
- * Token row (owner decision O11). With nothing submitted, the field is open: pasting or typing fills it
+ * Token row. With nothing submitted, the field is open: pasting or typing fills it
  * and shows the token as dots. Enter, or leaving the field, accepts and sends it. From then on the row
  * shows fixed dots that can only be cleared, whether the check is running, passed or failed; clearing
  * also clears any error. The token itself is never put back into the page.

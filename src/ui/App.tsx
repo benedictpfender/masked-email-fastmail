@@ -62,21 +62,21 @@ export function App() {
   // The address domain is part of it: the Create button label shows it.
   // A marker waiting to be pinned holds the first paint too, so Just created never appears a frame late.
   const [view, setView] = useState<View | null>(null);
-  // A failed record counts as shown only while the list is up, never in Settings (O60).
+  // A failed record counts as shown only while the list is up, never in Settings.
   const rows = useRowActions({
     aliases,
     records: changes,
     recordsLoaded: changesLoaded,
     active: view === 'list',
   });
-  // The list shows the cache with the overlay applied; held rows stay until the view changes (R108).
+  // The list shows the cache with the overlay applied; held rows stay until the view changes.
   const list = useListView(rows.aliases, null, {
     heldIds: rows.held,
     onViewChange: rows.onViewChange,
   });
   const searchRef = useRef<HTMLInputElement>(null);
   const { showCreated, copy } = list;
-  // An alias created while no popup was waiting is pinned on the next open, not copied (O27, R96).
+  // An alias created while no popup was waiting is pinned on the next open, not copied.
   const unseen = useUnseenCreate(aliases, showCreated);
   const { drop: dropUnseen } = unseen;
   const loaded =
@@ -89,7 +89,7 @@ export function App() {
     iconsLoaded &&
     (view !== null || !unseen.pending);
   // After the first paint, and only for a site the user has an alias for, the tab's icon is sent
-  // to the background to be saved (R140); a create on the site sends it too.
+  // to the background to be saved; a create on the site sends it too.
   const { afterCreate } = useSaveSiteIcon({
     ready: loaded && view !== null,
     origin: list.origin,
@@ -97,7 +97,7 @@ export function App() {
     aliases,
     stored: icons,
   });
-  // The new alias is pinned first, then copied; the copy result decides "Copied" or "Created" (R83).
+  // The new alias is pinned first, then copied; the copy result decides "Copied" or "Created".
   // The marker is dropped after the copy has started, so the storage read never delays the clipboard write.
   const onCreated = useCallback(
     async (alias: MaskedEmail): Promise<boolean> => {
@@ -182,8 +182,8 @@ export function App() {
 
   const nowDate = useMemo(() => new Date(now), [now]);
 
-  // The failure bar lists the copies whose row is not rendered (R123, O60). A failure in a bar
-  // that was closed, or that ran out, does not return to the bar (R177).
+  // The failure bar lists the copies whose row is not rendered. A failure in a bar
+  // that was closed, or that ran out, does not return to the bar.
   const { state: rowsState, keepRef } = rows;
   const { view: listView, collapsed } = list;
   const [closed, setClosed] = useState<readonly string[]>([]);
@@ -199,11 +199,11 @@ export function App() {
       }),
     [rowsState, changes, aliases, listView, collapsed, closed],
   );
-  // A layout effect, so a view change never reads a bar older than the last commit (R177).
+  // A layout effect, so a view change never reads a bar older than the last commit.
   useLayoutEffect(() => {
     keepRef.current = bar?.ids ?? [];
   }, [bar, keepRef]);
-  // Closing with focus inside the bar would drop it to the page body; the gear is always there (R188).
+  // Closing with focus inside the bar would drop it to the page body; the gear is always there.
   const onBarClose = useCallback(
     (focusInside: boolean) => {
       if (bar !== null) setClosed((current) => [...current, ...bar.keys]);
@@ -214,7 +214,7 @@ export function App() {
 
   const { showRow } = rows;
   const { showAll } = list;
-  // Show takes the user to the oldest failure the bar lists (R124). It is not a view change, so
+  // Show takes the user to the oldest failure the bar lists. It is not a view change, so
   // every copy stays; the target is then rendered and the bar lists the rest.
   const onShow = useCallback(() => {
     const [first] = bar?.ids ?? [];
@@ -304,7 +304,7 @@ export function App() {
       </span>
       {bar !== null && (
         <FailureBar
-          // A changed set of failures is a new bar with a fresh timer (R123).
+          // A changed set of failures is a new bar with a fresh timer.
           key={bar.keys.join('|')}
           text={bar.text}
           title={BAR_TITLE}

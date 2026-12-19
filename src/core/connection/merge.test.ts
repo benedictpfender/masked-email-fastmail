@@ -51,7 +51,7 @@ describe('mergeSyncResult', () => {
     );
     expect(ids(merged)).toEqual(['c', 'a', 'b', 'n2', 'n1']);
   });
-  describe('rows changed during the sync (R79, O37)', () => {
+  describe('rows changed during the sync', () => {
     it('keeps the cached row when its state changed during the sync and the fetch is stale', () => {
       const start = alias('a');
       const changed = { ...start, state: 'disabled' as const };

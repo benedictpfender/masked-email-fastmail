@@ -35,13 +35,13 @@ export interface ConnectionCommands {
   sync(): Promise<void>;
 }
 
-/** Create runs in the background (R81); the reply carries the alias only, never the token. */
+/** Create runs in the background; the reply carries the alias only, never the token. */
 export interface AliasCommands {
   create(args: CreateArgs): Promise<CreateResult>;
 }
 
 /**
- * Row actions run in the background (O32, R105). Each call resolves when the background has
+ * Row actions run in the background. Each call resolves when the background has
  * ended the job (or the message could not be delivered); the outcome is read from storage.
  */
 export interface ChangeCommands {
@@ -51,7 +51,7 @@ export interface ChangeCommands {
 }
 
 /**
- * Saving a site's icon runs in the background (R135): it re-encodes the tab's `data:` icon as a
+ * Saving a site's icon runs in the background: it re-encodes the tab's `data:` icon as a
  * small PNG and stores it. Fire and forget; the popup reads the result from storage.
  */
 export interface IconCommands {

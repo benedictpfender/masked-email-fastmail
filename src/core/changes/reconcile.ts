@@ -3,7 +3,7 @@ import { satisfies } from './display';
 import type { ChangeRecords } from './types';
 
 /**
- * Settles records against the cache (R106). A record for an alias that is not cached goes.
+ * Settles records against the cache. A record for an alias that is not cached goes.
  * A `failed` record whose patch the cache holds goes. With `deadPage` (background start only)
  * a `pending` record belongs to a page that died: it goes if the cache holds its patch and
  * becomes `failed` otherwise, with `at` unchanged. Without it a `pending` record belongs to a

@@ -4,23 +4,23 @@ import { CloseIcon, EyeIcon, WarningIcon } from '../icons';
 import './FailureBar.css';
 
 interface FailureBarProps {
-  /** The bar's line (R113), for example "Couldn’t disable github.x7p2q". */
+  /** The bar's line, for example "Couldn’t disable github.x7p2q". */
   text: string;
   /** The hover explanation of the line: the failed change in full. */
   title: string;
-  /** Takes the user to the failed alias (R123). */
+  /** Takes the user to the failed alias. */
   onShow: () => void;
   /**
-   * The bar was dismissed or its fade finished (R123). `focusInside` is whether focus
-   * was inside the bar, true only for ×, so the caller can move it somewhere that stays (R188).
+   * The bar was dismissed or its fade finished. `focusInside` is whether focus
+   * was inside the bar, true only for ×, so the caller can move it somewhere that stays.
    */
   onClose: (focusInside: boolean) => void;
 }
 
 /**
- * The red bar above the footer for failures whose row is not rendered (docs/features.md, The failure bar, R123, R177).
+ * The red bar above the footer for failures whose row is not rendered (docs/features.md, The failure bar).
  * It fades over `--t-failure-bar` and its animation's end closes it; the pointer moving over it
- * or any key press in the popup restarts the fade (O76), and keyboard focus inside holds it.
+ * or any key press in the popup restarts the fade, and keyboard focus inside holds it.
  */
 export function FailureBar({ text, title, onShow, onClose }: FailureBarProps) {
   const barRef = useRef<HTMLDivElement>(null);

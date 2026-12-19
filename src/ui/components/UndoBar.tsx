@@ -6,14 +6,14 @@ import './UndoBar.css';
 interface UndoBarProps {
   address: string;
   onUndo: () => void;
-  /** The 2 px line finished its `--t-undo` run (R112). */
+  /** The 2 px line finished its `--t-undo` run. */
   onExpired: () => void;
-  /** For the caller to move focus to Undo after the delete (R109). */
+  /** For the caller to move focus to Undo after the delete. */
   buttonRef?: Ref<HTMLButtonElement>;
 }
 
 /**
- * Replaces a deleted row's card for the undo window (docs/features.md, Delete and Undo; docs/design.md, Undo bar; R112). The window is a CSS
+ * Replaces a deleted row's card for the undo window (docs/features.md, Delete and Undo; docs/design.md, Undo bar). The window is a CSS
  * animation of the line along the bottom: it pauses while the bar is hovered or has focus inside,
  * and its end is the expiry, so there is one timer and it lives in one place.
  */

@@ -100,7 +100,7 @@ describe('UndoBar', () => {
     const onExpired = vi.fn<() => void>();
     const { container } = await render(<Bar window="300ms" onExpired={onExpired} />);
     await userEvent.click(page.getByRole('button', { name: 'Elsewhere' }));
-    // What the row does after a pointer Delete (R109): focus moves to Undo from code.
+    // What the row does after a pointer Delete: focus moves to Undo from code.
     page.getByRole('button', { name: 'Undo' }).element().focus();
     expect(document.activeElement).toBe(page.getByRole('button', { name: 'Undo' }).element());
     expect(page.getByRole('button', { name: 'Undo' }).element().matches(':focus-visible')).toBe(
@@ -124,7 +124,7 @@ describe('UndoBar', () => {
       await commands.setReducedMotion(false);
     });
 
-    it('hides the line but keeps the animation, so the bar still expires after the window (O39)', async () => {
+    it('hides the line but keeps the animation, so the bar still expires after the window', async () => {
       await commands.setReducedMotion(true);
       const onExpired = vi.fn<() => void>();
       const { container } = await render(<Bar window="300ms" onExpired={onExpired} />);

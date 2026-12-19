@@ -93,7 +93,7 @@ describe('shouldSaveIcon', () => {
   });
 });
 
-describe('shouldSaveIcon with a stored icon (O53)', () => {
+describe('shouldSaveIcon with a stored icon', () => {
   it('a site that already has a stored icon gives null', () => {
     const key = shouldSaveIcon({
       origin: 'https://github.com',

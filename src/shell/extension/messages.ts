@@ -10,25 +10,25 @@ export type ConnectionMessage =
   | { type: 'connection/clearToken' }
   | { type: 'connection/sync' };
 
-/** Create request (R81). Carries the site and note: never log it. */
+/** Create request. Carries the site and note: never log it. */
 export interface CreateMessage {
   type: 'alias/create';
   options: CreateArgs;
 }
 
-/** Row action (R105). Carries a note: never log it. */
+/** Row action. Carries a note: never log it. */
 export interface ChangeMessage {
   type: 'alias/change';
   request: ChangeRequest;
 }
 
-/** Removal of failure records (R105). */
+/** Removal of failure records. */
 export interface DismissMessage {
   type: 'changes/dismiss';
   ids: string[];
 }
 
-/** Request to save a site's icon (R135). The source is untrusted: never log it. */
+/** Request to save a site's icon. The source is untrusted: never log it. */
 export interface IconMessage {
   type: 'icons/save';
   key: string;
@@ -46,7 +46,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** Exactly `https://<hostname>` with a legal host (O62): the one create field checked here. */
+/** Exactly `https://<hostname>` with a legal host: the one create field checked here. */
 function isCreateDomain(value: unknown): boolean {
   if (typeof value !== 'string') return false;
   let url: URL;
@@ -63,9 +63,9 @@ const isStringList = (value: unknown): value is string[] =>
 
 /**
  * True when the type is known and the fields its handler reads have the right primitive types
- * (R172). Only this extension's pages can send these, so contents are trusted from core and the UI.
- * Two exceptions: a create keeps its domain check (O62), and the icon message keeps its strict
- * check because its data comes from a web page (R136).
+ *. Only this extension's pages can send these, so contents are trusted from core and the UI.
+ * Two exceptions: a create keeps its domain check, and the icon message keeps its strict
+ * check because its data comes from a web page.
  */
 function isMessage(value: unknown): value is Message {
   if (!isObject(value)) return false;
@@ -93,7 +93,7 @@ function isMessage(value: unknown): value is Message {
     case 'changes/dismiss':
       return isStringList(value['ids']);
     case 'icons/save':
-      // Exactly `type`, `key` and `favIconUrl`, nothing else (R136).
+      // Exactly `type`, `key` and `favIconUrl`, nothing else.
       return (
         Object.keys(value).length === 3 &&
         isSiteKeyShape(value['key']) &&
@@ -104,7 +104,7 @@ function isMessage(value: unknown): value is Message {
   }
 }
 
-/** The message, or null when it is not one the background handles (R172). */
+/** The message, or null when it is not one the background handles. */
 export const readMessage = (value: unknown): Message | null => (isMessage(value) ? value : null);
 
 /** Never throws: the popup may close mid-call, and the outcome is read from storage anyway. */
@@ -121,7 +121,7 @@ const FAILED: CreateResult = { ok: false };
 const isAliasReply = (reply: unknown): reply is Extract<CreateResult, { ok: true }> =>
   isObject(reply) && reply['ok'] === true && isObject(reply['alias']);
 
-/** Unlike the other messages the reply is the point (R81): an alias, or a failure for anything else. */
+/** Unlike the other messages the reply is the point: an alias, or a failure for anything else. */
 export async function sendCreateMessage(options: CreateArgs): Promise<CreateResult> {
   const reply = await send({ type: 'alias/create', options });
   return isAliasReply(reply) ? reply : FAILED;

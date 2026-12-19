@@ -22,7 +22,7 @@ const REFRESH = 'Refresh from Fastmail';
 const RETRY_TIP = 'It retries by itself; click to retry now.';
 const NOT_SYNCED = 'Not synced yet';
 const SYNCING = { kind: 'syncing', text: 'Syncing…', tooltip: REFRESH } as const;
-/** The Settings sync button when it syncs on click: neutral, whatever went wrong (O69). */
+/** The Settings sync button when it syncs on click: neutral, whatever went wrong. */
 const settingsSync = (text: string) => ({ kind: 'ok', text, tooltip: REFRESH }) as const;
 
 type Described = ReturnType<typeof describeConnection>;

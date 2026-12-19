@@ -2,12 +2,12 @@ import { siteKey } from '../site';
 import type { MaskedEmail } from '../types';
 
 /**
- * Which site key the tab's icon should be saved under, or null (O47, O52, R140). The tab needs a
+ * Which site key the tab's icon should be saved under, or null. The tab needs a
  * site key and a `data:` icon, and the cached list a non-`pending` alias with the same site key
  * (a deleted or disabled alias counts: the user has had an alias there). The scan stops at the
  * first match, and site keys are cached by `forDomain`, as in the list view. A site that already
- * has a stored icon gives null before any alias is looked at: the first icon seen stays (O53).
- * Imports `site.ts`, so the popup only (R94).
+ * has a stored icon gives null before any alias is looked at: the first icon seen stays.
+ * Imports `site.ts`, so the popup only.
  */
 export function shouldSaveIcon(input: {
   origin: string | null;
@@ -33,7 +33,7 @@ export function shouldSaveIcon(input: {
   return null;
 }
 
-/** The alias just created is for the tab's site: the site keys are equal (R140). */
+/** The alias just created is for the tab's site: the site keys are equal. */
 export function createdOnSite(origin: string | null, alias: MaskedEmail): boolean {
   if (origin === null) return false;
   const key = siteKey(origin);

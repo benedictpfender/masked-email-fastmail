@@ -293,7 +293,7 @@ describe('apply: nothing to do', () => {
   });
 });
 
-describe('apply: one running and one waiting request per alias (R116)', () => {
+describe('apply: one running and one waiting request per alias', () => {
   it('sends two requests for four quick ones, the second merged with the newest kind', async () => {
     const { store, client, service } = setup(
       seed({ [KEYS.aliases]: [alias('a', { description: 'old' })] }),
@@ -444,7 +444,7 @@ describe('apply: one running and one waiting request per alias (R116)', () => {
     expect(await recordsOf(store)).toEqual({});
   });
 
-  it('after the running request fails with one waiting, the merge is sent and the record holds it, pending (O71)', async () => {
+  it('after the running request fails with one waiting, the merge is sent and the record holds it, pending', async () => {
     const { store, client, onFailure, service } = setup();
     const sent = gated(store, client);
     const one = service.apply(disable('a'));
@@ -513,7 +513,7 @@ describe('apply: one running and one waiting request per alias (R116)', () => {
     await two;
   });
 
-  it("a failed note merged with a waiting disable keeps the note's kind (R186)", async () => {
+  it("a failed note merged with a waiting disable keeps the note's kind", async () => {
     const { store, client, service } = setup();
     const sent = gated(store, client);
     const one = service.apply(note('n'));
@@ -862,7 +862,7 @@ describe('the service never throws', () => {
 /** A lock that guards nothing, to show the interleaving test can lose an update. */
 const NO_LOCK: Lock = { run: (fn) => fn() };
 
-describe('a settle interleaved with a sync (R115, O37)', () => {
+describe('a settle interleaved with a sync', () => {
   const server = ['a', 'b', 'srv'].map((id) => alias(id));
 
   /**
@@ -955,7 +955,7 @@ describe('lock use', () => {
   });
 });
 
-describe('a settle interleaved with clearToken and saveToken (R115)', () => {
+describe('a settle interleaved with clearToken and saveToken', () => {
   const NEW_TOKEN = 'fmu1-new-account';
   const NEW_ALIASES = [alias('n1'), alias('n2')];
 

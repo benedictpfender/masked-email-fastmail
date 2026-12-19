@@ -20,7 +20,7 @@ interface SectionHeaderProps {
   sortChip: SortChipProps | null;
 }
 
-/** Group header, docs/design.md, Section header, R23 and R41: tile, label, count, then the sort chip and chevron. */
+/** Group header, docs/design.md, Section header: tile, label, count, then the sort chip and chevron. */
 export function SectionHeader({ label, countText, tile, collapse, sortChip }: SectionHeaderProps) {
   const hasCount = countText !== '';
   // The toggle names the whole heading, so the visible text is hidden from the tree to avoid repeats.

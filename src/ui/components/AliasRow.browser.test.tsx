@@ -272,7 +272,7 @@ describe('AliasRow Undo bar', () => {
   });
 });
 
-describe('AliasRow focus after the Undo bar goes (R127)', () => {
+describe('AliasRow focus after the Undo bar goes', () => {
   it('leaves focus on another element alone when the bar goes', async () => {
     const actions = makeActions();
     const { rerender } = await render(
@@ -454,7 +454,7 @@ describe('AliasRow note', () => {
   });
 });
 
-describe('AliasRow fade (R125)', () => {
+describe('AliasRow fade', () => {
   it('a leaving row has data-leaving and runs the row-fade animation', async () => {
     const actions = makeActions();
     const { container } = await render(<Row leaving actions={actions} />);
@@ -528,7 +528,7 @@ describe('AliasRow fade (R125)', () => {
   });
 });
 
-describe('AliasRow outline (R124)', () => {
+describe('AliasRow outline', () => {
   const OUTLINED: RowState = { ...IDLE, outlined: true };
 
   it('has data-outlined while outlined', async () => {

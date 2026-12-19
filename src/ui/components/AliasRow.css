@@ -182,7 +182,7 @@
   border-radius: 0 0 calc(var(--radius-row) - 1px) calc(var(--radius-row) - 1px);
 }
 
-/* The row the failure bar's Show brought into view, until it is used or the view changes (R124). */
+/* The row the failure bar's Show brought into view, until it is used or the view changes. */
 .alias-row[data-outlined='true'] {
   box-shadow: var(--row-outline);
 }
@@ -195,7 +195,7 @@
 
 /*
  * A row that no longer matches the view holds full strength for 40 % of the run, then fades; the
- * animation's end releases it (R125). The pointer restarts it (AliasList), keyboard focus holds it.
+ * animation's end releases it. The pointer restarts it (AliasList), keyboard focus holds it.
  */
 @keyframes row-fade {
   0%,
@@ -217,7 +217,7 @@
   opacity: 1;
 }
 
-/* The animation still runs, so its end still releases the row: a short blink after a delay (O39). */
+/* The animation still runs, so its end still releases the row: a short blink after a delay. */
 @media (prefers-reduced-motion: reduce) {
   .alias-row[data-leaving='true'] {
     animation-duration: var(--t-row-fade-reduced);
