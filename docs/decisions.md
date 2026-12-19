@@ -1257,3 +1257,7 @@ The source is published as a public GitHub repo, which is the AMO listing's home
 #### O78 · Owner · Ship review · Active
 
 The documentation is a short README (what the add-on is, install, build from source, development, licence) and three concise documents for design, features and architecture, the last holding the measured Fastmail API and event-page facts; this index stays as the exact rules and their reasons. Once written, these documents replace the handoff as the spec, and a ruling that changes behaviour updates the matching document in the same commit.
+
+#### O79 · Owner · Ship review · Active
+
+The history is rewritten once, just before the repo is published and after a backup: the prototype export leaves every commit, every author and committer email becomes the owner's GitHub noreply address with the name kept, and the co-author trailers are stripped. The repo is published from the owner's own GitHub account, under the owner's name.
