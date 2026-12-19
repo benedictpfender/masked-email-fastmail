@@ -1249,3 +1249,11 @@ The add-on is licensed under MIT, with the copyright held as "bljp", the same na
 #### O76 · Owner · Ship review · Active
 
 Any key press in the popup restarts the failure bar's fade, as pointer movement does, so a keyboard user tabbing towards the bar keeps it until they reach it; keyboard focus inside it still holds it. This amends R123 and handoff §7, and answers the review's finding that the bar faded before a keyboard user could reach it.
+
+#### O77 · Owner · Ship review · Active
+
+The source is published as a public GitHub repo, which is the AMO listing's homepage and support link. Before it is published, redundant files leave the tree: the design tool's prototype export, the archive, the stale plans, the spike folder once its facts are moved, and locally installed agent skills.
+
+#### O78 · Owner · Ship review · Active
+
+The documentation is a short README (what the add-on is, install, build from source, development, licence) and three concise documents for design, features and architecture, the last holding the measured Fastmail API and event-page facts; this index stays as the exact rules and their reasons. Once written, these documents replace the handoff as the spec, and a ruling that changes behaviour updates the matching document in the same commit.
