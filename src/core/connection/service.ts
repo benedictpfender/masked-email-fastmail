@@ -1,4 +1,5 @@
 import type { JmapClient } from '../jmap/client';
+import { JmapError } from '../jmap/errors';
 import { TOKEN_CHANGED, withSession } from './session';
 import { parseSiteIcons } from '../icons/validate';
 import type { Lock } from '../lock';
@@ -247,6 +248,11 @@ export function createConnectionService(deps: {
       });
     } catch (error) {
       if (!(await isCurrent())) return;
+      // A session whose API address is untrusted is never replaced by retrying it; drop it so
+      // the next sync fetches a fresh one. Outside the lock, like a refetched session.
+      if (error instanceof JmapError && error.kind === 'untrusted-host') {
+        await store.remove([KEYS.session]);
+      }
       await failWith(previous, error);
     }
   }

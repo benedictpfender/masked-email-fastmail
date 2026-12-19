@@ -27,8 +27,8 @@ export function statusForError(error: unknown): { status: ConnectionStatus; erro
           status: 'sync-error',
           errorDetail:
             error.httpStatus === null
-              ? 'Fastmail didn’t respond'
-              : `Fastmail didn’t respond (HTTP ${error.httpStatus})`,
+              ? 'Fastmail returned an error'
+              : `Fastmail returned an error (HTTP ${error.httpStatus})`,
         };
       case 'bad-response':
         return { status: 'sync-error', errorDetail: 'Fastmail sent an unexpected response' };

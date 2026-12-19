@@ -61,12 +61,12 @@ function footerFor(status: ConnectionStatus, when: string | null, synced: string
         ? {
             kind: 'sync-error',
             text: 'Sync error · not synced yet',
-            tooltip: 'Couldn’t reach Fastmail. It retries by itself; click to retry now.',
+            tooltip: 'Couldn’t sync with Fastmail. It retries by itself; click to retry now.',
           }
         : {
             kind: 'sync-error',
             text: `Sync error · last synced ${when}`,
-            tooltip: `Couldn’t reach Fastmail. Showing the saved list from ${when}. It retries by itself; click to retry now.`,
+            tooltip: `Couldn’t sync with Fastmail. Showing the saved list from ${when}. It retries by itself; click to retry now.`,
           };
     case 'checking':
       return {

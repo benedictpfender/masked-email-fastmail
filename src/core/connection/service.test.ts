@@ -322,6 +322,22 @@ describe('sync', () => {
     });
   });
 
+  it('a sync failing on an untrusted API address removes the stored session', async () => {
+    const { store, client, service } = setup({ [KEYS.token]: TOKEN, [KEYS.session]: SESSION });
+    client.getMaskedEmails.mockRejectedValue(new JmapError('untrusted-host'));
+    await service.sync();
+    expect(await store.get(KEYS.connection)).toMatchObject({ status: 'sync-error' });
+    expect(await store.get(KEYS.session)).toBeUndefined();
+  });
+
+  it('a sync failing on a timeout keeps the stored session', async () => {
+    const { store, client, service } = setup({ [KEYS.token]: TOKEN, [KEYS.session]: SESSION });
+    client.getMaskedEmails.mockRejectedValue(new JmapError('timeout'));
+    await service.sync();
+    expect(await store.get(KEYS.connection)).toMatchObject({ status: 'sync-error' });
+    expect(await store.get(KEYS.session)).toEqual(SESSION);
+  });
+
   it('refetches the session once when the stored one gets unauthorized, then succeeds', async () => {
     const { store, client, service } = setup({ [KEYS.token]: TOKEN, [KEYS.session]: SESSION });
     client.getMaskedEmails.mockRejectedValueOnce(new JmapError('unauthorized', 401));

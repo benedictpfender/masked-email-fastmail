@@ -37,7 +37,21 @@ describe('statusForError', () => {
   it('maps server with the HTTP status', () => {
     expect(statusForError(new JmapError('server', 503))).toEqual({
       status: 'sync-error',
-      errorDetail: 'Fastmail didn’t respond (HTTP 503)',
+      errorDetail: 'Fastmail returned an error (HTTP 503)',
+    });
+  });
+
+  it('maps a 429 as an error Fastmail returned', () => {
+    expect(statusForError(new JmapError('server', 429))).toEqual({
+      status: 'sync-error',
+      errorDetail: 'Fastmail returned an error (HTTP 429)',
+    });
+  });
+
+  it('maps server without a status', () => {
+    expect(statusForError(new JmapError('server'))).toEqual({
+      status: 'sync-error',
+      errorDetail: 'Fastmail returned an error',
     });
   });
 

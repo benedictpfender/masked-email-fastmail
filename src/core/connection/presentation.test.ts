@@ -121,7 +121,7 @@ const rows: Row[] = [
     { status: 'sync-error', errorDetail: DETAIL, lastSyncedAt: NOW - 2 * HOUR },
     syncError(
       'Sync error · last synced 2 hours ago',
-      `Couldn’t reach Fastmail. Showing the saved list from 2 hours ago. ${RETRY_TIP}`,
+      `Couldn’t sync with Fastmail. Showing the saved list from 2 hours ago. ${RETRY_TIP}`,
       'Last synced 2 hours ago',
     ),
   ],
@@ -130,7 +130,7 @@ const rows: Row[] = [
     { status: 'sync-error', errorDetail: DETAIL, lastSyncedAt: NOW - DAY - HOUR },
     syncError(
       'Sync error · last synced yesterday',
-      `Couldn’t reach Fastmail. Showing the saved list from yesterday. ${RETRY_TIP}`,
+      `Couldn’t sync with Fastmail. Showing the saved list from yesterday. ${RETRY_TIP}`,
       'Last synced yesterday',
     ),
   ],
@@ -139,14 +139,18 @@ const rows: Row[] = [
     { status: 'sync-error', errorDetail: DETAIL, lastSyncedAt: Date.UTC(2025, 2, 12) },
     syncError(
       'Sync error · last synced 12 Mar 2025',
-      `Couldn’t reach Fastmail. Showing the saved list from 12 Mar 2025. ${RETRY_TIP}`,
+      `Couldn’t sync with Fastmail. Showing the saved list from 12 Mar 2025. ${RETRY_TIP}`,
       'Last synced 12 Mar 2025',
     ),
   ],
   [
     'sync error, never synced',
     { status: 'sync-error', errorDetail: DETAIL },
-    syncError('Sync error · not synced yet', `Couldn’t reach Fastmail. ${RETRY_TIP}`, NOT_SYNCED),
+    syncError(
+      'Sync error · not synced yet',
+      `Couldn’t sync with Fastmail. ${RETRY_TIP}`,
+      NOT_SYNCED,
+    ),
   ],
   [
     'sync error without a detail: no settings tooltip',
@@ -154,7 +158,7 @@ const rows: Row[] = [
     {
       ...syncError(
         'Sync error · not synced yet',
-        `Couldn’t reach Fastmail. ${RETRY_TIP}`,
+        `Couldn’t sync with Fastmail. ${RETRY_TIP}`,
         NOT_SYNCED,
       ),
       settings: { label: 'Couldn’t sync', tone: 'amber', tooltip: null, canRetry: true },

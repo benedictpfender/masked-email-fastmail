@@ -1273,3 +1273,7 @@ Opening the popup also starts a sync when any change is still pending, however f
 #### R188 · Ruling · Ship review · Active
 
 When the failure bar closes while keyboard focus is inside it, focus moves to the Settings gear, the one footer control present in every footer state. Any key press in the popup also restarts the bar's fade, like pointer movement (O76).
+
+#### R189 · Ruling · Ship review · Active
+
+The footer's sync error tooltip names no cause, because Settings' status is the only place a problem is described (handoff §9); Settings words an HTTP error Fastmail returned as "Fastmail returned an error (HTTP n)". A sync refused because of an untrusted API address drops the stored session, so the next retry fetches a fresh one.
