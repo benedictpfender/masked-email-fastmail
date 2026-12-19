@@ -1234,9 +1234,9 @@ Version 1 is listed for desktop Firefox only, so the manifest declares no Firefo
 
 The first AMO submission's listing material is written: privacy policy, summary, description, category, "requires payment" flag and reviewer notes. Still open are uploading the screenshots and the submission itself. The licence is decided (O75).
 
-#### O75 · Owner · Ship review · Active
+#### O75 · Owner · Ship review · Amended by O85
 
-The add-on is licensed under MIT, with the copyright held as "bljp", the same name as the git history's author.
+The add-on is licensed under MIT, with the copyright held under the owner's GitHub name, the same name as the git history's author.
 
 #### O76 · Owner · Ship review · Active
 
@@ -1250,9 +1250,9 @@ The source is published as a public GitHub repo, which is the AMO listing's home
 
 The documentation is a short README (what the add-on is, install, build from source, development, licence) and three concise documents for design, features and architecture, the last holding the measured Fastmail API and event-page facts; this index stays as the exact rules and their reasons. Once written, these documents replace the handoff as the spec, and a ruling that changes behaviour updates the matching document in the same commit.
 
-#### O79 · Owner · Ship review · Active
+#### O79 · Owner · Ship review · Amended by O84
 
-The history is rewritten once, just before the repo is published and after a backup: the prototype export leaves every commit, every author and committer email becomes the owner's GitHub noreply address with the name kept, and the co-author trailers are stripped. The repo is published from the owner's own GitHub account, under the owner's name.
+The history is rewritten just before the repo is published and after a backup: the prototype export leaves every commit, every author and committer becomes the owner's GitHub identity (name and noreply address), and the co-author trailers and local paths are stripped. The repo is published from the owner's own GitHub account, under the owner's name.
 
 #### R186 · Ruling · Ship review · Active
 
@@ -1365,3 +1365,11 @@ A section's Rules line names an open or parked gap only where the section states
 #### R196 · Ruling · Ship review · Active
 
 The architecture document may state a fact the coding agent's instructions also state when a maintainer needs it, but never copies their process or policy text, because the documents are for people and the instructions are for the agent.
+
+#### O84 · Owner · Ship review · Active
+
+Every commit's author and committer is the owner's GitHub identity, the same as the owner's global git setting, and the repository sets no identity of its own; a second rewrite replaces the handle the first one kept. The extension ID keeps its handle (O73), because it carries no name of the owner's. This amends O79.
+
+#### O85 · Owner · Ship review · Active
+
+The licence's copyright holder is the owner's GitHub name, the same as the commit author, so the repository carries one identity. This amends O75.

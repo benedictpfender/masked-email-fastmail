@@ -55,4 +55,4 @@ FIREFOX=/path/to/firefox python3 -I e2e/e2e_popup_list.py <work-dir> .output/fir
 
 ## Licence
 
-MIT, copyright bljp. See [LICENSE](LICENSE).
+MIT, copyright benedictpfender. See [LICENSE](LICENSE).
