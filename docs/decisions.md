@@ -1238,6 +1238,10 @@ The extension ID is `masked-email-fastmail@bljp`: the name-at-string form Mozill
 
 Version 1 is listed for desktop Firefox only, so the manifest declares no Firefox for Android support, because the popup has never run there and whether it gets the current site on Android is unverified. Android may follow in a later version after a run on a device; the extra lint warning about the Android minimum version is expected.
 
-#### P37 · Gap · Ship review · Open
+#### P37 · Gap · Ship review · Partly closed
 
-The first AMO submission still lacks its listing material: a privacy policy, a licence, the listing's summary, description, category and screenshots, the "requires payment" flag (Masked Email needs a paid Fastmail account) and reviewer notes. The owner decides the licence.
+The first AMO submission still lacks its listing material: a privacy policy, the listing's summary, description, category and screenshots, the "requires payment" flag (Masked Email needs a paid Fastmail account) and reviewer notes. The licence is decided (O75).
+
+#### O75 · Owner · Ship review · Active
+
+The add-on is licensed under MIT, with the copyright held as "bljp", the same name as the git history's author.
