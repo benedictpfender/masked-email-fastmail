@@ -57,7 +57,7 @@ export function createCreateService(deps: {
     if (outcome.kind !== 'created') return FAILED;
 
     // One flat locked section, with no request in it (R115). Clearing the token must leave
-    // no alias data behind (docs/architecture.md, Security), so the token check is inside it.
+    // no alias data behind (docs/architecture.md, Storage), so the token check is inside it.
     const alias = mergeCreated(args, outcome.fields);
     return lock.run(async (): Promise<CreateResult> => {
       if (!(await isCurrent())) return FAILED;

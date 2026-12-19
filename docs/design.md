@@ -88,7 +88,7 @@ A row of `--section-height`: the optional tile, the group name in semibold `--in
 
 The sort chip is a small `--chip-tint` chip of `--sort-chip-height` in a `--section-height` hit area, reading the sort and direction ("Last mail · newest", "Address · A–Z"). It sits on the first sorted group, never Just created, and opens the same funnel menu as the funnel button.
 
-Rules: O19, R22, R23, R41, R43, R55, R67
+Rules: O19, R22, R23, R41, R43, R55, R67, R192
 
 ## Search and funnel menu
 

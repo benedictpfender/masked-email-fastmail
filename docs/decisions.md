@@ -1304,7 +1304,7 @@ At a large minimum font size, text overflows the fixed-height rows and spills ov
 
 #### P41 · Gap · Ship review · Parked
 
-The popup is blank until every row is in the page, about a second at 5,000 aliases. Parked: not needed for v1 (ship review).
+The popup is blank until every row is in the page, about one and a half seconds (median) at 5,000 aliases, longer under load. Parked: not needed for v1 (ship review).
 
 #### P42 · Gap · Ship review · Parked
 
