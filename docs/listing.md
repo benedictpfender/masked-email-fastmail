@@ -8,8 +8,8 @@ The text to paste into the AMO submission. Rules: O72, O73, O74, O75, O77, O78, 
 - Add-on ID: `masked-email-fastmail@bljp`
 - Licence: MIT (custom text not needed; pick MIT)
 - Requires payment: yes (Masked Email needs a paid Fastmail account)
-- Homepage and support site: `<repo URL>`; support via `<repo URL>/issues`; no support email
-- Privacy policy: the text of `PRIVACY.md`, or `<repo URL>/blob/main/PRIVACY.md`
+- Homepage and support site: `https://github.com/benedictpfender/masked-email-fastmail`; support via `https://github.com/benedictpfender/masked-email-fastmail/issues`; no support email
+- Privacy policy: the text of `PRIVACY.md`, or `https://github.com/benedictpfender/masked-email-fastmail/blob/main/PRIVACY.md`
 - Platforms: desktop Firefox 140 or later; not Firefox for Android (O74)
 - Data collection (set in the manifest, O72): authentication information (the API token) and browsing activity (the site's domain, on create), both required
 
@@ -37,7 +37,7 @@ This extension is not made by or affiliated with Fastmail.
 
 **Privacy**
 
-Your token is stored only in this browser and sent only to Fastmail. The extension has no analytics and makes no other requests. Creating an alias sends Fastmail the current site's domain. Full policy: see the privacy policy link. The source is open (MIT): `<repo URL>`.
+Your token is stored only in this browser and sent only to Fastmail. The extension has no analytics and makes no other requests. Creating an alias sends Fastmail the current site's domain. Full policy: see the privacy policy link. The source is open (MIT): `https://github.com/benedictpfender/masked-email-fastmail`.
 
 ## Categories
 

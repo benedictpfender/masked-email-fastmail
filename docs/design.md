@@ -43,7 +43,7 @@ Rules: R48
 
 A field's boundary reaches 3:1 on white (`--faint`): the Create panel fields and the search field on hover do. The search field at rest and the Settings inputs use `--border-strong` and do not yet. Colour is never the only signal: states also differ by position, text or border.
 
-Rules: R14, R39, R60, R78, R133, P38
+Rules: R14, R39, R60, R78, R133, O80, P38
 
 ## Row
 
@@ -92,13 +92,13 @@ Rules: O19, R22, R23, R41, R43, R55, R67, R192
 
 ## Search and funnel menu
 
-The search field is `--search-height` high with `--radius-field`, a `--border-strong` border that darkens on hover and turns `--accent` with `--focus-glow` on focus. Left to right: search icon, the filter chip (round, `--accent-tint` fill, `--accent` text; its word while the field is empty, then only icon and ×), the input, a clear × while typing, a `/` key hint while empty and unfocused, a thin divider and the funnel button. The funnel button tints `--accent-tint` while the filter or sort is not the default. The filter chip's × is `--search-chip-x`, smaller than other small targets. Placeholders use `--text-faint`.
+The search field is `--search-height` high with `--radius-field`, a `--border-strong` border that darkens on hover and turns `--accent` with `--focus-glow` on focus. Left to right: search icon, the filter chip (round, `--accent-tint` fill, `--accent` text; its word while the field is empty, then only icon and ×), the input, a clear × while typing, a `/` key hint while empty and unfocused, a thin divider and the funnel button. The funnel button tints `--accent-tint` while the filter or sort is not the default. The filter chip's × is drawn at `--search-chip-x` inside a `--quiet-height` hit area (O81). Placeholders use `--text-faint`.
 
 Typing `:` at the start opens the command list under the field: an icon, a mono command name, a `--muted` description and a count per row; the selected row takes `--accent-tint`.
 
 The funnel menu is a popover of `--menu-width` with `--border-strong`, `--radius-row` and `--shadow-popover` (`--z-menu`). It has eight items in columns of check, icon, label and count: a Show heading with All, Active, Disabled; a divider; Deleted; a Sort by heading with Last mail, Created, Address; a divider; and a Reverse order item showing the current direction. Items are `--menu-item-height`; the highlighted item takes `--hover-surface`; the check is `--accent`. No filter is explained.
 
-Rules: O19, O22, R34, R61, R62, R65, R67, P39
+Rules: O19, O22, R34, R61, R62, R65, R67, O81
 
 ## Create bar and panel
 
@@ -168,7 +168,7 @@ Rules: O39, O68, O76, R84, R118, R125, R129, R133, R184
 ## Focus, contrast and targets
 
 - Every interactive element shows `--focus-ring` at `--focus-offset`; the row's copy target draws it around the whole card, inset; fields show focus through an `--accent` border and `--focus-glow`; the Create button uses `--ink`.
-- Hit sizes: `--icon-button` for icon buttons, `--quiet-height` for quiet text buttons and small ×, `--search-button` for the funnel and the search clear ×, `--kbd-size` for the `/` hint, `--section-height` around the sort chip, `--menu-item-height` and `--command-height` for list items. The filter chip's × (`--search-chip-x`) is below the small-target size.
+- Hit sizes: `--icon-button` for icon buttons, `--quiet-height` for quiet text buttons, small × and the filter chip's ×, `--search-button` for the funnel and the search clear ×, `--kbd-size` for the `/` hint, `--section-height` around the sort chip, `--menu-item-height` and `--command-height` for list items.
 - Contrast: `--ink`, `--ink-2`, `--muted` and `--text-faint` meet AA on white; on grey cards `--muted` replaces `--text-faint`. White text on the tile palette, on `--accent` and the suffix at `--on-accent-address` meet at least 4.5:1.
 
-Rules: R55, R60, R62, R78, P39
+Rules: R55, R60, R62, R78, O81

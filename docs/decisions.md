@@ -1232,7 +1232,7 @@ Version 1 is listed for desktop Firefox only, so the manifest declares no Firefo
 
 #### P37 · Gap · Ship review · Partly closed
 
-The first AMO submission's listing material is written: privacy policy, summary, description, category, "requires payment" flag and reviewer notes. Still open are the screenshots' upload and the homepage and support URL, which wait for the publish (O79). The licence is decided (O75).
+The first AMO submission's listing material is written: privacy policy, summary, description, category, "requires payment" flag and reviewer notes. Still open are uploading the screenshots and the submission itself. The licence is decided (O75).
 
 #### O75 · Owner · Ship review · Active
 
@@ -1290,13 +1290,13 @@ A 403 from Fastmail, like a 401, counts as a rejected token, because a token wit
 
 A request Fastmail redirects to another origin loses its token, because the browser's default redirect handling is kept.
 
-#### P38 · Gap · Ship review · Open
+#### P38 · Gap · Ship review · Parked
 
-The search field's and Settings' input borders at rest fall short of the 3:1 contrast the design requires for field boundaries. Open: the owner decides whether they darken.
+The search field's and Settings' input borders at rest fall short of the 3:1 contrast the design requires for field boundaries. The owner parked it until after the first release (O80).
 
-#### P39 · Gap · Ship review · Open
+#### P39 · Gap · Ship review · Closed
 
-The filter chip's × is smaller than the small-target size. Open: the owner decides whether it grows.
+The filter chip's × was smaller than the small-target size; it now has a hit area of that size, resolved by O81.
 
 #### P40 · Gap · Ship review · Parked
 
@@ -1341,3 +1341,15 @@ A sync started from the Token error footer shows a red "Syncing…" beside it fo
 #### P50 · Gap · Ship review · Parked
 
 Settings keeps the previous account address beside Invalid token when a token is rejected. Parked: not needed for v1 (ship review).
+
+#### O80 · Owner · Ship review · Active
+
+The search field's and Settings' lighter resting borders ship in the first release. P38 is parked until after it.
+
+#### O81 · Owner · Ship review · Active
+
+The filter chip's × gets a hit area of the small-target size other small buttons use, with the visible × unchanged. This closes P39.
+
+#### O82 · Owner · Ship review · Active
+
+The first AMO upload is version 0.1.0, not 1.0, because the add-on has not yet been run against live Fastmail beyond the spike and known gaps are parked.

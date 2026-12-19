@@ -63,14 +63,26 @@
   display: flex;
 }
 
+/* The button is the small-target size (O81); the negative margin keeps its margin box, and so the
+   chip's layout, at --search-chip-x, and the ::before circle draws the unchanged round hover. */
 .search-field__chip-clear {
-  width: var(--search-chip-x);
-  height: var(--search-chip-x);
-  border-radius: 50%;
+  position: relative;
+  isolation: isolate;
+  width: var(--quiet-height);
+  height: var(--quiet-height);
+  margin: calc((var(--search-chip-x) - var(--quiet-height)) / 2);
   color: var(--accent);
 }
 
-.search-field__chip-clear:hover {
+.search-field__chip-clear::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: calc((var(--quiet-height) - var(--search-chip-x)) / 2);
+  border-radius: 50%;
+}
+
+.search-field__chip-clear:hover::before {
   background: var(--accent-tint-hover);
 }
 
