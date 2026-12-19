@@ -19,8 +19,10 @@
   --surface: #ffffff;
   --surface-grey: #f8f9fa; /* disabled and deleted rows */
   --surface-grey-2: #f5f6f8; /* Settings page background */
-  --tile-icon-surface: var(--surface); /* a saved site icon sits on white */
-  --tile-icon-muted-opacity: 0.45; /* a saved icon of a disabled or deleted alias */
+  --tile-icon-surface: var(
+    --surface
+  ); /* a saved site icon fills the tile on white (docs/design.md, Site tile) */
+  --tile-icon-muted-opacity: 0.45; /* a saved icon of a disabled or deleted alias: greyscale at this opacity, a decorative mark needs no text contrast (docs/design.md, Site tile) */
   --tile-muted-surface: #e9ecef; /* tile of a disabled, deleted or no-site alias; --muted letter gives 5.06:1 */
   --badge-surface: #eceef1;
   --disabled-surface: #e6e9ed; /* greyed Create button; --muted text gives 4.9:1 */

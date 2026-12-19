@@ -27,7 +27,8 @@ creates a throwaway CA that exists only in <work-dir> and is trusted only in thi
 
 The real popup is driven by the helpers in lib.py (frame script plus a Sandbox over the popup window).
 Every mouse path uses real pointer input: Marionette pointer actions in chrome context (offset by the
-popup's browser element); never element.click(). Typing and Enter inside the popup are real key events from an
+popup's browser element); never element.click(), which skips the pointer events the popup reacts to
+(focus, hover, the press Firefox sends after a pointer press) and so hides real-mouse bugs. Typing and Enter inside the popup are real key events from an
 nsITextInputProcessor.
 """
 import json, os, sys, time
@@ -223,7 +224,7 @@ def main():
         wait_for(lambda: line_state() == "running")
         focused = ev(f"return document.activeElement === document.querySelector({json.dumps(R('q-on') + ' .undo-bar__button')});")
         playing = line_state()
-        check("2 delete: after a pointer Delete (focus moved to Undo from code) with the pointer away, the 2 px line runs (R-I)",
+        check("2 delete: after a pointer Delete (focus moved to Undo from code) with the pointer away, the 2 px line runs",
               playing == "running" and focused and has_undo_bar("q-on"), (playing, f"focus on Undo: {focused}"))
         phover(R("q-on") + " .undo-bar__text")
         wait_for(lambda: line_state() == "paused")
@@ -274,7 +275,7 @@ def main():
     run("undo-expiry", undo_expires)
 
     def undo_keyboard():
-        # A keyboard Delete leaves focus on Undo and that keyboard focus holds the line (R-I).
+        # A keyboard Delete leaves focus on Undo and that keyboard focus holds the line.
         fresh()
         expand("q-none")
         focus(R("q-none") + ' [aria-label="Delete alias"]')
