@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Create and manage Fastmail Masked Email aliases from the Firefox toolbar.",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "wxt -b firefox",

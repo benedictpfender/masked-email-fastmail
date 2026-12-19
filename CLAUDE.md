@@ -36,8 +36,8 @@ pnpm format           # oxfmt (Prettier-compatible) writes in place
 pnpm test             # Vitest (core unit tests, Node; what `pnpm check` runs)
 pnpm test:ui          # Vitest browser mode in headless Playwright Firefox (UI tests); the git pre-push hook runs it
 pnpm browsers:install # one-time download of Playwright's Firefox (about 294 MB, outside the pnpm age gate); run it before `test:ui` and before a push
-pnpm lint:ext         # web-ext lint on the build (two innerHTML warnings come from React DOM)
-pnpm zip              # extension zip plus sources zip for AMO review
+pnpm lint:ext         # web-ext lint on the build (three warnings expected: two innerHTML from React DOM, one Android minimum version while v1 is desktop only, O74)
+pnpm zip              # extension zip plus sources zip for AMO review (the sources zip holds only the allowlist in wxt.config.ts)
 ```
 
 UI tests are `*.browser.test.tsx` beside the code. They cannot reproduce real pointer sequences, the real popup or the real Esc (R99); those stay with the real-popup Marionette e2e (`e2e/`) and the owner's hand checks. A dependency a UI test imports for the first time may need adding to `optimizeDeps.include` of the `ui` project in `vitest.config.ts`, otherwise the first `pnpm test:ui` can fail once with a Vite "dependency optimized ... reloading" notice.

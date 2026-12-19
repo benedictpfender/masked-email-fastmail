@@ -1277,3 +1277,7 @@ When the failure bar closes while keyboard focus is inside it, focus moves to th
 #### R189 · Ruling · Ship review · Active
 
 The footer's sync error tooltip names no cause, because Settings' status is the only place a problem is described (handoff §9); Settings words an HTTP error Fastmail returned as "Fastmail returned an error (HTTP n)". A sync refused because of an untrusted API address drops the stored session, so the next retry fetches a fresh one.
+
+#### R190 · Ruling · Ship review · Active
+
+The sources zip holds only an allowlist of the files a reviewer needs to rebuild the add-on, so untracked or local files can never ship.

@@ -20,7 +20,20 @@ export default defineConfig({
   }),
   // Bundles are minified so the popup opens fast; `npm run zip` also produces the
   // sources zip AMO reviewers need (handoff §20 "Add-on review").
-  zip: { sourcesRoot: '.', excludeSources: ['design/**', 'spikes/**', 'e2e/**'] },
+  zip: {
+    sourcesRoot: '.',
+    includeSources: [
+      'src/**',
+      'public/**',
+      'package.json',
+      'pnpm-lock.yaml',
+      'pnpm-workspace.yaml',
+      'tsconfig.json',
+      'wxt.config.ts',
+      'README.md',
+      'LICENSE',
+    ],
+  },
   manifest: {
     name: 'Masked Email for Fastmail',
     description: 'Create and manage Fastmail Masked Email aliases for the site you are on.',
@@ -34,17 +47,14 @@ export default defineConfig({
     },
     browser_specific_settings: {
       gecko: {
-        // PLACEHOLDER: the ID is permanent once published (storage and updates depend on it).
-        id: 'masked-email@placeholder.invalid',
+        id: 'masked-email-fastmail@bljp',
         // 140 is the first Firefox with built-in data-collection consent.
         strict_min_version: '140.0',
-        // PROVISIONAL, see spikes/REPORT.md: the token and alias list leave the browser (to Fastmail).
+        // O72: the token and the visited site's domain are sent to Fastmail.
         data_collection_permissions: {
-          required: ['authenticationInfo', 'personallyIdentifyingInfo'],
+          required: ['authenticationInfo', 'browsingActivity'],
         },
       },
-      // Built-in data-collection consent needs Firefox for Android 142.
-      gecko_android: { strict_min_version: '142.0' },
     },
   },
 });
