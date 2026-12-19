@@ -54,7 +54,7 @@ States:
 
 - Enabled: white card.
 - Disabled: `--surface-grey` card, address and note in `--muted`, grey tile.
-- Deleted: grey card, no switch; a grey Deleted badge (`--badge-surface`) takes its place.
+- Deleted: grey card, no switch; a grey Deleted badge (`--badge-surface`) takes its place and may be wider than the switch, so a deleted address truncates sooner; the copy target's tooltip holds the full address.
 - Just created: `--success-surface` card with `--success-border`, kept when expanded.
 - Copied: a green semibold "✓ Copied" replaces the note text on the second line; a red "Couldn’t copy" on failure.
 - Pending: the change shows at once, with no spinner.

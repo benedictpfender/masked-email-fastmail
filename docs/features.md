@@ -42,7 +42,7 @@ An expanded row (one at a time) adds: the editable note, the alias's own host wi
 
 ### Relative time
 
-Words are used on expanded lines, tooltips and the footer, lower-cased after "Last mail", "Created" and "Synced": "Just now" under a minute, "12 min ago", "3 hours ago" ("1 hour ago"), "Yesterday" (1 day), "2 days ago", "3 weeks ago" (7 to 29 days), then the date, "12 Mar 2025", from 30 days. Boundaries are elapsed time, not calendar days, and a future time reads as now.
+Words are used on expanded lines, tooltips and the footer, lower-cased after "Last mail", "Created" and "Synced": "Just now" under a minute, "12 min ago", "3 hours ago" ("1 hour ago"), "Yesterday" (1 day), "2 days ago", "3 weeks ago" (7 to 29 days), then the date, "12 Mar 2025", from 30 days. Boundaries are elapsed time, not calendar days, and a future time reads as now. Exact-date tooltips (on the "Last mail" and "Created" lines and the row's age) add the time, "12 Mar 2025, 14:05": day, three-letter month, year and 24-hour time.
 
 ## Search, filter and sort
 
@@ -65,7 +65,7 @@ One menu with Show (All, Active, Disabled, each with a count), Deleted with its 
 ### Sort
 
 - Last mail orders by the last mail, never-mailed aliases always last in both directions; ties go to the newest created, then the address. Created orders by creation time (an unreadable time counts as the oldest), ties by address. Address orders by address, ignoring case and accents, numbers in numeric order. Reverse order flips only the main key.
-- Directions are "Newest first"/"Oldest first" (Last mail, Created) and "A–Z"/"Z–A" (Address). The chip reads "Last mail · newest" or "Address · A–Z", with a tooltip such as "Sorted by last mail, newest first. Click to change." ("Sorted by date created, newest first. Click to change." for Created); the chip's accessible name is its visible text
+- Directions are "Newest first"/"Oldest first" (Last mail, Created) and "A–Z"/"Z–A" (Address). The chip reads "Last mail · newest" or "Address · A–Z", with a tooltip such as "Sorted by last mail, newest first. Click to change." ("Sorted by date created, newest first. Click to change." for Created); the chip's accessible name is its visible text.
 - Choosing a sort, even the current one, resets the direction to its default. Sort and direction persist across opens; a stored sort with an invalid field falls back to the default as a whole.
 
 ### View changes
