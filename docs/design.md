@@ -1,10 +1,10 @@
 # Design
 
-How the popup looks: its size, layout, type, colour, components, motion and focus. What it does is in `features.md`, how it is built in `architecture.md`. Values live only in `src/ui/styles/tokens.css`; this document names tokens and states a number only where a decision fixes it. The look is light only.
+How the popup looks: its size, layout, type, colour, components, motion and focus. What it does is in `features.md`, how it is built in `architecture.md`. Values live only in `src/ui/styles/tokens.css`; this document names tokens and states a number only where the number itself is the rule. Known gaps are in `gaps.md`. The look is light only.
 
 ## Popup layout
 
-The popup is 440 px wide (O70) on a white surface, with a fixed height (`--popup-height`). It is one column; only the list scrolls. Top to bottom:
+The popup is 440 px wide on a white surface, so a typical address of about 33 characters shows in full (a longer one ends in an ellipsis), and has a fixed height (`--popup-height`). It is one column; only the list scrolls. Top to bottom:
 
 1. Create bar: the split button, its options panel opening in flow below it and pushing the rest down.
 2. Header: the search field, fixed above the list.
@@ -16,8 +16,6 @@ The funnel menu and the command list are popovers above the header and list. Set
 
 Groups, in order: Just created (one pinned alias), the current site's group, then Other aliases (All aliases when the page has no site). While a search is set, one flat Results group replaces them. Site and Other collapse. A group with nothing to show has an empty text in `--text-small` and `--text-faint`.
 
-Rules: O70, R22, R23, R25, R30, R41, R42, R69, R129
-
 ## Typography
 
 Inter is the UI face and JetBrains Mono the address face (`--font-ui`, `--font-mono`). Both are bundled, latin subset, variable weight, with no network request.
@@ -26,9 +24,7 @@ Inter is the UI face and JetBrains Mono the address face (`--font-ui`, `--font-m
 - Body, inputs, menu items, notes: `--text-body`. Buttons: `--text-button`, semibold.
 - Secondary lines, section titles, counts, helper text: `--text-small`. Badges, counters, menu headings: `--text-badge`.
 - Tile letters: bold, `--text-body` in a row and `--text-tile-small` in a section header.
-- A search match is highlighted with `--warning-match`, in the note only.
-
-Rules: R48
+- A search match is highlighted with `--warning-match`, in the note only. Every occurrence is marked; when lower-casing changes the text's length nothing is, because no highlight beats a wrong one.
 
 ## Colour and spacing
 
@@ -41,9 +37,7 @@ Rules: R48
 - Warning: `--warning-text`, `--warning-icon`, `--warning-dot` for validation and sync error; `--warning-field-border` and `--warning-field-surface` for an invalid field; `--warning-highlight` for the delete question's Last mail line.
 - Shape: `--radius-row` cards and popovers, `--radius-field` and `--radius-field-small` fields, `--radius-chip` round chips, `--radius-tile` and `--radius-tile-small` tiles, `--radius-quiet` quiet buttons.
 
-A field's boundary reaches 3:1 on white (`--faint`): the Create panel fields and the search field on hover do. The search field at rest and the Settings inputs use `--border-strong` and do not yet. Colour is never the only signal: states also differ by position, text or border.
-
-Rules: R14, R39, R60, R78, R133, O80, P38
+A field's boundary reaches 3:1 on white (`--faint`): the Create panel fields and the search field on hover do. The search field at rest and the Settings inputs use `--border-strong` and do not yet (see `gaps.md`). Colour is never the only signal: states also differ by position, text or border. Icons are drawn in the style of the project's own set; there is no icon library.
 
 ## Row
 
@@ -72,15 +66,11 @@ Expanded (a `--border` divider; the card border turns `--border-strong`): detail
 
 Delete question: for an alias that has received mail, the "Last mail …" line takes `--warning-highlight` fill and `--warning-text` semibold, and the footer becomes a dark grey Cancel and a red Delete anyway (delete icon). No extra visible text appears.
 
-Rules: O20, O67, R32, R33, R57, R58, R59, R60, R90, R125, R129, R183
-
 ## Site tile
 
 A square of `--tile` in a row and `--tile-small` in a section header, with `--radius-tile` and `--radius-tile-small`. By default it shows the site's first letter in white on a colour picked by hashing the site key from a fixed eight-colour palette without red. Disabled, deleted and no-site aliases use `--tile-muted-surface` with a `--muted` letter; a no-site alias shows "@" and never an icon.
 
 A saved site icon fills the whole tile, clipped to its radius, on `--tile-icon-surface`. On a disabled or deleted row it is greyscale at `--tile-icon-muted-opacity` on the grey surface. An icon that fails to decode falls back to the letter; a row never paints its letter and then swaps to the icon.
-
-Rules: O48, O50, R28, R38, R39, R40, R141
 
 ## Section header
 
@@ -88,17 +78,13 @@ A row of `--section-height`: the optional tile, the group name in semibold `--in
 
 The sort chip is a small `--chip-tint` chip of `--sort-chip-height` in a `--section-height` hit area, reading the sort and direction ("Last mail · newest", "Address · A–Z"). It sits on the first sorted group, never Just created, and opens the same funnel menu as the funnel button.
 
-Rules: O19, R22, R23, R41, R43, R55, R67, R192
-
 ## Search and funnel menu
 
-The search field is `--search-height` high with `--radius-field`, a `--border-strong` border that darkens on hover and turns `--accent` with `--focus-glow` on focus. Left to right: search icon, the filter chip (round, `--accent-tint` fill, `--accent` text; its word while the field is empty, then only icon and ×), the input, a clear × while typing, a `/` key hint while empty and unfocused, a thin divider and the funnel button. The funnel button tints `--accent-tint` while the filter or sort is not the default. The filter chip's × is drawn at `--search-chip-x` inside a `--quiet-height` hit area (O81). Placeholders use `--text-faint`.
+The search field is `--search-height` high with `--radius-field`, a `--border-strong` border that darkens on hover and turns `--accent` with `--focus-glow` on focus. Left to right: search icon, the filter chip (round, `--accent-tint` fill, `--accent` text; its word while the field is empty, then only icon and ×), the input, a clear × while typing, a `/` key hint while empty and unfocused, a thin divider and the funnel button. The funnel button tints `--accent-tint` while the filter or sort is not the default. The filter chip's × is drawn at `--search-chip-x` inside a `--quiet-height` hit area. Placeholders use `--text-faint`.
 
 Typing `:` at the start opens the command list under the field: an icon, a mono command name, a `--muted` description and a count per row; the selected row takes `--accent-tint`.
 
 The funnel menu is a popover of `--menu-width` with `--border-strong`, `--radius-row` and `--shadow-popover` (`--z-menu`). It has eight items in columns of check, icon, label and count: a Show heading with All, Active, Disabled; a divider; Deleted; a Sort by heading with Last mail, Created, Address; a divider; and a Reverse order item showing the current direction. Items are `--menu-item-height`; the highlighted item takes `--hover-surface`; the check is `--accent`. No filter is explained.
-
-Rules: O19, O22, R34, R61, R62, R65, R67, O81
 
 ## Create bar and panel
 
@@ -107,13 +93,11 @@ The create bar is a split button of `--create-height` in `--accent` with white t
 - Busy: a spinner and "Creating…", then a check and "Copied" (or "Created" if the copy failed); presses are ignored meanwhile.
 - Disabled: `--disabled-surface`, `--muted` text, a `--disabled-divider` line. Only token problems grey the chevron; an invalid option greys the main part only.
 
-The panel hangs from the button (squared top corners, `--border-strong`, `--create-panel-padding`) with three lines, each an icon and dashed-underlined text: the address (prefix in mono, then the `--text-faint` suffix), the note, the linked domain with a × to clear it. A line becomes a bordered field of `--field-height` with all text selected; both modes share one box. A field's border is `--faint`, `--muted` on hover, `--accent` with `--focus-glow` on focus. While a create runs the lines and the × ignore presses.
+The panel hangs from the button (squared top corners, `--border-strong`, `--create-panel-padding`) with three lines, each an icon and dashed-underlined text: the address (prefix in mono, then the `--text-faint` suffix), the note, the linked domain with a × to clear it. A line becomes a bordered field of `--field-height` (the same height as the text line) with all text selected; both modes share one box, and a validation line adds height under its own line. A field's border is `--faint`, `--muted` on hover, `--accent` with `--focus-glow` on focus. While a create runs the lines and the × ignore presses.
 
 Validation turns the field amber with one `--warning-text` line under it; a trimmed URL gets a `--muted` line. Placeholders read "Add a note" and "Fastmail picks the address".
 
 A failed create adds a red footer attached under the button (`--danger-surface`, `--danger-border`, least height `--create-failure-height`): "Couldn’t create the alias. Try again." It has no button and fades out.
-
-Rules: O24, O27, R72, R73, R76, R77, R78, R84, R86, R87, R90
 
 ## Failure strip and failure bar
 
@@ -121,13 +105,9 @@ Failure strip: the bottom edge of a failed row's card in `--danger-surface` with
 
 Failure bar: a row of least height `--failure-bar-height` in the same danger colours with a `--danger-border` top line. One line button holds a warning icon, the failure text ("Couldn’t disable github.x7p2q" or "N changes didn’t save") and a quiet "Show" button with an eye icon; a separate × button sits beside it. Hover tints with `--danger-hover`.
 
-Rules: O76, R123, R124, R177, R178
-
 ## Undo bar
 
-The Undo bar replaces the content of a deleted row's card, in `--surface-grey-2` with a `--border-strong` border, as tall as the collapsed card. It shows an icon, "`address` deleted" (address in mono) and a blue Undo button with an undo icon that tints `--accent-tint`. A line of `--undo-line-height` along the bottom in `--faint` shrinks over the undo window and pauses while the bar is hovered or keyboard focus is inside it.
-
-Rules: O39, R109, R118, R119
+The Undo bar replaces the content of a deleted row's card, in `--surface-grey-2` with a `--border-strong` border, as tall as the collapsed card less its borders, so the list does not jump. It shows an icon, "`address` deleted" (address in mono) and a blue Undo button with an undo icon that tints `--accent-tint`. A line of `--undo-line-height` along the bottom in `--faint` shrinks over the undo window and pauses while the bar is hovered or keyboard focus is inside it.
 
 ## Footer
 
@@ -139,17 +119,16 @@ One row of `--footer-height` with a top `--border`, in `--muted` at `--text-smal
 - Sync error: `--warning-icon` icon, `--warning-text` medium text, "Sync error · last synced 2 hours ago".
 - Token error: the row turns `--danger-surface` with a `--danger-border` top line; the icon button and a red "Token error" link are `--danger`.
 
-Rules: O68, R3, R10, R184, R189
-
 ## Settings
 
-Settings replaces the list on `--surface-grey-2`. A header of `--settings-header-height` holds a back arrow and the title; below it one `--surface` card of four rows (Account, Token, Status, Domain) of `--settings-row-height` with a label column of `--settings-label-width`. Under the card a four-step "How to set up" list; at the bottom a footer of `--footer-height` with the same sync button as the list footer, in neutral grey text whatever went wrong.
+Settings replaces the list on `--surface-grey-2`. A header of `--settings-header-height` holds a back arrow and the title; below it one `--surface` card of four rows (Account, Token, Status, Domain) of `--settings-row-height` with a label column of `--settings-label-width`. Under the card a four-step "How to set up" list; at the bottom a footer of `--footer-height` with the same sync button as the list footer (it spins and turns green likewise), in neutral grey text whatever went wrong because the status row names the problem. It does nothing while no token is set up or one is being checked.
 
 - Token: an open field with show or hide and clear controls; once submitted, dots with a ×. A rejected token's dots are `--danger`; the field border stays.
+
+Settings takes colours, radii and the gutter from tokens; its gaps, paddings, margins and borders are literal pixels.
+
 - Status: a dot of `--status-dot` and text: Connected (`--success-switch`), Checking token… and Not set up (`--faint`), Couldn’t sync (`--warning-dot`, with a Retry that tints `--warning-highlight`), Invalid token and No Masked Email permissions (`--danger`).
 - Domain: dashed-underlined text that becomes a field with all text selected.
-
-Rules: O11, O12, O69, R14, R185
 
 ## Motion
 
@@ -163,12 +142,8 @@ Transitions of the switch, borders, chevrons and chips take `--t-quick`. Animati
 
 Under `prefers-reduced-motion` transitions are instant, the sync icon does not spin, and each fade becomes a short delay and a blink at the same end (`--t-row-fade-reduced` after `--t-row-fade-delay`, `--t-failure-bar-reduced` after `--t-failure-bar`, `--t-create-failure-reduced` after `--t-create-failure-delay`). The Undo line is hidden but the 6 s window still expires the bar.
 
-Rules: O39, O68, O76, R84, R118, R125, R129, R133, R184
-
 ## Focus, contrast and targets
 
 - Every interactive element shows `--focus-ring` at `--focus-offset`; the row's copy target draws it around the whole card, inset; fields show focus through an `--accent` border and `--focus-glow`; the Create button uses `--ink`.
 - Hit sizes: `--icon-button` for icon buttons, `--quiet-height` for quiet text buttons, small × and the filter chip's ×, `--search-button` for the funnel and the search clear ×, `--section-height` around the sort chip, `--menu-item-height` and `--command-height` for list items.
 - Contrast: `--ink`, `--ink-2`, `--muted` and `--text-faint` meet AA on white; on grey cards `--muted` replaces `--text-faint`. White text on the tile palette, on `--accent` and the suffix at `--on-accent-address` meet at least 4.5:1.
-
-Rules: R55, R60, R62, R78, O81
