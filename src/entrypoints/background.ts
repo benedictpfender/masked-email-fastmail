@@ -5,7 +5,7 @@ import { rasteriseIcon } from '../shell/extension/rasterise';
 import { createExtensionStore } from '../shell/extension/storage';
 
 // Event page (MV3, non-persistent). Treat as stateless: it is suspended when idle and
-// loses memory, so everything that matters lives in storage (handoff §19).
+// loses memory, so everything that matters lives in storage (docs/architecture.md, Event page).
 // All listeners must be registered synchronously at the top level of main().
 // Do not log in this file or in the messaging code: messages may carry the token.
 export default defineBackground({

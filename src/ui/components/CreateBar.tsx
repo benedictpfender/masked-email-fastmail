@@ -88,7 +88,7 @@ function MainLabel({
 }
 
 /**
- * The Create split button, its options panel and the failure footer (handoff §5.2, R72–R78, R83–R87).
+ * The Create split button, its options panel and the failure footer (docs/features.md, Creating an alias; docs/design.md, Create bar and panel; R72–R78, R83–R87).
  * Fully controlled: the model owns every value and decides what each press does (see the
  * create machine's `transition`).
  */

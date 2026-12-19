@@ -9,7 +9,7 @@ import {
 import { NoteIcon } from '../icons';
 import './RowNote.css';
 
-/** The counter appears from this many characters (handoff §5.1). */
+/** The counter appears from this many characters (docs/features.md, Row actions). */
 const COUNTER_FROM = 180;
 const LIMIT_HINT = `Notes can be up to ${MAX_NOTE} characters`;
 
@@ -25,7 +25,7 @@ interface RowNoteProps {
 }
 
 /**
- * The note of an expanded row (handoff §5.1, R111): a dashed-underline button that becomes a 30 px
+ * The note of an expanded row (docs/features.md, Row actions, R111): a dashed-underline button that becomes a 30 px
  * field. Not `EditableLine`, which cannot tell Esc (cancel) from Enter (save) and is the Create
  * panel's 34 px box. Enter and blur save, Esc cancels; Enter and Esc return focus to the button.
  */

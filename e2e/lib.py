@@ -166,7 +166,7 @@ def enter_token():
     js("document.querySelector('.settings__title').setAttribute('tabindex','-1'); document.querySelector('.settings__title').focus();")
 
 # ---------------------------------------------------------------- chrome context (the real action popup)
-# How the real popup is driven (spike result, see spikes/REPORT.md section 5): the action is triggered from
+# How the real popup is driven (spike result, see docs/architecture.md, Tests, How the e2e drives the real popup): the action is triggered from
 # chrome context; the popup's <browser> then gets a frame script that evaluates code in a Sandbox over the
 # popup window (eval and new Function are blocked by the page CSP).
 FRAME_SCRIPT = r"""
@@ -294,7 +294,7 @@ def storage_get_ui(key):
                       if T is Popup else json.dumps(storage_get(key)))
 
 # ---------------------------------------------------------------- the fake Fastmail
-# How it is reached (spike result, see spikes/REPORT.md section 6):
+# How it is reached (spike result, see docs/architecture.md, Tests, How the e2e reaches a fake Fastmail):
 #   - openssl (CLI) makes a throwaway CA and a leaf certificate for api.fastmail.com inside <work-dir>/certs;
 #   - the profile sets network.dns.localDomains=api.fastmail.com (resolves to 127.0.0.1) and
 #     network.socket.forcePort="443=<port>" (https://api.fastmail.com/ goes to the fake's port);

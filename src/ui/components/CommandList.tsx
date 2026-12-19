@@ -24,7 +24,7 @@ interface CommandListProps {
 }
 
 /**
- * The `:` command list (handoff §5.3, §11). Focus stays in the input, so the options are not
+ * The `:` command list (docs/features.md, Search). Focus stays in the input, so the options are not
  * focusable: the input points at the highlighted one through `aria-activedescendant`.
  */
 export function CommandList({ id, label, options, highlighted, onAccept }: CommandListProps) {

@@ -5,7 +5,7 @@ session check runs), and drives the Create bar in the real toolbar popup on a ta
 github.com. The background talks to a local HTTPS server that stands in for api.fastmail.com:
 the extension's host check is untouched and the shipped extension has no test hook.
 
-The fake (lib.Fake; how it is reached is described in lib.py, spikes/REPORT.md section 6) records every
+The fake (lib.Fake; how it is reached is described in lib.py, docs/architecture.md, Tests) records every
 create request body, and its answer is switchable per check (created, notCreated, HTTP 500, a hang, a
 delayed get, a 401).
 

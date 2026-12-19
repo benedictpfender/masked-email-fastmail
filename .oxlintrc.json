@@ -22,7 +22,7 @@
     "typescript/consistent-return": "off",
     "react/exhaustive-effect-dependencies": "off"
   },
-  "ignorePatterns": [".output/**", ".wxt/**", "design/**", "spikes/**", "e2e/**"],
+  "ignorePatterns": [".output/**", ".wxt/**", "e2e/**"],
   "overrides": [
     {
       "files": ["**/*.test.ts", "**/*.test.tsx"],

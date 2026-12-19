@@ -86,7 +86,7 @@
   letter-spacing: var(--dots-spacing);
 }
 
-/* A rejected token stays as dots until cleared; the red marks the token as the problem (§9). */
+/* A rejected token stays as dots until cleared; the red marks the token as the problem (docs/features.md, Settings). */
 .settings__dots--error {
   color: var(--danger);
 }

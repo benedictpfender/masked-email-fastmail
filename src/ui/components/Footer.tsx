@@ -25,7 +25,7 @@ const ANNOUNCEMENTS: Record<FooterKind, string> = {
 };
 
 /**
- * Footer, handoff §5.5.
+ * Footer, docs/features.md, The footer.
  *
  * The sync button is always the first button of the same group, so keyboard focus stays on it
  * across ok, syncing and error states. Announcements live in two persistent hidden regions outside the

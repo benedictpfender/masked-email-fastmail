@@ -1,14 +1,14 @@
 /*
- * Design tokens, handoff §10. Light theme only: dark theme is an open design item (§20).
- * Contrast fixes from §12.2 are applied here: --faint is for non-text only;
- * text that the prototype set in #8A929C uses --text-faint instead.
+ * Design tokens, docs/design.md. Light theme only: there is no dark theme.
+ * Contrast (docs/design.md, Focus, contrast and targets): --faint is for non-text only;
+ * faint text uses --text-faint.
  */
 :root {
   /* Text and icons */
   --ink: #14171c;
   --ink-2: #3a414a;
   --muted: #5b6470;
-  --text-faint: #6b7480; /* ≈4.6:1 on white; replaces #8A929C for text (§12.2) */
+  --text-faint: #6b7480; /* ≈4.6:1 on white; for text */
   --faint: #8a929c; /* non-text only: dashed underlines, decorative marks */
 
   /* Lines */
@@ -104,9 +104,9 @@
   --create-line-icon-gap: 8px; /* between a panel line's icon and its text */
   --create-failure-height: 30px;
   --footer-height: 36px;
-  --failure-bar-height: 30px; /* the least height of the failure bar above the footer (§7) */
-  --row-field-height: 30px; /* the row note field, and the least height of an expanded row's footer (§5.1) */
-  --undo-line-height: 2px; /* the line along the bottom of the Undo bar (§5.1) */
+  --failure-bar-height: 30px; /* the least height of the failure bar above the footer (docs/features.md, The failure bar) */
+  --row-field-height: 30px; /* the row note field, and the least height of an expanded row's footer (docs/design.md, Row) */
+  --undo-line-height: 2px; /* the line along the bottom of the Undo bar (docs/design.md, Undo bar) */
   --highlight-pad-y: 3px; /* padding of a highlighted detail line; a negative margin of the same size keeps it in place */
   --highlight-pad-x: 6px;
   --menu-item-height: 30px;

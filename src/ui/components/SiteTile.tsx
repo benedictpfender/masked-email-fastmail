@@ -17,7 +17,7 @@ interface SiteTileProps {
 type TileStyle = CSSProperties & { '--tile-bg'?: string };
 
 /**
- * The tile of a row and of the site group header (handoff §5.1, §5.4): the letter on the hash
+ * The tile of a row and of the site group header (docs/design.md, Site tile): the letter on the hash
  * colour, or the saved site icon filling the tile on white. An icon that fails to decode falls
  * back to the letter. Decorative: the address and the heading carry the meaning.
  */

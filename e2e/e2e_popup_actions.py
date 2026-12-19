@@ -8,7 +8,7 @@ Show and ×). No check waits for a timer (O44).
 The background talks to a local HTTPS server that stands in for api.fastmail.com: the extension's host
 check is untouched and the shipped extension has no test hook.
 
-The fake (lib.Fake; how it is reached is described in lib.py, spikes/REPORT.md section 6) logs every update
+The fake (lib.Fake; how it is reached is described in lib.py, docs/architecture.md, Tests) logs every update
 body with its start and end time, and its answer is switchable per check (updated, notUpdated, HTTP 500, a
 hang) with a delay.
 

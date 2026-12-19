@@ -71,7 +71,7 @@ function FilterItem({ id, count }: { id: Filter; count: number }) {
   );
 }
 
-/** The "Filter and sort" menu (handoff §5.3): the funnel trigger and its popover. */
+/** The "Filter and sort" menu (docs/features.md, Funnel menu): the funnel trigger and its popover. */
 export function FunnelMenu({
   open,
   onOpenChange,

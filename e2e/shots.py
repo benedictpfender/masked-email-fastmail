@@ -9,7 +9,7 @@ Views (file names in the output directory):
   01-list                 the list, connected, on a site with aliases (github.com has three)
   02-row-expanded         one row expanded
   03a-disabled-expanded   a disabled row, expanded, under the All filter
-  03b-deleted             the Deleted filter (a deleted row is never listed under All; the handoff's filter rule)
+  03b-deleted             the Deleted filter (a deleted row is never listed under All; docs/features.md, Filter)
   03c-deleted-expanded    a deleted row, expanded, with Restore
   04-create-text          the create panel open, every line in text mode
   05-create-field         the note line in field mode, with a typed note

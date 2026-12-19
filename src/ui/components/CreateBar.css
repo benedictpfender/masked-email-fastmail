@@ -1,4 +1,4 @@
-/* The Create split button, its panel and the failure footer, handoff §5.2. */
+/* The Create split button, its panel and the failure footer, docs/design.md, Create bar and panel. */
 .create {
   padding: var(--list-pad) var(--gutter) 0;
 }
@@ -138,7 +138,9 @@
 }
 
 .create-line--field {
-  border-color: var(--faint); /* 3.15:1, the non-text boundary of a field (§12.2) */
+  border-color: var(
+    --faint
+  ); /* 3.15:1, the non-text boundary of a field (docs/design.md, Colour and spacing) */
   background: var(--surface);
 }
 

@@ -165,7 +165,7 @@ export function App() {
     void platform.commands.sync();
   }, [connection, platform]);
 
-  // Focus handoff: Back or Esc returns focus to the footer's Settings gear, where the user came from.
+  // Focus return: Back or Esc returns focus to the footer's Settings gear, where the user came from.
   // The first render of the list never steals focus, because only backToList sets the flag.
   const settingsButtonRef = useRef<HTMLButtonElement>(null);
   const focusGearOnList = useRef(false);

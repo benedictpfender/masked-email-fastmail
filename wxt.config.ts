@@ -3,7 +3,7 @@ import { defineConfig } from 'wxt';
 
 const require = createRequire(import.meta.url);
 
-// Firefox-only, Manifest V3, event-page background. Spec: design/handoff.md.
+// Firefox-only, Manifest V3, event-page background. Spec: docs/features.md, docs/design.md, docs/architecture.md.
 export default defineConfig({
   srcDir: 'src',
   modules: ['@wxt-dev/module-react'],
@@ -19,7 +19,7 @@ export default defineConfig({
     },
   }),
   // Bundles are minified so the popup opens fast; `pnpm zip` also produces the
-  // sources zip AMO reviewers need (handoff §20 "Add-on review").
+  // sources zip AMO reviewers need (docs/listing.md, Notes to reviewers).
   zip: {
     sourcesRoot: '.',
     includeSources: [

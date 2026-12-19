@@ -18,7 +18,7 @@ interface FailureBarProps {
 }
 
 /**
- * The red bar above the footer for failures whose row is not rendered (handoff §7, R123, R177).
+ * The red bar above the footer for failures whose row is not rendered (docs/features.md, The failure bar, R123, R177).
  * It fades over `--t-failure-bar` and its animation's end closes it; the pointer moving over it
  * or any key press in the popup restarts the fade (O76), and keyboard focus inside holds it.
  */

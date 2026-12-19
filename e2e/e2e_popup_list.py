@@ -18,7 +18,7 @@ Uses its own profile (<work-dir>/profile) and Marionette port 2851; it never tou
 Side effect: the copy check really writes an address to the system clipboard (headless Firefox on
 macOS shares the pasteboard).
 
-The real popup is driven by the helpers in lib.py (spikes/REPORT.md section 5, step 4).
+The real popup is driven by the helpers in lib.py (docs/architecture.md, Tests).
 """
 import base64, http.server, json, os, statistics, struct, sys, time
 sys.dont_write_bytecode = True  # no __pycache__ next to the scripts

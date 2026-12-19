@@ -9,7 +9,7 @@
   flex: none;
 }
 
-/* Fixed above the scrolling list (handoff §4). */
+/* Fixed above the scrolling list (docs/design.md, Popup layout). */
 .popup__header {
   flex: none;
   padding: var(--list-pad) var(--gutter) var(--row-gap);

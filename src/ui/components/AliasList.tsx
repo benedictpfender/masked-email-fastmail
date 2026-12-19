@@ -79,7 +79,7 @@ function restartFade(event: MouseEvent<HTMLDivElement>): void {
   if (row !== null) restartAnimations(row, 'row-fade');
 }
 
-/** The scrolling list: each group's header, then its rows or its empty text (handoff §4, R23). */
+/** The scrolling list: each group's header, then its rows or its empty text (docs/design.md, Popup layout and Section header, R23). */
 export function AliasList({
   view,
   sort,

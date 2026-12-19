@@ -3,7 +3,7 @@ import type { FooterStatus } from '../../core/connection/presentation';
 import { SyncIcon } from '../icons';
 import './SyncButton.css';
 
-/** How long the icon stays green after a sync the user started (handoff §5.5). */
+/** How long the icon stays green after a sync the user started (docs/features.md, Syncing). */
 const JUST_SYNCED_MS = 2_500;
 
 interface SyncButtonProps {

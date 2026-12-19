@@ -1,6 +1,6 @@
 /*
  * Bundled fonts (SIL OFL 1.1, licences in src/ui/fonts). Latin subset, variable weight.
- * Never load fonts from the network: the popup must not wait on a font request (§10, §18).
+ * Never load fonts from the network: the popup must not wait on a font request (docs/design.md, Typography; docs/architecture.md, Security).
  */
 @font-face {
   font-family: 'Inter';

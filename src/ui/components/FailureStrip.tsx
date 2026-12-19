@@ -8,7 +8,7 @@ interface FailureStripProps {
   onDismiss: () => void;
 }
 
-/** The red strip along the bottom of a card whose change failed (handoff §7, R113). */
+/** The red strip along the bottom of a card whose change failed (docs/features.md, The row's failure strip, R113). */
 export function FailureStrip({ text, onRetry, onDismiss }: FailureStripProps) {
   return (
     <div className="failure-strip" role="alert">

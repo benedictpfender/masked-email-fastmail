@@ -82,8 +82,8 @@ interface ListViewOptions {
 }
 
 /**
- * The list view's state and handlers (handoff §4, §5.3, §6). Filter, search, expansion, collapse
- * and "Just created" are per open and live only in memory (§19); the sort persists.
+ * The list view's state and handlers (docs/features.md, The list, Search, filter and sort, Held rows and fading). Filter, search, expansion, collapse
+ * and "Just created" are per open and live only in memory (docs/features.md, What survives closing the popup); the sort persists.
  */
 export function useListView(
   aliases: readonly MaskedEmail[],

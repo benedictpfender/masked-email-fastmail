@@ -84,7 +84,7 @@ function DetailLine({
   children,
 }: {
   icon: ReactNode;
-  /** The yellow highlight of a delete that asks first (handoff §5.1). */
+  /** The yellow highlight of a delete that asks first (docs/design.md, Row). */
   warn?: boolean;
   children: ReactNode;
 }) {
@@ -116,7 +116,7 @@ function sameProps(prev: AliasRowProps, next: AliasRowProps): boolean {
 }
 
 /**
- * Alias row, handoff §5.1: the collapsed card (tile, address, switch, copy), the expanded details
+ * Alias row, docs/features.md, What a row shows and docs/design.md, Row: the collapsed card (tile, address, switch, copy), the expanded details
  * (note editor, delete or restore footer, confirm for an alias with recent mail), the Undo bar that
  * replaces the card after a delete, and the failure strip. It holds no state about the change
  * itself: `row` and `actions` come from the popup's rows hook, and it only restores focus (R109).

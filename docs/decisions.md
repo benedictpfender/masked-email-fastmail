@@ -1,6 +1,6 @@
 # Decisions index
 
-This file is the index of the project's current rules: one block per decision ID, each stating the rule as it stands now with every later amendment folded in, so a reader never follows a chain. Where a block conflicts with `design/handoff.md` or a plan, the block wins until the handoff is updated.
+This file is the index of the project's current rules: one block per decision ID, each stating the rule as it stands now with every later amendment folded in, so a reader never follows a chain. `docs/features.md`, `docs/design.md` and `docs/architecture.md` describe the add-on; this index holds the exact rules and their reasons. Where a block conflicts with one of those documents or with a plan, the block wins until the document is updated; a ruling that changes behaviour, looks or internals updates the matching document section in the same commit (O78).
 
 Each block is a heading `#### <ID> · <Kind> · <Step> · <Status>` followed by the current rule in at most three sentences (O58); a superseded block is the heading alone. Blocks are never tables, because oxfmt pads table columns (R162).
 
@@ -15,7 +15,7 @@ Each block is a heading `#### <ID> · <Kind> · <Step> · <Status>` followed by 
   - `Closed`: a gap that is resolved.
   - `Partly closed`: a gap with several items, some resolved; the block says which items are still open.
 
-The full text of every block as it stood before this index is frozen in `docs/archive/decisions-full.md`, one anchor per ID (`docs/archive/decisions-full.md#<ID>`, for example `#O11`); it is never edited. The measurement logs are in `docs/archive/measurements.md`.
+The full text of every block as it stood before this index, the measurement logs and the merged step plans are in the git history (the `docs/archive/` folder before the docs restructure).
 
 To change the log, never delete an ID:
 
@@ -26,11 +26,11 @@ To change the log, never delete an ID:
 
 ## Owner decisions (2026-11-10)
 
-The full reasoning and evidence are in `spikes/REPORT.md` §4.
+The full reasoning and evidence are in the git history (the spike report); the measured facts are in `docs/architecture.md`.
 
 #### O1 · Owner · Spike · Active
 
-The handoff wins over the prototypes, and every conflict between them is flagged.
+The written spec (the handoff, now the three documents, O78) wins over the design-tool prototypes, and every conflict between them is flagged.
 
 #### O2 · Owner · Spike · Active
 
@@ -50,7 +50,7 @@ Prefixes are lower case only, because Fastmail rejects upper case, so the prefix
 
 #### O6 · Owner · Spike · Active
 
-Undo after a delete restores the state the alias had before (enabled or disabled), replacing handoff §16's "back to enabled"; Restore from the Deleted filter sets enabled.
+Undo after a delete restores the state the alias had before (enabled or disabled), replacing the handoff's "back to enabled" (features.md, Delete and Undo); Restore from the Deleted filter sets enabled.
 
 #### O7 · Owner · Spike · Active
 
@@ -100,7 +100,7 @@ A git pre-commit hook, switched on by the install step, runs the full check on e
 
 ## Step 2 rulings (Settings, JMAP client, cached list, footer)
 
-Made while building `docs/archive/plans/step-2-settings-sync.md`; where a ruling changed the plan's text, the ruling wins.
+Made while building step 2 (settings and sync); where a ruling changed the plan's text, the ruling wins.
 
 #### R1 · Ruling · Step 2 · Active
 
@@ -112,7 +112,7 @@ When nothing is set up, the popup opens on Settings instead of the list, because
 
 #### R3 · Ruling · Step 2 · Active
 
-The footer uses the long relative-time form of the handoff's wording table ("Synced 2 hours ago", "Sync error · last synced 2 hours ago"), not "2 h ago".
+The footer uses the long relative-time form (features.md, Relative time; "Synced 2 hours ago", "Sync error · last synced 2 hours ago"), not "2 h ago".
 
 #### R4 · Ruling · Step 2 · Active
 
@@ -170,7 +170,7 @@ A token error is announced as an alert, and a sync does nothing while a token ch
 
 #### R19 · Ruling · Step 2 · Active
 
-The token field sets autocomplete off, as handoff §18 says, although Firefox ignores that on password fields and its password manager may offer to save the token.
+The token field sets autocomplete off, as the handoff said (features.md, Settings), although Firefox ignores that on password fields and its password manager may offer to save the token.
 
 ## Known gaps
 
@@ -200,11 +200,11 @@ The extension has not yet been run with a real token that has Masked Email acces
 
 #### P7 · Gap · Step 3 · Parked
 
-Disabled versus Deleted is explained only in an expanded row and in the command list (Deleted only); the funnel menu has no explanation, by owner decision (O22, handoff §12.6).
+Disabled versus Deleted is explained only in an expanded row and in the command list (Deleted only); the funnel menu has no explanation, by owner decision (O22; features.md, Funnel menu).
 
 #### P8 · Gap · Step 3 · Open
 
-The target is a popup open-to-first-paint under 100 ms with 500 aliases (O23): the warm median met it at step 3 but the first cold open did not, and the step 5 regression is P20. The popup bundle grew with the public-suffix library and Radix in step 3 and since then without a new dependency, and the background no longer loads the public-suffix library (R94); still open is the owner's choice to accept the bundle, switch to that library's smaller ICANN-only build or optimise, and the figures are in the measurements archive.
+The target is a popup open-to-first-paint under 100 ms with 500 aliases (O23): the warm median met it at step 3 but the first cold open did not, and the step 5 regression is P20. The popup bundle grew with the public-suffix library and Radix in step 3 and since then without a new dependency, and the background no longer loads the public-suffix library (R94); still open is the owner's choice to accept the bundle, switch to that library's smaller ICANN-only build or optimise, and the figures are in the git history, the current ones in architecture.md (Measurements).
 
 #### P9 · Gap · Step 3 · Parked
 
@@ -224,7 +224,7 @@ A search match late in a long note can be hidden by the note's ellipsis.
 
 ## Step 3 decisions and rulings (the list)
 
-Plan: `docs/archive/plans/step-3-list.md`. The owner approved the plan on 2026-11-10; its rulings are below.
+The owner approved the step 3 plan on 2026-11-10; its rulings are below.
 
 #### O16 · Owner · Step 3 · Active
 
@@ -240,7 +240,7 @@ Component tests run in Vitest browser mode on Playwright's Firefox, a patched bu
 
 #### O19 · Owner · Step 3 · Active
 
-The sorts are Last mail, Created and Address everywhere, with the directions "Newest first" and "Oldest first" for Last mail and Created and "A–Z" and "Z–A" for Address, replacing the handoff's "Recent mail", "Newest", "Name", "Newest mail" and "Newest mail first" (§4, §5.3). The sort chip shows the sort and the direction ("Last mail · newest", "Address · A–Z") with a tooltip such as "Sorted by last mail, newest first. Click to change." (R43), and the Reverse order item shows the current direction.
+The sorts are Last mail, Created and Address everywhere, with the directions "Newest first" and "Oldest first" for Last mail and Created and "A–Z" and "Z–A" for Address, replacing the handoff's "Recent mail", "Newest", "Name", "Newest mail" and "Newest mail first" (features.md, Sort). The sort chip shows the sort and the direction ("Last mail · newest", "Address · A–Z") with a tooltip such as "Sorted by last mail, newest first. Click to change." (R43), and the Reverse order item shows the current direction.
 
 #### O20 · Owner · Step 3 · Active
 
@@ -260,15 +260,15 @@ Every row is rendered, with no virtualisation, no row cap and no deferred render
 
 #### R22 · Ruling · Step 3 · Active
 
-The sort chip sits on the first sorted header: the site group, else Other or All aliases, else Results; Just created, which holds one unsorted alias, never carries it. This departs from handoff §4 ("the first list header always carries a sort chip"), for which "the first sorted header" is the proposed wording.
+The sort chip sits on the first sorted header: the site group, else Other or All aliases, else Results; Just created, which holds one unsorted alias, never carries it. This replaces the handoff's "the first list header always carries a sort chip" (features.md, Sections).
 
-#### R23 · Ruling · Step 3 · Active
+#### R23 · Ruling · Step 3 · Amended by R192
 
-Section headers are 28 px tall, as in the prototype, against handoff §5.4's 26 px; a collapsible header's title and chevron are one toggle button that reports whether its group is expanded (R41). The sort chip is a 28 px tall button around a 20 px pill, so the first header has two tab stops.
+Section headers are 28 px tall, as in the prototype, against the handoff's 26 px (design.md, Section header); a collapsible header's title and chevron are one toggle button that reports whether its group is expanded (R41). The sort chip is a 28 px tall button around a 20 px chip, so the first header has two tab stops.
 
 #### R24 · Ruling · Step 3 · Active
 
-The sort and its direction persist in local storage and survive clearing the token. The filter, the search, the expanded row and the collapsed groups reset on every open, which is how handoff §5.4's "per session" is read (§19).
+The sort and its direction persist in local storage and survive clearing the token. The filter, the search, the expanded row and the collapsed groups reset on every open, which is how the handoff's "per session" is read (features.md, What survives closing the popup).
 
 #### R25 · Ruling · Step 3 · Active
 
@@ -276,7 +276,7 @@ The search query is trimmed and lower-cased, then matched as a substring of the 
 
 #### R26 · Ruling · Step 3 · Active
 
-Last mail orders by the time of the last mail, with never-mailed aliases last in both directions and ties broken by newest created, then by address; Created orders by creation time, ties by address; Address orders by the address ignoring case and accents, with numbers in numeric order, ties by alias id. Reverse flips only the primary key, and choosing a sort resets the direction to its default (§5.3, R66).
+Last mail orders by the time of the last mail, with never-mailed aliases last in both directions and ties broken by newest created, then by address; Created orders by creation time, ties by address; Address orders by the address ignoring case and accents, with numbers in numeric order, ties by alias id. Reverse flips only the primary key, and choosing a sort resets the direction to its default (features.md, Sort; R66).
 
 #### R27 · Ruling · Step 3 · Active
 
@@ -284,15 +284,15 @@ An alias is in the site group when its site key equals the current tab's; aliase
 
 #### R28 · Ruling · Step 3 · Active
 
-Letter tiles take their colour from the site key (R38), and disabled, deleted and no-site tiles use a grey surface with a muted letter instead of white at 45 % opacity, which gave 2.9:1 (R39, §12.2); a saved site icon, where there is one, replaces the letter (O48, O50). The palette is Claude's pick, flagged for the designer.
+Letter tiles take their colour from the site key (R38), and disabled, deleted and no-site tiles use a grey surface with a muted letter instead of white at 45 % opacity, which gave 2.9:1 (R39; design.md, Focus, contrast and targets); a saved site icon, where there is one, replaces the letter (O48, O50). The palette is Claude's pick, flagged for the designer.
 
 #### R29 · Ruling · Step 3 · Amended by R104 and R108
 
-Counts come from the list the popup shows (the cache with pending changes applied, R104), without aliases in Fastmail's pending state (O4): the funnel menu counts each filter, a section header counts its group's aliases under the current filter, ignoring the search and any held row that no longer matches (R108), and Results counts matches ("3 matches"). The search placeholder is "Search N aliases" with N the All count ("Search aliases" when there are none) under the All filter and "Search" under any other, which settles handoff §12.6 item 2.
+Counts come from the list the popup shows (the cache with pending changes applied, R104), without aliases in Fastmail's pending state (O4): the funnel menu counts each filter, a section header counts its group's aliases under the current filter, ignoring the search and any held row that no longer matches (R108), and Results counts matches ("3 matches"). The search placeholder is "Search N aliases" with N the All count ("Search aliases" when there are none) under the All filter and "Search" under any other, which settled an open item of the handoff (features.md, Empty texts).
 
 #### R30 · Ruling · Step 3 · Active
 
-The empty texts are "No aliases for github.com yet. Create makes one and copies it.", "No disabled aliases for github.com.", "No aliases yet", "No disabled aliases.", "No aliases match “x”." and "No disabled aliases match “x”.", with the filter's own word in place of "disabled"; the Other group's text is R42's. They name Create, not the prototype's "New alias" (§12.6).
+The empty texts are "No aliases for github.com yet. Create makes one and copies it.", "No disabled aliases for github.com.", "No aliases yet", "No disabled aliases.", "No aliases match “x”." and "No disabled aliases match “x”.", with the filter's own word in place of "disabled"; the Other group's text is R42's. They name Create, not the prototype's "New alias" (features.md, Empty texts).
 
 #### R31 · Ruling · Step 3 · Amended by R107 and R111
 
@@ -316,7 +316,7 @@ The funnel menu is controlled and always anchored to the funnel, the sort chip t
 
 #### R36 · Ruling · Step 3 · Amended by R71
 
-Changing the filter, the sort, the direction or the search releases Just created (§6), and only a filter change also collapses the expanded row. Choosing the filter that is already selected does neither (R71).
+Changing the filter, the sort, the direction or the search releases Just created (features.md, View changes), and only a filter change also collapses the expanded row. Choosing the filter that is already selected does neither (R71).
 
 #### R38 · Ruling · Step 3 · Active
 
@@ -324,7 +324,7 @@ The tile colours are #4338CA, #0E7490, #0F766E, #15803D, #B45309, #BE185D, #A21C
 
 #### R39 · Ruling · Step 3 · Active
 
-Disabled, deleted and no-site letter tiles use a #E9ECEF surface with the muted letter colour (5.06:1), replacing white at 45 % opacity (2.9:1, §12.2). A saved icon on a disabled or deleted row sits on the same grey, in greyscale at 45 % opacity, because the contrast reason applies to the letter, not to a decorative icon (O50).
+Disabled, deleted and no-site letter tiles use a #E9ECEF surface with the muted letter colour (5.06:1), replacing white at 45 % opacity (2.9:1; design.md, Focus, contrast and targets). A saved icon on a disabled or deleted row sits on the same grey, in greyscale at 45 % opacity, because the contrast reason applies to the letter, not to a decorative icon (O50).
 
 #### R40 · Ruling · Step 3 · Active
 
@@ -406,7 +406,7 @@ An expanded Just created row keeps its green Just created border rather than the
 
 #### R60 · Ruling · Step 3 · Active
 
-On the grey cards of disabled and deleted rows, the address, the note and the empty-value texts use the muted text colour, because the faint one is below AA on that grey (§12.2).
+On the grey cards of disabled and deleted rows, the address, the note and the empty-value texts use the muted text colour, because the faint one is below AA on that grey (design.md, Focus, contrast and targets).
 
 #### R61 · Ruling · Step 3 · Active
 
@@ -454,7 +454,7 @@ Choosing the filter that is already selected is not a view change: it neither co
 
 ## Step 4 decisions and rulings (the create flow)
 
-Plan: `docs/archive/plans/step-4-create.md`. The plan was approved by the owner and is implemented.
+The step 4 plan was approved by the owner and is implemented.
 
 #### O24 · Owner · Step 4 · Active
 
@@ -466,7 +466,7 @@ When Create succeeds while a search is active, the search is cleared and the fil
 
 #### O26 · Owner · Step 4 · Active
 
-A create's outcome is decided by its response alone: a created answer is success, and a not-created answer, an error status or a method error is a failure; after a timeout or a network error there is no check for a matching new alias and no stored pending record, so the user sees "Couldn’t create the alias. Try again." and can press Create at once, which replaces handoff §16's refetch-and-match. The accepted cost is that a timed-out create that did reach Fastmail can leave a duplicate (P13).
+A create's outcome is decided by its response alone: a created answer is success, and a not-created answer, an error status or a method error is a failure; after a timeout or a network error there is no check for a matching new alias and no stored pending record, so the user sees "Couldn’t create the alias. Try again." and can press Create at once, which replaces the handoff's refetch-and-match (architecture.md, Create service). The accepted cost is that a timed-out create that did reach Fastmail can leave a duplicate (P13).
 
 #### O27 · Owner · Step 4 · Active
 
@@ -488,11 +488,11 @@ A create sends the state enabled, the site as `https://<host>` only when a domai
 
 #### R75 · Ruling · Step 4 · Active
 
-The prefix message reads "Letters, numbers and \_ only (max 64)", not the spike report's "Lowercase letters…", because capitals are lower-cased as they are typed (O5).
+The prefix message reads "Letters, numbers and \_ only (max 64)", not the spike's "Lowercase letters…", because capitals are lower-cased as they are typed (O5).
 
 #### R76 · Ruling · Step 4 · Active
 
-Create's disabled reason, given as its tooltip and its hidden description, is "Fix the Fastmail token in settings to create aliases" for a rejected token or missing permission (§5.2), "Add a Fastmail token in settings to create aliases" when not set up, "Checking the Fastmail token…" while checking, "Fix the address prefix to create" for an invalid prefix and "Enter a valid domain to create" for an invalid domain, the first that applies in that order. A sync error, offline included, does not disable Create; an offline create is an ordinary failure.
+Create's disabled reason, given as its tooltip and its hidden description, is "Fix the Fastmail token in settings to create aliases" for a rejected token or missing permission (features.md, Disabled reasons), "Add a Fastmail token in settings to create aliases" when not set up, "Checking the Fastmail token…" while checking, "Fix the address prefix to create" for an invalid prefix and "Enter a valid domain to create" for an invalid domain, the first that applies in that order. A sync error, offline included, does not disable Create; an offline create is an ordinary failure.
 
 #### R77 · Ruling · Step 4 · Active
 
@@ -500,7 +500,7 @@ Only the connection reasons (the token, not set up, checking) grey the chevron, 
 
 #### R78 · Ruling · Step 4 · Active
 
-The button reads "Create <prefix>.xxxxx@<domain>" while the prefix is not empty, else "New alias"; the domain is the Domain setting's display value (O2), ".xxxxx" is illustrative (P14), the suffix is white at 85 % on the blue button (§12.2), and the button's focus ring is ink, because an accent ring on accent is invisible.
+The button reads "Create <prefix>.xxxxx@<domain>" while the prefix is not empty, else "New alias"; the domain is the Domain setting's display value (O2), ".xxxxx" is illustrative (P14), the suffix is white at 85 % on the blue button (design.md, Focus, contrast and targets), and the button's focus ring is ink, because an accent ring on accent is invisible.
 
 #### R79 · Ruling · Step 4 · Amended by O37
 
@@ -532,7 +532,7 @@ In a panel field, Enter and Esc end the edit and put focus on that line's button
 
 #### R86 · Ruling · Step 4 · Active
 
-Panel lines are 34 px tall both as text and as fields, the note placeholder is "Add a note" in both modes, and a validation line adds height under its own line (settles §12.5); no test pins the line height and the hand-run screenshots show it (O61).
+Panel lines are 34 px tall both as text and as fields, the note placeholder is "Add a note" in both modes, and a validation line adds height under its own line (settles a known issue of the handoff; design.md, Create bar and panel); no test pins the line height and the hand-run screenshots show it (O61).
 
 #### R87 · Ruling · Step 4 · Active
 
@@ -572,7 +572,7 @@ A failed create's follow-up sync (R80) starts when the create fails, and the rep
 
 #### R96 · Ruling · Step 4 · Active
 
-Only a successful create writes the unseen marker (the new alias's id), in the same write as the alias, so a popup never sees one without the other; a failure, or a token cleared or replaced during the request, writes nothing, and the marker is removed by the popup that pins it or when the token is cleared (handoff §18). A popup pins whatever alias the marker names once it is cached, under Just created and without copying, whether the marker was stored at open or arrives later; the popup that started the create pins and copies from the reply and drops the marker if it still names that alias, and a second create finished while the first is unseen replaces the marker, so only the newest is pinned.
+Only a successful create writes the unseen marker (the new alias's id), in the same write as the alias, so a popup never sees one without the other; a failure, or a token cleared or replaced during the request, writes nothing, and the marker is removed by the popup that pins it or when the token is cleared (architecture.md, Storage). A popup pins whatever alias the marker names once it is cached, under Just created and without copying, whether the marker was stored at open or arrives later; the popup that started the create pins and copies from the reply and drops the marker if it still names that alias, and a second create finished while the first is unseen replaces the marker, so only the newest is pinned.
 
 #### R97 · Ruling · Step 4 · Active
 
@@ -606,7 +606,7 @@ The funnel menu's "Show" and "Sort by" headings are plain text, and its two radi
 
 ## UI test harness decisions and rulings (P4, O18)
 
-Plan: `docs/archive/plans/ui-harness.md`. Implemented on `ui-harness`; merged into `main` on 2026-11-11 (2edb43a).
+Implemented and merged into `main` on 2026-11-11.
 
 #### O28 · Owner · UI harness · Active
 
@@ -632,7 +632,7 @@ Browser tests in the harness, on Playwright's patched Firefox, decide keyboard b
 
 ## Step 4 simplification pass rulings (P16)
 
-Plan: `docs/archive/plans/step-4-simplify.md`. Implemented on `simplify-step4`; merged into `main` on 2026-11-12 (b978d97).
+Implemented and merged into `main` on 2026-11-12.
 
 #### R100 · Ruling · Step 4 simplification · Amended by R164
 
@@ -644,7 +644,7 @@ The prefix limit (64 characters), the note limit (200) and the one prefix patter
 
 ## Step 5 decisions and rulings (row actions)
 
-Plan: `docs/archive/plans/step-5-actions.md` (written 2026-11-12). Built, reviewed and merged into `main` on 2026-11-13 (458543c, O40). Rulings R117 to R120 and open items P20 and P21 came out of the build.
+Planned on 2026-11-12; built, reviewed and merged into `main` on 2026-11-13 (O40). Rulings R117 to R120 and open items P20 and P21 came out of the build.
 
 #### O32 · Owner · Step 5 · Amended by O63
 
@@ -678,7 +678,7 @@ The step 5 popup-open slowdown (P20), a median of 110 ms with 500 aliases agains
 
 #### R102 · Ruling · Step 5 · Active
 
-The popup does not use React's optimistic-update hook, although handoff §2 and §16 name it: the optimistic state is a plain pure reducer in core, because the truth arrives through storage changes rather than through the action's promise, and the hook would flash the old value between the reply and the stored record.
+The popup does not use React's optimistic-update hook, although the handoff named it (architecture.md, Change service): the optimistic state is a plain pure reducer in core, because the truth arrives through storage changes rather than through the action's promise, and the hook would flash the old value between the reply and the stored record.
 
 #### R103 · Ruling · Step 5 · Amended by R176
 
@@ -698,11 +698,11 @@ The reconcile is pure and runs under the lock at background start (after the sta
 
 #### R107 · Ruling · Step 5 · Active
 
-Undo (O6): Delete sends a delete and the row shows the Undo bar, remembering in the popup only the state it had (enabled or disabled); Undo sends that state as an undo even while the delete is still waiting or in flight, because an alias's changes keep their order (R116), and the bar goes at once. If the delete fails the row is a normal card again with "Couldn’t delete", if the undo fails it is a Deleted card with "Couldn’t undo", Restore from the Deleted filter sends a restore to enabled, and the bar lives only in the popup that deleted, so after a reopen the alias is simply Deleted (handoff §19).
+Undo (O6): Delete sends a delete and the row shows the Undo bar, remembering in the popup only the state it had (enabled or disabled); Undo sends that state as an undo even while the delete is still waiting or in flight, because an alias's changes keep their order (R116), and the bar goes at once. If the delete fails the row is a normal card again with "Couldn’t delete", if the undo fails it is a Deleted card with "Couldn’t undo", Restore from the Deleted filter sends a restore to enabled, and the bar lives only in the popup that deleted, so after a reopen the alias is simply Deleted (features.md, What survives closing the popup).
 
 #### R108 · Ruling · Step 5 · Amended by R125
 
-Each row the user acts on is held: it stays in the list although it no longer matches the filter or the search, until the view changes (filter, sort or search), the popup closes or its fade ends (R125), and the counts in the funnel menu and the group headers leave held-only rows out, so they update at once (handoff §6). An expired Undo bar releases its row at once.
+Each row the user acts on is held: it stays in the list although it no longer matches the filter or the search, until the view changes (filter, sort or search), the popup closes or its fade ends (R125), and the counts in the funnel menu and the group headers leave held-only rows out, so they update at once (features.md, Held rows and fading). An expired Undo bar releases its row at once.
 
 #### R109 · Ruling · Step 5 · Active
 
@@ -726,7 +726,7 @@ A failed row shows a strip with the role of an alert, reading "Couldn’t enable
 
 #### R114 · Ruling · Step 5 · Amended by R170 and R171
 
-The row-action e2e is its own script against the fake Fastmail, sharing the e2e helpers (R170), and covers what the harness cannot: real pointer clicks, the update bodies of the switch, Delete, Undo and Restore that the fake receives, a change made with the popup closed before the reply, a failure with Retry, and a burst of clicks on one alias, whose "last click wins" check cannot tell with three alternating clicks; the dead-page wake and a sync overlapping a change are node tests only, and the note edit, its Esc included, is not e2e-driven, its request body being asserted by the client and change-service tests (R171, P15). At the end of step 5 the three e2e scripts failed only the list script's 500-alias timing (R120), every other check passing or being skipped by design, and the counts are in the measurements archive.
+The row-action e2e is its own script against the fake Fastmail, sharing the e2e helpers (R170), and covers what the harness cannot: real pointer clicks, the update bodies of the switch, Delete, Undo and Restore that the fake receives, a change made with the popup closed before the reply, a failure with Retry, and a burst of clicks on one alias, whose "last click wins" check cannot tell with three alternating clicks; the dead-page wake and a sync overlapping a change are node tests only, and the note edit, its Esc included, is not e2e-driven, its request body being asserted by the client and change-service tests (R171, P15). At the end of step 5 the three e2e scripts failed only the list script's 500-alias timing (R120), every other check passing or being skipped by design, and the counts are in the git history, the current ones in architecture.md (Measurements).
 
 #### R115 · Ruling · Step 5 · Amended by R176
 
@@ -738,33 +738,33 @@ An alias has at most one change in flight and one waiting: a new change for an a
 
 #### R117 · Ruling · Step 5 · Amended by R183
 
-The delete question "This alias has received mail. Delete anyway?" is a visually hidden alert in the expanded footer, because handoff §11 requires the alert and §5.1 forbids visible extra warning text: the visible signal is the yellow Last mail line, as in the prototype.
+The delete question "This alias has received mail. Delete anyway?" is a visually hidden alert in the expanded footer, because the handoff required the alert (features.md, Keyboard and accessibility) and forbade visible extra warning text (features.md, Delete and Undo): the visible signal is the yellow Last mail line, as in the prototype.
 
 #### R118 · Ruling · Step 5 · Active
 
-The Undo line pauses while the bar is hovered or while an element inside it shows keyboard focus, not for any focus inside it, so a pointer user's bar expires 6 s after the click unless hovered, although R109 moves focus to Undo, and a keyboard user's bar waits until focus leaves it. Handoff §5.1's "the line pauses while the pointer or focus is on it" is kept for keyboard focus, whose selector Firefox 140, the minimum, supports.
+The Undo line pauses while the bar is hovered or while an element inside it shows keyboard focus, not for any focus inside it, so a pointer user's bar expires 6 s after the click unless hovered, although R109 moves focus to Undo, and a keyboard user's bar waits until focus leaves it. The handoff's "the line pauses while the pointer or focus is on it" is kept for keyboard focus, whose selector Firefox 140, the minimum, supports.
 
 #### R119 · Ruling · Step 5 · Amended by R178
 
-The build chose these row behaviours. (1) A retried delete shows the Undo bar again while the popup still remembers the state before the delete, because a failed delete does not forget it and the bar shows only while the row is shown as deleted, and after a reopen a Retry of the failed delete gives a plain Deleted card (handoff §19); (2) a request in flight hides the row's strip, and one that cannot be delivered brings it back (R178); (3) an open delete question is closed by the switch, Restore, Retry, a note save, the chevron, the copy target or the start of a note edit on any row, and a Delete on another row closes it or, when that alias has recent mail, moves it there, while Undo, the strip's × and an Undo bar expiring leave it open; (4) the row keeps its expanded state through the Undo bar, so after Undo an expanded row comes back expanded and a row still shown after its bar expired un-undone is an expanded Deleted card; (5) the Undo bar is as tall as the collapsed card less its borders, not the prototype's about 40 px, so the list does not jump (handoff §6), and its colours use the nearest tokens rather than the prototype's one-off greys.
+The build chose these row behaviours. (1) A retried delete shows the Undo bar again while the popup still remembers the state before the delete, because a failed delete does not forget it and the bar shows only while the row is shown as deleted, and after a reopen a Retry of the failed delete gives a plain Deleted card (features.md, What survives closing the popup); (2) a request in flight hides the row's strip, and one that cannot be delivered brings it back (R178); (3) an open delete question is closed by the switch, Restore, Retry, a note save, the chevron, the copy target or the start of a note edit on any row, and a Delete on another row closes it or, when that alias has recent mail, moves it there, while Undo, the strip's × and an Undo bar expiring leave it open; (4) the row keeps its expanded state through the Undo bar, so after Undo an expanded row comes back expanded and a row still shown after its bar expired un-undone is an expanded Deleted card; (5) the Undo bar is as tall as the collapsed card less its borders, not the prototype's about 40 px, so the list does not jump (features.md, Delete and Undo), and its colours use the nearest tokens rather than the prototype's one-off greys.
 
 #### R120 · Ruling · Step 5 · Active
 
-Step 5 made the popup open slower, and the plan reported it instead of fixing it (O23): with 500 aliases against the 100 ms target, step 5 was slower than step 4 in every interleaved pair and missed the target, the cause is not profiled, and the owner accepted it for now (O40, P20); the figures are in the measurements archive.
+Step 5 made the popup open slower, and the plan reported it instead of fixing it (O23): with 500 aliases against the 100 ms target, step 5 was slower than step 4 in every interleaved pair and missed the target, the cause is not profiled, and the owner accepted it for now (O40, P20); the figures are in the git history, the current ones in architecture.md (Measurements).
 
 ### Step 5 known gaps
 
 #### P18 · Gap · Step 5 · Partly closed
 
-Of step 5's known limits as designed, the first three are closed: the failure bar for a row that is not shown, Show, the fade and handoff §7's reopen rule came with step 6 (R123, R124, R125), a failure is now shown once and does not come back after a reopen (O60, R177), and a change waiting behind a long request is in its alias's record from the start (R176). Still parked: sync consistency rests on the rule that a cached row that changed during a sync was touched by a change (O37), so a change whose patch equals the cached value is a harmless no-op, and a timed-out change that landed after the sync's read is repaired by the failure sync and the reconcile (R106).
+Of step 5's known limits as designed, the first three are closed: the failure bar for a row that is not shown, Show, the fade and the handoff's reopen rule (features.md, The failure bar) came with step 6 (R123, R124, R125), a failure is now shown once and does not come back after a reopen (O60, R177), and a change waiting behind a long request is in its alias's record from the start (R176). Still parked: sync consistency rests on the rule that a cached row that changed during a sync was touched by a change (O37), so a change whose patch equals the cached value is a harmless no-op, and a timed-out change that landed after the sync's read is repaired by the failure sync and the reconcile (R106).
 
 #### P19 · Gap · Step 5 · Open
 
-The live account has confirmed only deleted to enabled and the rejection of enabled to pending (the spike report, §3); enable, disable, delete and clearing a note through Fastmail's update are unverified against live Fastmail. Open: the owner's live check should include one switch, one note edit (clearing it too), one delete and one restore.
+The live account has confirmed only deleted to enabled and the rejection of enabled to pending (architecture.md, Fastmail API); enable, disable, delete and clearing a note through Fastmail's update are unverified against live Fastmail. Open: the owner's live check should include one switch, one note edit (clearing it too), one delete and one restore.
 
 #### P20 · Gap · Step 5 · Parked
 
-Step 5 made the popup open with 500 aliases slower than step 4, for a cause that is not profiled, which took it over the 100 ms target (R120); the owner accepted it for now (O40), step 6 added no time that could be told from noise (R134), and step 7's open time is P25. Parked as a future consideration: profile the row render when the open time starts to matter, or virtualise the list, which O23 ruled out for now; the figures are in the measurements archive.
+Step 5 made the popup open with 500 aliases slower than step 4, for a cause that is not profiled, which took it over the 100 ms target (R120); the owner accepted it for now (O40), step 6 added no time that could be told from noise (R134), and step 7's open time is P25. Parked as a future consideration: profile the row render when the open time starts to matter, or virtualise the list, which O23 ruled out for now; the figures are in the git history, the current ones in architecture.md (Measurements).
 
 #### P21 · Gap · Step 5 · Partly closed
 
@@ -772,7 +772,7 @@ Of the known limits of the row wiring (R119), (a), focus stranded on the page bo
 
 ## Step 6 decisions and rulings (failure bar, row fade, seen-handshake)
 
-Plan: `docs/archive/plans/step-6-failure-bar.md` (written 2026-11-13). Built and reviewed on `step-6-failure-bar`; merged into `main` on 2026-11-13 (e2f158d). Rulings R129 to R134 and open items P22 and P23 came out of the build; the owner asked O41 and O42 one at a time, and O43 to O45 are the owner's review of the plan. The seen-handshake was replaced in simplification batches 12 and 13 (O60).
+Planned on 2026-11-13; built, reviewed and merged into `main` on 2026-11-13. Rulings R129 to R134 and open items P22 and P23 came out of the build; the owner asked O41 and O42 one at a time, and O43 to O45 are the owner's review of the plan. The seen-handshake was replaced in simplification batches 12 and 13 (O60).
 
 #### O41 · Owner · Step 6 · Superseded → O60
 
@@ -808,7 +808,7 @@ A held row is leaving unless it matches both the filter and, while searching, th
 
 #### R126 · Ruling · Step 6 · Amended by O44 and R171
 
-Step 6's real-popup checks are groups added to the row-action e2e script instead of a new script, and only fast ones (O44): a failure made with the popup closed shows the bar on the next open, whose Show and the row's Retry work, and × closes the bar so that neither it nor the strip comes back after a reopen. The seen and unseen reopen checks went with the seen-handshake (R171); the checks passed at the end of step 6, and the counts are in the measurements archive.
+Step 6's real-popup checks are groups added to the row-action e2e script instead of a new script, and only fast ones (O44): a failure made with the popup closed shows the bar on the next open, whose Show and the row's Retry work, and × closes the bar so that neither it nor the strip comes back after a reopen. The seen and unseen reopen checks went with the seen-handshake (R171); the checks passed at the end of step 6, and the counts are in the git history, the current ones in architecture.md (Measurements).
 
 #### R127 · Ruling · Step 6 · Active
 
@@ -830,11 +830,11 @@ R127's rule also applies when an Undo bar expires while its row stays in the lis
 
 #### R133 · Ruling · Step 6 · Active
 
-Step 6 added design tokens for the failure bar's least height (30 px, handoff §7), the ring of the row Show brought into view (the prototype's 2 px accent ring at 45 %, R124) and, for reduced motion (O39), the row fade's and the failure bar's 0.01 s blink and the row fade's 1.5 s delay, mirroring the create failure's reduced tokens, while the bar's reduced delay is its own 9 s.
+Step 6 added design tokens for the failure bar's least height (30 px, design.md, Failure strip and failure bar), the ring of the row Show brought into view (the prototype's 2 px accent ring at 45 %, R124) and, for reduced motion (O39), the row fade's and the failure bar's 0.01 s blink and the row fade's 1.5 s delay, mirroring the create failure's reduced tokens, while the bar's reduced delay is its own 9 s.
 
 #### R134 · Ruling · Step 6 · Active
 
-Step 6's sizes and popup open time are reported, not fixed (O40, R127): the bundle grew slightly, and with 500 aliases the open time could not be told from step 5's within the run-to-run noise and was at or over the 100 ms target in every run (P20); the figures are in the measurements archive.
+Step 6's sizes and popup open time are reported, not fixed (O40, R127): the bundle grew slightly, and with 500 aliases the open time could not be told from step 5's within the run-to-run noise and was at or over the 100 ms target in every run (P20); the figures are in the git history, the current ones in architecture.md (Measurements).
 
 ### Step 6 open items
 
@@ -852,7 +852,7 @@ Of the limits of the failure bar found in step 6's final review, all three are r
 
 ## Step 7 decisions and rulings (saved site icons)
 
-Plan: `docs/archive/plans/step-7-site-icons.md` (written 2026-11-16, branch `step-7-plan`). Built and reviewed on `step-7-site-icons`; merged into `main` on 2026-11-16 (b15597c). Owner decisions O46 to O52 were asked one at a time on 2026-11-16; rulings R135 to R143 are Claude's, made while planning. R144 to R155 came out of the build and its reviews; O53 and R156 to R161 came out of the final whole-branch review and its fix wave; where one amends a planning ruling, the planning ruling's status names it.
+Planned on 2026-11-16; built, reviewed and merged into `main` on 2026-11-16. Owner decisions O46 to O52 were asked one at a time on 2026-11-16; rulings R135 to R143 are Claude's, made while planning. R144 to R155 came out of the build and its reviews; O53 and R156 to R161 came out of the final whole-branch review and its fix wave; where one amends a planning ruling, the planning ruling's status names it.
 
 #### O46 · Owner · Step 7 · Active
 
@@ -860,7 +860,7 @@ The background rasterises and writes saved icons: the popup sends the tab's site
 
 #### O47 · Owner · Step 7 · Active
 
-An icon is saved only for a site the user has an alias for: on open only when the cached list has an alias that is not pending with the tab's site key, after a create in the open popup only when the new alias's site key is the tab's, and never for a site that already has a saved icon (O53). This departs from handoff §18, which would save an icon for every site the popup is opened on, so that storage stays bounded by the alias list and no record of visited sites builds up.
+An icon is saved only for a site the user has an alias for: on open only when the cached list has an alias that is not pending with the tab's site key, after a create in the open popup only when the new alias's site key is the tab's, and never for a site that already has a saved icon (O53). This departs from the handoff (architecture.md, Icon service), which would save an icon for every site the popup is opened on, so that storage stays bounded by the alias list and no record of visited sites builds up.
 
 #### O48 · Owner · Step 7 · Active
 
@@ -880,7 +880,7 @@ Clearing the token keeps the saved icons, which record the account they belong t
 
 #### O52 · Owner · Step 7 · Active
 
-A tab icon that is not a `data:` URL is ignored: nothing is fetched, shown or stored, and the letter tile stays. This departs from handoff §18's fallback of showing it unsaved for the current site, which Firefox 159 never reached (spike §2) and which would make the popup request the site.
+A tab icon that is not a `data:` URL is ignored: nothing is fetched, shown or stored, and the letter tile stays. This departs from the handoff's fallback of showing it unsaved for the current site (architecture.md, Tab icon under activeTab), which Firefox 159 never reached and which would make the popup request the site.
 
 #### O53 · Owner · Step 7 · Active
 
@@ -968,7 +968,7 @@ The popup checks the saved icons where it reads them, keeping an entry only when
 
 #### R155 · Ruling · Step 7 · Active
 
-Step 7's sizes and popup open time are reported, not fixed (O40): with 500 aliases and no icons its open time could not be told from step 6's within the run-to-run spread, with 300 saved icons it was about 19 ms slower again, and every run was over the 100 ms target (P20, P25). It added no dependency and no permission, and the figures are in the measurements archive.
+Step 7's sizes and popup open time are reported, not fixed (O40): with 500 aliases and no icons its open time could not be told from step 6's within the run-to-run spread, with 300 saved icons it was about 19 ms slower again, and every run was over the 100 ms target (P20, P25). It added no dependency and no permission, and the figures are in the git history, the current ones in architecture.md (Measurements).
 
 #### R156 · Ruling · Step 7 · Active
 
@@ -976,7 +976,7 @@ First seen wins (O53): the popup sends no save for a site that already has a usa
 
 #### R157 · Ruling · Step 7 · Active
 
-Two cheap open-time fixes of the step 7 fix wave stay: only a tile that shows an icon clips, and the saved icons are the first value the popup reads, because they are the largest. Lazy image loading was tried and left out, because it gave no open-time gain and a row scrolling into view could paint a blank tile first; which of the two fixes closed the earlier gap is not known, and the figures are in the measurements archive.
+Two cheap open-time fixes of the step 7 fix wave stay: only a tile that shows an icon clips, and the saved icons are the first value the popup reads, because they are the largest. Lazy image loading was tried and left out, because it gave no open-time gain and a row scrolling into view could paint a blank tile first; which of the two fixes closed the earlier gap is not known, and the figures are in the git history, the current ones in architecture.md (Measurements).
 
 #### R158 · Ruling · Step 7 · Active
 
@@ -998,11 +998,11 @@ Two findings of step 7's final review stay as documented limits. Nothing bounds 
 
 #### P25 · Gap · Step 7 · Open
 
-With 500 aliases, step 7's popup open time could not be told from step 6's when no icons are saved and was about 19 ms slower with 300 saved icons, every run over the 100 ms target (R155); it is reported, not fixed (O40, P20). Open: if it starts to matter, the plan's remedies are a smaller cap or a key per site, and virtualising the list, which O23 ruled out for now; the figures are in the measurements archive.
+With 500 aliases, step 7's popup open time could not be told from step 6's when no icons are saved and was about 19 ms slower with 300 saved icons, every run over the 100 ms target (R155); it is reported, not fixed (O40, P20). Open: if it starts to matter, the plan's remedies are a smaller cap or a key per site, and virtualising the list, which O23 ruled out for now; the figures are in the git history, the current ones in architecture.md (Measurements).
 
 #### P26 · Gap · Step 7 · Open
 
-That Firefox reports a tab's icon as a `data:` URL is observed, not documented (spike §2, and Firefox 159 in the e2e, for a page with a favicon file and one with an SVG icon link); if a later Firefox reports `https:` URLs, every tile stays a letter (O52) with no error. Open: rerun the icon e2e after a Firefox update.
+That Firefox reports a tab's icon as a `data:` URL is observed, not documented (architecture.md, Tab icon under activeTab, and Firefox 159 in the e2e, for a page with a favicon file and one with an SVG icon link); if a later Firefox reports `https:` URLs, every tile stays a letter (O52) with no error. Open: rerun the icon e2e after a Firefox update.
 
 #### P27 · Gap · Step 7 · Open
 
@@ -1018,7 +1018,7 @@ Of step 7's e2e limits, the icons groups' dependence on their order and the PNG 
 
 ## Simplification analysis decisions (2026-11-16)
 
-Analysis: `docs/plans/simplification-analysis.md` (branch `simplify-analysis`; it stays in `docs/plans/`, O64), with each batch's plan in `docs/archive/plans/`. Batches 1 to 10 were merged into `main` on 2026-11-16 (55580a2 to c14b97a), batch 11 was empty, and batches 12 and 13 were merged on 2026-11-17 (5264cfb); batch 14's blocks are in the last section.
+The analysis and each batch's plan are in the git history. Batches 1 to 10 were merged into `main` on 2026-11-16, batch 11 was empty, and batches 12 and 13 were merged on 2026-11-17; batch 14's blocks are in the last section.
 
 #### O54 · Owner · Simplification · Active
 
@@ -1040,9 +1040,9 @@ The preview platform, the sample-data page used when the popup opened as a plain
 
 The decisions log holds one block per ID, never a table, because the formatter pads table columns; the batch 1 conversion from tables changed no word, which a checker confirmed against the previous commit, and the index that later rewrote the text is R180.
 
-#### R163 · Ruling · Simplification · Active
+#### R163 · Ruling · Simplification · Amended by O77
 
-The spike code is deleted and the e2e scripts live in `e2e/`, where R99's real-popup checks now run, while `spikes/REPORT.md` stays as the evidence the rulings cite. The spike's raw logs were git-ignored, so deleting them lost the only copy, and the report's results are the record.
+The spike code is deleted and the e2e scripts live in `e2e/`, where R99's real-popup checks now run, while the spike report, now in the git history with its facts in `docs/architecture.md`, stays as the evidence the rulings cite (O77). The spike's raw logs were git-ignored, so deleting them lost the only copy, and the report's results are the record.
 
 #### R164 · Ruling · Simplification · Active
 
@@ -1052,9 +1052,9 @@ The create failure is a single flag with no sequence number, which amends R100's
 
 The preview platform is deleted (O57) with the popup's plain-page branch and the app's preview-only inputs, so the popup opened as a plain page fails for want of the extension API; nothing that ships opens it.
 
-#### O58 · Owner · Simplification · Amended by O65
+#### O58 · Owner · Simplification · Amended by O65 and O77
 
-A ruling is short, at most three sentences of behaviour, with implementation detail in the commit message or the plan, and an amending ruling also rewrites the amended block, its status and its sentence restated as the amended rule, in the same commit (O65). A step plan stays under about 150 lines and moves to `docs/archive/plans/` on merge; the rule applies from simplification batch 4, and batch 14 condensed the older blocks into this index (R180).
+A ruling is short, at most three sentences of behaviour, with implementation detail in the commit message or the plan, and an amending ruling also rewrites the amended block, its status and its sentence restated as the amended rule, in the same commit (O65). A step plan stays under about 150 lines and is deleted on merge, git history keeping it (O77); the rule applies from simplification batch 4, and batch 14 condensed the older blocks into this index (R180).
 
 #### O59 · Owner · Simplification · Active
 
@@ -1130,7 +1130,7 @@ Repeated CSS for the quiet icon button, the quiet text button, truncation and ic
 
 #### O63 · Owner · Simplification · Active
 
-The row-action rewrite keeps a minimal popup overlay: each alias holds the merged patch of its latest clicks until the reply to the newest of them arrives (R178), so every click toggles from what the row shows, however fast the clicks come. The latency gate passed, a click reaching the stored record in a median 7 ms, but without the overlay a second click before the record arrives would ask for the same state again, so Claude recommended keeping it and the owner agreed; the gate's figures are in the measurements archive.
+The row-action rewrite keeps a minimal popup overlay: each alias holds the merged patch of its latest clicks until the reply to the newest of them arrives (R178), so every click toggles from what the row shows, however fast the clicks come. The latency gate passed, a click reaching the stored record in a median 7 ms, but without the overlay a second click before the record arrives would ask for the same state again, so Claude recommended keeping it and the owner agreed; the gate's figures are in the git history, the current ones in architecture.md (Measurements).
 
 #### R176 · Ruling · Simplification · Amended by O71
 
@@ -1150,27 +1150,21 @@ A failure whose alias still has a click waiting for its reply in the popup is no
 
 ## Simplification batch 14 (the index)
 
-Plan: `docs/archive/plans/simplify-batch-14.md`.
-
-#### O64 · Owner · Simplification · Active
-
-`docs/plans/simplification-analysis.md` stays in `docs/plans/`; it is not archived (2026-11-17).
+#### O64 · Owner · Simplification · Superseded → O77
 
 #### O65 · Owner · Simplification · Active
 
 An amending ruling also rewrites the amended block: its status, and its sentence restated as the amended rule, in the same commit. This amends O58's rule that an amendment changed only the amended block's heading (2026-11-17).
 
-#### O66 · Owner · Simplification · Active
+#### O66 · Owner · Simplification · Superseded → O77
 
-The measurement logs moved to the measurements archive are P8, P20, P25, R114, R120, R126, R134, R155 and R157, plus the batch 12 latency gate; R119 is not one (it corrects D3's list, 2026-11-17).
+#### R180 · Ruling · Simplification · Amended by O77
 
-#### R180 · Ruling · Simplification · Active
-
-The decisions log is an index of current rules, one block per ID with kind, step and status and its amendments folded in; the full text as it stood before the index, and the measurement logs, are kept unchanged in the archive.
+The decisions log is an index of current rules, one block per ID with kind, step and status and its amendments folded in; the full text as it stood before the index, and the measurement logs, are in the git history.
 
 #### R181 · Ruling · Simplification · Active
 
-Where the archive text and the code disagreed and no later block explained it, the index states what the code does; no behaviour changed. The IDs so corrected are O11, O17, O60, O62, R14, R26, R29, R30, R31, R34, R35, R39, R57, R61, R64, R72, R73, R76, R77, R80, R84, R85, R89, R91, R94, R95, R101, R103, R106, R113, R115, R119, R125, R129, R132, R141, R149, R150, R154, R161, R170, R176, R179, P22 and P32.
+Where the earlier full text and the code disagreed and no later block explained it, the index states what the code does; no behaviour changed. The IDs so corrected are O11, O17, O60, O62, R14, R26, R29, R30, R31, R34, R35, R39, R57, R61, R64, R72, R73, R76, R77, R80, R84, R85, R89, R91, R94, R95, R101, R103, R106, R113, R115, R119, R125, R129, R132, R141, R149, R150, R154, R161, R170, R176, R179, P22 and P32.
 
 #### P34 · Gap · Simplification · Open
 
@@ -1184,15 +1178,13 @@ A running change that failed while another change waited for the same alias left
 
 A popup opened while an alias still has a pending change from an earlier popup puts only its own clicks in the alias's overlay, and the overlay wins over the pending record for the whole alias (R104). So while those clicks are in the overlay, a field that only the earlier change set shows its cached value: a note edit made while an earlier popup's switch is still running shows the switch as it was until the switch ends. Whether the row should show the earlier change's fields meanwhile: owner to decide.
 
-#### R182 · Ruling · Simplification · Active
-
-The merged step plans are archived; what stays binding from them is in CLAUDE.md.
+#### R182 · Ruling · Simplification · Superseded → O77
 
 ## Owner review of the built popup (2026-11-18)
 
 #### O67 · Owner · Owner review · Active
 
-Delete asks first (the yellow Last mail line, then Cancel and Delete anyway) for every alias that has ever received mail, not only for mail in the last 7 days; an alias that never received mail goes straight to the Undo bar. This replaces the seven-day rule of handoff §5.1 and §8.
+Delete asks first (the yellow Last mail line, then Cancel and Delete anyway) for every alias that has ever received mail, not only for mail in the last 7 days; an alias that never received mail goes straight to the Undo bar. This replaces the seven-day rule of the handoff (features.md, Delete and Undo).
 
 #### R183 · Ruling · Owner review · Active
 
@@ -1204,7 +1196,7 @@ When a sync ends, the sync icon finishes its current turn instead of stopping at
 
 #### R184 · Ruling · Owner review · Active
 
-Until that turn ends the sync button still reads "Syncing…" and does nothing when clicked, and the green "Synced just now" of handoff §5.5 starts when the spin stops and lasts 2.5 s (O68). Under reduced motion the icon does not spin, so the result shows at once.
+Until that turn ends the sync button still reads "Syncing…" and does nothing when clicked, and the green "Synced just now" of the handoff (features.md, The footer) starts when the spin stops and lasts 2.5 s (O68). Under reduced motion the icon does not spin, so the result shows at once.
 
 #### O69 · Owner · Owner review · Active
 
@@ -1216,11 +1208,11 @@ The Settings sync button keeps the neutral grey "Synced …", "Last synced …" 
 
 #### O70 · Owner · Owner review · Active
 
-The popup is 440 px wide instead of handoff §2's 380 px, so a typical Fastmail address (about 33 characters) shows in full on its row; a longer one still ends in an ellipsis with the full address in the tooltip (R32).
+The popup is 440 px wide instead of the handoff's 380 px (design.md, Popup layout), so a typical Fastmail address (about 33 characters) shows in full on its row; a longer one still ends in an ellipsis with the full address in the tooltip (R32).
 
 ## Ship review (2026-12-19)
 
-The owner's rulings on the 2026-12-02 review before the first AMO submission (`docs/plans/review-2026-12-02.md`), asked one at a time. The public listing of another Fastmail alias add-on served as a reference for AMO practice.
+The owner's rulings on the 2026-12-02 review before the first AMO submission (in the git history), asked one at a time. The public listing of another Fastmail alias add-on served as a reference for AMO practice.
 
 #### O71 · Owner · Ship review · Active
 
@@ -1240,7 +1232,7 @@ Version 1 is listed for desktop Firefox only, so the manifest declares no Firefo
 
 #### P37 · Gap · Ship review · Partly closed
 
-The first AMO submission still lacks its listing material: a privacy policy, the listing's summary, description, category and screenshots, the "requires payment" flag (Masked Email needs a paid Fastmail account) and reviewer notes. The licence is decided (O75).
+The first AMO submission's listing material is written: privacy policy, summary, description, category, "requires payment" flag and reviewer notes. Still open are the screenshots' upload and the homepage and support URL, which wait for the publish (O79). The licence is decided (O75).
 
 #### O75 · Owner · Ship review · Active
 
@@ -1248,7 +1240,7 @@ The add-on is licensed under MIT, with the copyright held as "bljp", the same na
 
 #### O76 · Owner · Ship review · Active
 
-Any key press in the popup restarts the failure bar's fade, as pointer movement does, so a keyboard user tabbing towards the bar keeps it until they reach it; keyboard focus inside it still holds it. This amends R123 and handoff §7, and answers the review's finding that the bar faded before a keyboard user could reach it.
+Any key press in the popup restarts the failure bar's fade, as pointer movement does, so a keyboard user tabbing towards the bar keeps it until they reach it; keyboard focus inside it still holds it. This amends R123 and the handoff's fade rule (features.md, The failure bar), and answers the review's finding that the bar faded before a keyboard user could reach it.
 
 #### O77 · Owner · Ship review · Active
 
@@ -1276,8 +1268,76 @@ When the failure bar closes while focus is inside it, focus moves to the Setting
 
 #### R189 · Ruling · Ship review · Active
 
-The footer's sync error tooltip names no cause, because Settings' status is the only place a problem is described (handoff §9); Settings words an HTTP error Fastmail returned as "Fastmail returned an error (HTTP n)". A sync refused because of an untrusted API address drops the stored session, so the next retry fetches a fresh one.
+The footer's sync error tooltip names no cause, because Settings' status is the only place a problem is described (features.md, Settings); Settings words an HTTP error Fastmail returned as "Fastmail returned an error (HTTP n)". A sync refused because of an untrusted API address drops the stored session, so the next retry fetches a fresh one.
 
 #### R190 · Ruling · Ship review · Active
 
 The sources zip holds only an allowlist of the files a reviewer needs to rebuild the add-on, so untracked or local files can never ship.
+
+#### R191 · Ruling · Ship review · Active
+
+Each section of the three documents ends with a line naming the decision blocks that govern it, so a ruling finds its passage by ID.
+
+#### R192 · Ruling · Ship review · Active
+
+The sort chip is the rounded chip the owner reviewed in the built popup, not a pill. This amends R23.
+
+#### R193 · Ruling · Ship review · Active
+
+A 403 from Fastmail, like a 401, counts as a rejected token, because a token without Masked Email access must be replaced.
+
+#### R194 · Ruling · Ship review · Active
+
+A request Fastmail redirects to another origin loses its token, because the browser's default redirect handling is kept.
+
+#### P38 · Gap · Ship review · Open
+
+The search field's and Settings' input borders at rest fall short of the 3:1 contrast the design requires for field boundaries. Open: the owner decides whether they darken.
+
+#### P39 · Gap · Ship review · Open
+
+The filter chip's × is smaller than the small-target size. Open: the owner decides whether it grows.
+
+#### P40 · Gap · Ship review · Parked
+
+At a large minimum font size, text overflows the fixed-height rows and spills over their borders, and a site group's name can disappear from its header. Parked: not needed for v1 (ship review).
+
+#### P41 · Gap · Ship review · Parked
+
+The popup is blank until every row is in the page, about a second at 5,000 aliases. Parked: not needed for v1 (ship review).
+
+#### P42 · Gap · Ship review · Parked
+
+A rate-limit answer's requested wait is never read, so the open popup retries every 30 s and each failed change starts a failure sync. Parked: not needed for v1 (ship review).
+
+#### P43 · Gap · Ship review · Parked
+
+Two UI tests race real timers and fail under load, against the rule that tests are not timing-sensitive. Parked: not needed for v1 (ship review).
+
+#### P44 · Gap · Ship review · Parked
+
+A sync's status write can overwrite Checking with a sync error while a token check runs, a sibling of P1. Parked: not needed for v1 (ship review).
+
+#### P45 · Gap · Ship review · Parked
+
+Two failed changes at once can start two failure syncs, because the check that no sync is running and the start of one are not atomic. Parked: not needed for v1 (ship review).
+
+#### P46 · Gap · Ship review · Parked
+
+After a schema change and a failed startup sync, pending change records outlive the page, because reconcile returns early when no list is cached. Parked: not needed for v1 (ship review).
+
+#### P47 · Gap · Ship review · Parked
+
+If storage fails when a change settles, the waiting change is never sent and its pending record stays for the page's life. Parked: not needed for v1 (ship review).
+
+#### P48 · Gap · Ship review · Parked
+
+The window that marks a sync as running is shorter than a sync of three requests in a row, so a second sync can start under the first. Parked: not needed for v1 (ship review).
+
+#### P49 · Gap · Ship review · Parked
+
+A sync started from the Token error footer shows a red "Syncing…" beside it for up to one spin turn. Parked: not needed for v1 (ship review).
+
+#### P50 · Gap · Ship review · Parked
+
+Settings keeps the previous account address beside Invalid token when a token is rejected. Parked: not needed for v1 (ship review).

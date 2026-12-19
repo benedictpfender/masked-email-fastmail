@@ -57,7 +57,7 @@
   white-space: nowrap;
 }
 
-/* --muted, not the prototype's #9AA1AB, which is below 4.5:1 (§12.2). */
+/* --muted, not a lighter grey, which is below 4.5:1 (docs/design.md, Focus, contrast and targets). */
 .section-header__separator {
   color: var(--muted);
 }

@@ -1,4 +1,4 @@
-/* Handoff §4: padding 0 16 12, 6 px between rows. The header above stays put; this scrolls. */
+/* docs/design.md, Popup layout: padding 0 16 12, 6 px between rows. The header above stays put; this scrolls. */
 .alias-list {
   display: flex;
   flex: 1;

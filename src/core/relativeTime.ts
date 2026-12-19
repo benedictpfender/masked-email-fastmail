@@ -1,5 +1,5 @@
 /**
- * Relative time wording, handoff §8.
+ * Relative time wording, docs/features.md, Relative time.
  *
  * Boundaries are elapsed time, not calendar days: "Yesterday" means 24 to 47 hours ago.
  * Future timestamps (clock skew) are treated as "now".

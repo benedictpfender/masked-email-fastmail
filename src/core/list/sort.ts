@@ -69,7 +69,7 @@ export function parseSortPrefs(value: unknown): SortPrefs {
   return known === undefined ? DEFAULT_SORT : { key: known, reversed };
 }
 
-/** Choosing a sort resets the direction to its default (§5.3). */
+/** Choosing a sort resets the direction to its default (docs/features.md, Sort). */
 export function chooseSort(key: SortKey): SortPrefs {
   return { key, reversed: false };
 }

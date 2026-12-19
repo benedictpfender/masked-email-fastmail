@@ -9,7 +9,7 @@ import {
 } from './options';
 import { REASON_DOMAIN } from './wording';
 
-/** The Create button: idle, a request in flight, then "Copied" or "Created" until the timer ends (§5.2). */
+/** The Create button: idle, a request in flight, then "Copied" or "Created" until the timer ends (docs/features.md, The Create bar). */
 export type CreatePhase = 'idle' | 'creating' | 'copied' | 'created';
 
 /** The text line being edited in the Create panel. */

@@ -26,7 +26,7 @@ interface SettingsProps {
 
 const SAVED_TOKEN_DOTS = '•'.repeat(12);
 
-/** Settings page, handoff §9. The token is never rendered back: saved means a fixed run of dots. */
+/** Settings page, docs/features.md, Settings. The token is never rendered back: saved means a fixed run of dots. */
 export function Settings({ connection, now, onBack, onSync, syncSuccesses }: SettingsProps) {
   const { settings: status, settingsSync, tokenFieldOpen } = describeConnection(connection, now);
   // With no token, or while one is checked, a sync does nothing, so the button is inert (O69).

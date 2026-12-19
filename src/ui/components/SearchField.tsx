@@ -52,7 +52,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
   );
 }
 
-/** Header search field, handoff §5.3: query, filter chip, `/` shortcut and the `:` command list. */
+/** Header search field, docs/features.md, Search: query, filter chip, `/` shortcut and the `:` command list. */
 export function SearchField({
   query,
   onQuery,

@@ -14,7 +14,7 @@ const clipboard: Clipboard = {
   writeText: (text) => navigator.clipboard.writeText(text),
 };
 
-/** Relies on the activeTab grant from the toolbar click. Spike results: spikes/REPORT.md. */
+/** Relies on the activeTab grant from the toolbar click. Measured facts: docs/architecture.md, Tab icon under activeTab. */
 const currentSite: CurrentSite = {
   async get() {
     const [tab] = await browser.tabs.query({ active: true, currentWindow: true });

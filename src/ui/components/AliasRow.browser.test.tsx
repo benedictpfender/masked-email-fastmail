@@ -408,7 +408,7 @@ describe('AliasRow footer', () => {
       expect(actions.onDelete).not.toHaveBeenCalled();
     });
 
-    it('keeps the question out of sight, as the handoff has no extra warning text', async () => {
+    it('keeps the question out of sight, as the spec allows no extra warning text', async () => {
       const actions = makeActions();
       await render(<Row row={CONFIRMING} actions={actions} expanded />);
 

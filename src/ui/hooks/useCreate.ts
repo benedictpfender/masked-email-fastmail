@@ -18,7 +18,7 @@ import type { CreateResult } from '../../core/create/service';
 import { siteHost } from '../../core/site';
 import type { CreateArgs, MaskedEmail } from '../../core/types';
 
-/** How long the button keeps "Copied" / "Created" before it returns to Create (§5.2). */
+/** How long the button keeps "Copied" / "Created" before it returns to Create (docs/features.md, Creating an alias). */
 const DONE_MS = 1_500;
 
 interface UseCreateInput {
@@ -54,7 +54,7 @@ export interface CreateModel {
 
 /**
  * The state behind the Create bar: the create state machine (`core/create/machine`) plus its effects,
- * per handoff §5.2 and R72-R88. Requests go through `createAlias`, which the platform runs in the
+ * per docs/features.md, Creating an alias, and R72-R88. Requests go through `createAlias`, which the platform runs in the
  * background (R81).
  */
 export function useCreate({
