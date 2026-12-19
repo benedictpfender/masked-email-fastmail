@@ -82,6 +82,16 @@
   border-radius: 50%;
 }
 
+.search-field__chip-clear:focus-visible {
+  outline: none;
+}
+
+/* The focus ring stays the 18 px circle, as base.css draws it for other buttons. */
+.search-field__chip-clear:focus-visible::before {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
 .search-field__chip-clear:hover::before {
   background: var(--accent-tint-hover);
 }

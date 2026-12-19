@@ -168,7 +168,7 @@ Rules: O39, O68, O76, R84, R118, R125, R129, R133, R184
 ## Focus, contrast and targets
 
 - Every interactive element shows `--focus-ring` at `--focus-offset`; the row's copy target draws it around the whole card, inset; fields show focus through an `--accent` border and `--focus-glow`; the Create button uses `--ink`.
-- Hit sizes: `--icon-button` for icon buttons, `--quiet-height` for quiet text buttons, small × and the filter chip's ×, `--search-button` for the funnel and the search clear ×, `--kbd-size` for the `/` hint, `--section-height` around the sort chip, `--menu-item-height` and `--command-height` for list items.
+- Hit sizes: `--icon-button` for icon buttons, `--quiet-height` for quiet text buttons, small × and the filter chip's ×, `--search-button` for the funnel and the search clear ×, `--section-height` around the sort chip, `--menu-item-height` and `--command-height` for list items.
 - Contrast: `--ink`, `--ink-2`, `--muted` and `--text-faint` meet AA on white; on grey cards `--muted` replaces `--text-faint`. White text on the tile palette, on `--accent` and the suffix at `--on-accent-address` meet at least 4.5:1.
 
 Rules: R55, R60, R62, R78, O81

@@ -6,7 +6,7 @@ Desktop Firefox 140 or later only. It needs a paid Fastmail account with Masked 
 
 ## Install
 
-Install it from addons.mozilla.org (link to follow), or build it from source (below) and load `.output/firefox-mv3` through `about:debugging` as a temporary add-on.
+It will be installable from addons.mozilla.org once listed. Until then, build it from source (below) and load `.output/firefox-mv3` through `about:debugging` as a temporary add-on.
 
 ## The Fastmail API token
 
