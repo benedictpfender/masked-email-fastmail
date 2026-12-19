@@ -54,7 +54,7 @@ export const FILTER_LABEL: Record<Filter, string> = {
   deleted: 'Deleted',
 };
 
-/** The `:` command list's descriptions, from the prototype. */
+/** The `:` command list's descriptions (docs/features.md, Search). */
 export const COMMAND_DESCRIPTION: Record<Filter, string> = {
   active: 'Active aliases',
   disabled: 'Disabled aliases',
