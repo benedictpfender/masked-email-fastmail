@@ -24,7 +24,7 @@ Masked Email for Fastmail puts your Fastmail Masked Email aliases in the Firefox
 **Requirements**
 
 - A paid Fastmail account with Masked Email.
-- A Fastmail API token with Masked Email access only. In Fastmail, open Settings, then Privacy & Security (Manage API tokens), create the token, then paste it into the extension's Settings.
+- A Fastmail API token with Masked Email access only. In Fastmail, open Fastmail › Privacy & Security (https://app.fastmail.com/settings/security/tokens), create an API token with Masked Email access only, then paste it into the extension's Settings.
 
 This extension is not made by or affiliated with Fastmail.
 

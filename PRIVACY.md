@@ -16,7 +16,7 @@ Fastmail's own privacy policy governs what Fastmail does with this data. Firefox
 
 Everything is kept in this browser's extension storage (`storage.local`) and nowhere else, never in `storage.sync`:
 
-- your API token, readable only by the extension's background script
+- your API token, used only by the extension's background script, never shown, and never sent anywhere but Fastmail
 - the Fastmail session and your alias list, so the popup opens at once
 - pending changes that have not reached Fastmail yet
 - your settings: the list sort and the address domain

@@ -10,7 +10,7 @@ Install it from addons.mozilla.org (link to follow), or build it from source (be
 
 ## The Fastmail API token
 
-1. In Fastmail, open Settings, then Privacy & Security (Manage API tokens).
+1. In Fastmail, open [Fastmail › Privacy & Security](https://app.fastmail.com/settings/security/tokens).
 2. Create an API token with Masked Email access only.
 3. Open the extension's Settings (the gear in the popup) and paste the token into Token.
 
