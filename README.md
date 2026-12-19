@@ -1,0 +1,58 @@
+# Masked Email for Fastmail
+
+A Firefox extension that creates and manages [Fastmail](https://www.fastmail.com) Masked Email aliases for the site you are on. Open the popup on a page and it lists the aliases for that site, creates a new one with a click, and lets you copy, disable, delete or annotate any alias. It is not made by or affiliated with Fastmail.
+
+Desktop Firefox 140 or later only. It needs a paid Fastmail account with Masked Email, and an API token.
+
+## Install
+
+Install it from addons.mozilla.org (link to follow), or build it from source (below) and load `.output/firefox-mv3` through `about:debugging` as a temporary add-on.
+
+## The Fastmail API token
+
+1. In Fastmail, open Settings, then Privacy & Security (Manage API tokens).
+2. Create an API token with Masked Email access only.
+3. Open the extension's Settings (the gear in the popup) and paste the token into Token.
+
+The token stays in this browser's extension storage and is sent only to Fastmail. To remove it, choose Clear token in Settings. See [PRIVACY.md](PRIVACY.md).
+
+## Build from source
+
+Requires Node 22 or later and pnpm 12.16.0 (pinned in `packageManager`; `corepack enable` picks it up).
+
+```sh
+pnpm install --frozen-lockfile
+pnpm build
+```
+
+The build is in `.output/firefox-mv3/`. `pnpm zip` also writes the extension zip and the sources zip that AMO reviewers get.
+
+## Development
+
+```sh
+pnpm dev              # WXT dev server; launches Firefox with hot reload
+pnpm check            # typecheck, lint, format check and unit tests (the pre-commit hook)
+pnpm browsers:install # one-time download of Playwright's Firefox
+pnpm test:ui          # UI tests in headless Firefox (the pre-push hook)
+pnpm lint:ext         # web-ext lint on the build
+```
+
+The end-to-end scripts in `e2e/` drive the real built extension in a headless Firefox against a fake Fastmail. Each script's docstring has its usage line. Set `FIREFOX` to the Firefox binary to run them on, for example:
+
+```sh
+pnpm build
+FIREFOX=/path/to/firefox python3 -I e2e/e2e_popup_list.py <work-dir> .output/firefox-mv3
+```
+
+## Documentation
+
+- [docs/features.md](docs/features.md): what the add-on does, view by view
+- [docs/design.md](docs/design.md): the visual and interaction design
+- [docs/architecture.md](docs/architecture.md): how it is built, and the measured Fastmail API and event-page facts
+- [docs/decisions.md](docs/decisions.md): the exact rules and their reasons
+- [docs/listing.md](docs/listing.md): the add-on store listing text and reviewer notes
+- [PRIVACY.md](PRIVACY.md): the privacy policy
+
+## Licence
+
+MIT, copyright bljp. See [LICENSE](LICENSE).
