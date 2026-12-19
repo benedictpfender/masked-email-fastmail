@@ -33,16 +33,16 @@ Rules: R2, R6, R27, R50, R68, R187
 
 ### Empty texts
 
-The site group with no aliases reads "No aliases for github.com yet. Create makes one and copies it." Under a filter it reads, for example, "No disabled aliases for github.com." Other reads "No other aliases." (with a site group) or "No aliases yet" (without), with the filter's word inserted ("No other disabled aliases."). Results read "No aliases match “x”." When the Just created alias is on the current site, the site group counts it and shows no empty text.
+The site group with no aliases reads "No aliases for github.com yet. Create makes one and copies it." Under a filter it reads, for example, "No disabled aliases for github.com." Other reads "No other aliases." (with a site group) or "No aliases yet" (without), with the filter's word inserted ("No other disabled aliases."). Results read "No aliases match “x”." ("No disabled aliases match “x”." under a filter) When the Just created alias is on the current site, the site group counts it and shows no empty text.
 
 ### What a row shows
 
-- A tile: the site's saved icon, else the first letter of the site's registrable domain. Aliases with no site show "@" and never an icon.
+- A tile: the site's saved icon, else the first letter or digit of the site's registrable domain, upper-case (a host with no registrable domain uses itself). Aliases with no site show "@" and never an icon.
 - The address on one line (an ellipsis when long). The row's tooltip is the full address, with the full note on a second line.
 - Under it the note, and at the right of that line a mail icon with the age of the last mail in short form: `today`, `2d`, `3w`, `6mo`, `1y`, or `—` for an alias that never received mail (tooltip "No mail yet"). The age's tooltip reads "Last mail 3 days ago" and the exact date and time ("12 Mar 2025, 14:05").
 - The switch, and a chevron that expands the row. A deleted row shows a "Deleted" badge instead of the switch.
 
-An expanded row (one at a time) adds: the editable note, the alias's own host or "No site", "Last mail …" or "No mail yet", a status line ("Disabled · mail goes to Trash" or "Deleted · mail bounces"), and a footer with "Created …" and Delete (Restore on a deleted row). Hovering "Last mail …" or "Created …" shows the exact date and time. Search matches are highlighted in the note.
+An expanded row (one at a time) adds: the editable note, the alias's own host without a leading `www.` or "No site", "Last mail …" or "No mail yet", a status line ("Disabled · mail goes to Trash" or "Deleted · mail bounces"), and a footer with "Created …" and Delete (Restore on a deleted row). Hovering "Last mail …" or "Created …" shows the exact date and time. Search matches are highlighted in the note.
 
 ### Relative time
 
@@ -62,7 +62,7 @@ Rules: O3, O17, O19, O20, R22, R26, R27, R29, R30, R31, R32, R40, R42, R44, R45,
 
 - Values: All (active and disabled, the default), Active, Disabled, Deleted. The filter resets to All on every open.
 - A filter other than All shows as a chip at the start of the field (its word while the field is empty). × ("Clear <Filter> filter") or Backspace in the empty field clears it.
-- Typing `:` at the start of the field lists the commands `:active`, `:disabled`, `:deleted` and, only while a filter is set, `:all`, each with its count. Arrow keys move with wrap-around, Enter or Tab accepts, Esc closes. Command text is never a search; leaving command mode drops it.
+- Typing `:` at the start of the field lists the commands `:active`, `:disabled`, `:deleted` and, only while a filter is set, `:all`, each with its count and a description ("Active aliases", "Disabled aliases", "Deleted aliases · mail bounces"). Arrow keys move with wrap-around, Enter or Tab accepts, Esc closes. Accepting a command sets the filter and clears the field. Command text is never a search; leaving command mode drops it.
 
 ### Funnel menu
 
@@ -70,9 +70,9 @@ One menu with Show (All, Active, Disabled, each with a count), Deleted with its 
 
 ### Sort
 
-- Last mail orders by the last mail, never-mailed aliases always last. Created orders by creation time. Address orders by address, ignoring case and accents, numbers in numeric order.
-- Directions are "Newest first"/"Oldest first" (Last mail, Created) and "A–Z"/"Z–A" (Address). The chip reads "Last mail · newest" or "Address · A–Z", with a tooltip such as "Sorted by last mail, newest first. Click to change."
-- Choosing a sort, even the current one, resets the direction to its default. Sort and direction persist across opens.
+- Last mail orders by the last mail, never-mailed aliases always last in both directions; ties go to the newest created, then the address. Created orders by creation time (an unreadable time counts as the oldest), ties by address. Address orders by address, ignoring case and accents, numbers in numeric order. Reverse order flips only the main key.
+- Directions are "Newest first"/"Oldest first" (Last mail, Created) and "A–Z"/"Z–A" (Address). The chip reads "Last mail · newest" or "Address · A–Z", with a tooltip such as "Sorted by last mail, newest first. Click to change." ("Sorted by date created, newest first. Click to change." for Created); the chip's accessible name is its visible text
+- Choosing a sort, even the current one, resets the direction to its default. Sort and direction persist across opens; a stored sort with an invalid field falls back to the default as a whole.
 
 ### View changes
 
@@ -91,6 +91,7 @@ Actions apply at once and revert in place if Fastmail rejects them. The backgrou
 
 ### Delete and Undo
 
+- An alias has received mail when it has a last-mail date, whatever its age; a date in the future or one that cannot be read counts as mail, so only an alias with no last-mail date is quiet.
 - An alias that never received mail goes straight to the Undo bar: "<address> deleted" and an Undo button, with a line that shrinks over 6 seconds, after which the row leaves the list (under the Deleted filter it stays as a Deleted card). The line pauses while the pointer is on the bar or keyboard focus is inside it. Under reduced motion the line is hidden and the 6 seconds stay.
 - An alias that has ever received mail asks first: the "Last mail …" line turns yellow and the footer becomes Cancel and Delete anyway. A screen reader hears "This alias has received mail. Delete anyway?". The question opens its row expanded. The switch, Restore, Retry, a note save, the chevron, the copy target or starting a note edit on any row closes it; Delete on another row moves it there or closes it; Undo, a strip’s × and an expiring Undo bar leave it open.
 - Undo returns the alias to its state before the delete, enabled or disabled, even while the delete is in flight. The row keeps its expanded state through the Undo bar, and a row still shown after its bar expired (the pinned Just created row) is an expanded Deleted card.
@@ -98,27 +99,27 @@ Actions apply at once and revert in place if Fastmail rejects them. The backgrou
 
 ### Held rows and fading
 
-A row you change stays in the list when it no longer matches the filter or search, and the counts update at once. Such a row holds for about 1 second, then fades out over about 1.4 seconds; pointer movement over it restarts the fade, keyboard focus inside holds it, and a row with a strip, an Undo bar or an open question does not fade (dismissing the strip lets it fade). Under reduced motion the fade is a blink after a short delay. A held row is released when the view changes, the popup closes, the fade ends or its Undo bar expires.
+A row you change stays in the list when it no longer matches the filter or search, and the counts update at once. Such a row holds for about 1 second, then fades out over about 1.4 seconds; pointer movement over it restarts the fade, keyboard focus inside holds it, and a row with a strip, an Undo bar or an open question does not fade (dismissing the strip lets it fade). Under reduced motion the fade is a blink after a short delay. When a held row's fade ends while focus is inside it, focus moves to a neighbouring row first. In search results a held Just created row is an ordinary row and may fade like any other. A held row is released when the view changes, the popup closes, the fade ends or its Undo bar expires.
 
 ### Quick successions
 
-Each click toggles from what the row shows, however fast. An alias has at most one change in flight and one waiting; a newer change merges into the waiting one and the latest value wins. A note edit made while an earlier popup's switch is still running shows the cached switch value until that switch ends (a known limitation, P36).
+Each click toggles from what the row shows, however fast. An alias has at most one change in flight and one waiting; a newer change merges into the waiting one and the latest value wins, and a delete followed by Undo before the delete was sent sends only the Undo. A note edit made while an earlier popup's switch is still running shows the cached switch value until that switch ends (a known limitation, P36).
 
 ### Focus
 
 After Delete on a quiet alias focus goes to Undo; after Undo or Restore, to the row's copy target; after Cancel, to Delete; after Delete anyway, to Undo. When an Undo bar expires with focus inside it, focus moves to the next row's copy target, else the previous one's, else the search field. Enter or Esc in a note edit returns focus to the note button.
 
-Rules: O6, O20, O37, O39, O63, O67, R32, R33, R46, R104, R107, R108, R109, R111, R112, R116, R117, R118, R119, R125, R127, R129, R132, R178, R183, P36
+Rules: O6, O20, O37, O39, O63, O67, R32, R33, R46, R104, R107, R108, R109, R110, R111, R112, R116, R117, R118, R119, R125, R127, R129, R132, R178, R183, P36
 
 ## Creating an alias
 
 ### The Create bar
 
-A split button. The main part reads "Create github.xxxxx@fastmail.com" (the automatic prefix, an illustrative ".xxxxx@" and the Domain setting) or "New alias" when there is no prefix. The chevron opens the options panel. One press creates an enabled alias, copies its address and pins it under Just created.
+A split button. The main part reads "Create github.xxxxx@fastmail.com" (the automatic prefix, an illustrative ".xxxxx@" and the Domain setting) or "New alias" when there is no prefix (an IP address gives none). The chevron opens the options panel. One press creates an enabled alias, copies its address and pins it under Just created.
 
 - While the request runs the button shows "Creating…". On success it reads "Copied" with a check for 1.5 seconds, the options reset and the panel closes. If the copy fails the alias is still pinned, its row shows "Couldn’t copy" and the button reads "Created".
 - The new alias is pinned at the top and the list scrolls to it. It stays until another is created, the view changes or the popup reopens. A successful create clears an active search and keeps the filter.
-- A create is decided by Fastmail's answer alone. On failure a red footer on the bar reads "Couldn’t create the alias. Try again.", keeps the options and fades out after about 6 seconds; press Create again. A create that timed out but reached Fastmail can leave a duplicate. After a failed create the background also starts a sync, so a rejected token turns the footer to a token error and greys Create. A create refused locally (see below) sends no request and starts no sync.
+- A create is decided by Fastmail's answer alone. On failure a red footer on the bar reads "Couldn’t create the alias. Try again.", keeps the options and fades out after about 6 seconds (under reduced motion it does not fade and goes after 5 seconds); press Create again. A create that timed out but reached Fastmail can leave a duplicate. After a failed create the background also starts a sync, so a rejected token turns the footer to a token error and greys Create. A create refused locally (see below) sends no request and starts no sync.
 - If the popup closes before the create finishes, the alias is pinned on the next open and not copied.
 
 ### Disabled reasons
@@ -192,6 +193,7 @@ A sync button (circular-arrow icon and text) and the Settings gear (tooltip "Set
 ### Syncing
 
 - A sync runs on open when the list is stale and when the user presses a sync button. While the popup is open and shows a sync error, it retries every 30 seconds; nothing retries while it is closed.
+- A sync with no token set up resets the status to Not set up only from Connected, Checking or Sync error; a rejected-token error stays until it is fixed.
 - A sync does not flicker a changed row back: pending changes apply over the fresh list.
 
 Rules: R3, R4, R5, R9, R10, R11, R16, R18, R106, R184, R187, R189, O68, O69
@@ -201,7 +203,7 @@ Rules: R3, R4, R5, R9, R10, R11, R16, R18, R106, R184, R187, R189, O68, O69
 Settings opens from the footer gear, the Token error link, a click on the Not set up or Checking footer, and automatically when nothing is set up. It has a back arrow ("Back to aliases") and a sync button in its footer. One card holds four rows.
 
 1. **Account.** The Fastmail account address, or "Not verified" until a token is accepted.
-2. **Token.** With nothing submitted the field is open, with a show or hide control and, once text is typed, "Clear typed token". Enter or leaving the field with text in it sends the token for checking, with no confirm button and no minimum length; moving to the field's own buttons does not submit. From then on, also after a reopen, the row shows fixed dots with a × ("Clear token"), whether the check is running, passed or failed; a rejected token's dots are red. Only × clears the token and any error, sets Status to "Not set up" and brings the open field back; there is no undo. Esc in the open field discards typed text. The saved token is never shown again.
+2. **Token.** With nothing submitted the field is open, with a show or hide control and, once text is typed, "Clear typed token". Enter or leaving the field with text in it sends the token for checking, with no confirm button and no minimum length; moving to the field's own buttons does not submit. From then on, also after a reopen, the row shows fixed dots with a × ("Clear token"), whether the check is running, passed or failed; a rejected token's dots are red. Only × clears the token and any error, sets Status to "Not set up" and brings the open field back; there is no undo. Esc in the open field discards typed text. The saved token is never shown again. The field asks the browser not to autofill, but Firefox ignores that on password fields, so its password manager may offer to save the token.
 3. **Status**, the only place a problem is described: Connected (green), Checking token… and Not set up (grey), Couldn’t sync (amber, with a Retry button), Invalid token and No Masked Email permissions (red). An error status’s tooltip names the cause in plain words, with the HTTP status when Fastmail returned one: "Fastmail returned HTTP 401", "Fastmail returned an error (HTTP 500)", "Couldn’t reach Fastmail", "Fastmail didn’t respond in time", "This token can’t manage Masked Email".
 4. **Domain.** The domain in the Create button's address preview, `fastmail.com` by default; display only, because Fastmail chooses the domain of a new address. Enter or leaving saves, Esc cancels. An empty entry resets to `fastmail.com`; an invalid one is discarded.
 
@@ -219,6 +221,7 @@ Rules: O2, O11, O12, O69, R2, R5, R8, R13, R16, R18, R19, R185, R189
 - Esc ends an edit in the Create panel, the row note, the Domain field and the token field. In Settings a spare Esc goes back to the list and focus returns to the footer's gear. Entering Settings focuses its Back button.
 - Enter commits a field. The funnel menu returns focus to the control that opened it on Esc or a choice, and leaves focus where you put it after a click elsewhere.
 - Each row has one copy target covering the card ("Copy <address>"). The switch is a real switch ("Disable alias"/"Enable alias"); the chevron and collapsible headers report whether they are expanded ("github.com, 3 aliases"). Panel line buttons are named "<action>: <visible text>" ("Edit note: Receipts").
+- A retry after a sync error keeps the sync error as the footer's announced state while it runs, so the alert is not announced again.
 - Busy or inert buttons (sync, a creating Create button, panel lines) stay focusable and report as disabled to assistive technology.
 - Announcements come from persistent hidden status and alert regions, so a changing relative time is never re-announced: the footer (fixed text per state), copy results ("Copied <address>", "Couldn’t copy") and Create ("Creating alias…"). Failure strips, the failure bar, the create failure footer and the delete question are alerts.
 - Colour is never the only signal: the switch has position and border, sync states have text, the yellow line has the words "Last mail".
@@ -232,7 +235,7 @@ Stored and shown again: the token (never echoed), the cached list and saved site
 
 Reset on every open: the filter, search text, expanded row, collapsed groups, scroll position, Just created, held and fading rows, Undo bars and the failure bar's timer. After a reopen a deleted alias is in the Deleted filter and Restore works.
 
-Changes in flight continue in the background after the popup closes. If the background stops mid-request, its next start settles each pending change: it is dropped if the list already holds its value, otherwise it becomes a failed change with Retry. Nothing is resent automatically and a create is never retried. After a browser restart or an update the stored data persists. When the stored data's version changes, the cached list, saved icons, session and connection status are discarded (never the token) and the list syncs again; with a token, the footer reads "Sync error · not synced yet" until that sync ends.
+A failed change whose value the list already holds after a sync (for example set in Fastmail's own app) disappears. Changes in flight continue in the background after the popup closes. If the background stops mid-request, its next start settles each pending change: it is dropped if the list already holds its value, otherwise it becomes a failed change with Retry. Nothing is resent automatically and a create is never retried. After a browser restart or an update the stored data persists. When the stored data's version changes, the cached list, saved icons, session and connection status are discarded (never the token) and the list syncs again; with a token, the footer reads "Sync error · not synced yet" until that sync ends.
 
 Rules: O7, O33, R6, R17, R24, R96, R97, R106, R177, R187
 
