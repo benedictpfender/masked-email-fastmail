@@ -4,7 +4,7 @@ import type { KeyValueStore } from '../platform';
 import type { SiteIcons } from './types';
 import { isIconSource, isSiteKeyShape, isStoredIcon, parseSiteIcons } from './validate';
 
-/** Re-encodes a `data:` source as a small PNG data URL; null when it cannot be decoded within the decode timeout (a stuck image must not hold the event page open). */
+/** Re-encodes a `data:` source as a small PNG data URL; null when it cannot be decoded within the decode timeout (docs/architecture.md, Icon service). */
 export type Rasterise = (source: string) => Promise<string | null>;
 
 export interface IconService {

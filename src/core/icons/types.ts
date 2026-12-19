@@ -12,7 +12,7 @@ export const MAX_SOURCE_CHARS = 262_144;
 export const MAX_ICON_CHARS = 16_384;
 /** Largest side of a stored icon in px. */
 export const MAX_ICON_PX = 64;
-/** How long a decode may take before the icon is dropped, so a stuck image cannot hold the event page open. */
+/** How long a decode may take before the icon is dropped (docs/architecture.md, Icon service). */
 export const DECODE_TIMEOUT_MS = 2_000;
 /** Every stored icon starts with this. */
 export const PNG_PREFIX = 'data:image/png;base64,';
