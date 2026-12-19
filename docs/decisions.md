@@ -1261,3 +1261,7 @@ The documentation is a short README (what the add-on is, install, build from sou
 #### O79 · Owner · Ship review · Active
 
 The history is rewritten once, just before the repo is published and after a backup: the prototype export leaves every commit, every author and committer email becomes the owner's GitHub noreply address with the name kept, and the co-author trailers are stripped. The repo is published from the owner's own GitHub account, under the owner's name.
+
+#### R186 · Ruling · Ship review · Active
+
+A failed change merged into the waiting one (O71) keeps its own kind while any of its fields survive the merge, so a failed merge's strip names the change that failed first; when the waiting change replaces every field it set, the merge takes the waiting change's kind.

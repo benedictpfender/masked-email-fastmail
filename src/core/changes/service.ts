@@ -30,6 +30,15 @@ function mergeRequests(older: ChangeRequest, incoming: ChangeRequest): ChangeReq
   return { id: incoming.id, kind: incoming.kind, patch };
 }
 
+/** The failed request merged into the waiting one; it keeps its kind while a field of it survives (R186). */
+function mergeFailed(failed: ChangeRequest, waiting: ChangeRequest): ChangeRequest {
+  const merged = mergeRequests(failed, waiting);
+  const survives =
+    (failed.patch.state !== undefined && waiting.patch.state === undefined) ||
+    (failed.patch.description !== undefined && waiting.patch.description === undefined);
+  return survives ? { ...merged, kind: failed.kind } : merged;
+}
+
 export function createChangeService(deps: {
   store: KeyValueStore;
   client: JmapClient;
@@ -171,8 +180,13 @@ export function createChangeService(deps: {
         const failedAlone = same && !updated && !waiting;
         // With the token changed and the record gone, there is nothing to write (R115).
         if (!continues && !same && !(request.id in stored)) return { failed: false, next };
+        // A failed change is sent again inside the waiting one (O71, R186); with the token
+        // changed, it belonged to the old account and the waiting change goes alone.
+        const carried =
+          continues && same && !updated ? mergeFailed(request, waiting.request) : null;
+        const continuing = carried ?? (continues ? waiting.request : null);
         let record: ChangeRecord | null = null;
-        if (continues) record = recordOf(waiting.request, 'pending');
+        if (continuing) record = recordOf(continuing, 'pending');
         else if (failedAlone) record = recordOf(request, 'failed');
         const changes = record ? { ...others, [request.id]: record } : others;
         const rows = cached.map((item) =>
@@ -181,7 +195,11 @@ export function createChangeService(deps: {
         await store.set(
           landed ? { [KEYS.aliases]: rows, [KEYS.changes]: changes } : { [KEYS.changes]: changes },
         );
-        if (continues) next = { waiting, token: current };
+        if (continues)
+          next = {
+            waiting: { ...waiting, request: continuing ?? waiting.request },
+            token: current,
+          };
         return { failed: same && !updated, next };
       } finally {
         // Still under the lock, also when storage failed: the jobs move on together with the record.

@@ -444,7 +444,7 @@ describe('apply: one running and one waiting request per alias (R116)', () => {
     expect(await recordsOf(store)).toEqual({});
   });
 
-  it('after the running request fails with one waiting, the record holds the waiting patch, pending, and onFailure runs once', async () => {
+  it('after the running request fails with one waiting, the merge is sent and the record holds it, pending (O71)', async () => {
     const { store, client, onFailure, service } = setup();
     const sent = gated(store, client);
     const one = service.apply(disable('a'));
@@ -454,16 +454,79 @@ describe('apply: one running and one waiting request per alias (R116)', () => {
     await one;
 
     expect(await recordsOf(store)).toEqual({
-      a: { kind: 'note', patch: { description: 'n' }, status: 'pending', at: NOW },
+      a: {
+        kind: 'disable',
+        patch: { state: 'disabled', description: 'n' },
+        status: 'pending',
+        at: NOW,
+      },
     });
     expect(await aliasesOf(store)).toEqual([alias('a'), alias('b')]);
     expect(onFailure).toHaveBeenCalledTimes(1);
     await ticks(3);
-    expect(sent.map((item) => item.patch)).toEqual([{ state: 'disabled' }, { description: 'n' }]);
+    expect(sent.map((item) => item.patch)).toEqual([
+      { state: 'disabled' },
+      { state: 'disabled', description: 'n' },
+    ]);
     sent[1]?.gate.resolve('updated');
     await two;
     expect(await recordsOf(store)).toEqual({});
     expect(onFailure).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failed merge leaves one failed record with the merged patch', async () => {
+    const { store, client, onFailure, service } = setup();
+    const sent = gated(store, client);
+    const one = service.apply(disable('a'));
+    await ticks(3);
+    const two = service.apply(note('n'));
+    sent[0]?.gate.resolve('rejected');
+    await one;
+    await ticks(3);
+    sent[1]?.gate.resolve('rejected');
+    await two;
+
+    expect(await recordsOf(store)).toEqual({
+      a: {
+        kind: 'disable',
+        patch: { state: 'disabled', description: 'n' },
+        status: 'failed',
+        at: NOW,
+      },
+    });
+    expect(onFailure).toHaveBeenCalledTimes(2);
+  });
+
+  it('the waiting change wins a field both set, and its kind', async () => {
+    const { store, client, service } = setup();
+    const sent = gated(store, client);
+    const one = service.apply(disable('a'));
+    await ticks(3);
+    const two = service.apply({ id: 'a', kind: 'enable', patch: { state: 'enabled' } });
+    sent[0]?.gate.resolve('rejected');
+    await one;
+
+    expect((await recordsOf(store)).a?.kind).toBe('enable');
+    await ticks(3);
+    expect(sent[1]?.patch).toEqual({ state: 'enabled' });
+    sent[1]?.gate.resolve('updated');
+    await two;
+  });
+
+  it('with the token changed during the failed request, the waiting change is sent alone', async () => {
+    const { store, client, service } = setup();
+    const sent = gated(store, client);
+    const one = service.apply(disable('a'));
+    await ticks(3);
+    const two = service.apply(note('n'));
+    await store.set({ [KEYS.token]: 'another-token' });
+    sent[0]?.gate.resolve('rejected');
+    await one;
+    await ticks(3);
+
+    expect(sent[1]?.patch).toEqual({ description: 'n' });
+    sent[1]?.gate.resolve('updated');
+    await two;
   });
 
   it('a request merged into the waiting one resolves when the waiting job settles', async () => {
