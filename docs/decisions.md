@@ -794,9 +794,9 @@ The e2e has no check that waits for a step 6 timer (the row fade and the failure
 
 #### R122 · Ruling · Step 6 · Superseded → O60
 
-#### R123 · Ruling · Step 6 · Amended by R177
+#### R123 · Ruling · Step 6 · Amended by R177 and O76
 
-The failure bar lists the popup's failure copies (R177) whose alias is still cached, with no request in flight, that were in no bar the user closed or that ran out, and whose row is not rendered (in a collapsed group, filtered or searched out, or Deleted under All; a row scrolled out of view shows its strip instead), oldest first: one reads "<failure text> <the address's local part>", for example "Couldn’t disable github.x7p2q", and several read "N changes didn’t save". It is an alert above the footer, in the list view only, at least 30 px tall in the danger colours, whose whole line is one Show button with an eye icon and the title "Fastmail didn’t accept the change. Show it to try again.", beside an × named "Dismiss message"; it fades over 9 s at full strength for 88 % of the time, pointer movement restarts the fade, keyboard focus inside holds it, reduced motion turns the fade into a blink after the same 9 s (O39), and a changed set of failures, or a return from Settings, shows a new bar with a fresh timer.
+The failure bar lists the popup's failure copies (R177) whose alias is still cached, with no request in flight, that were in no bar the user closed or that ran out, and whose row is not rendered (in a collapsed group, filtered or searched out, or Deleted under All; a row scrolled out of view shows its strip instead), oldest first: one reads "<failure text> <the address's local part>", for example "Couldn’t disable github.x7p2q", and several read "N changes didn’t save". It is an alert above the footer, in the list view only, at least 30 px tall in the danger colours, whose whole line is one Show button with an eye icon and the title "Fastmail didn’t accept the change. Show it to try again.", beside an × named "Dismiss message"; it fades over 9 s at full strength for 88 % of the time, pointer movement or any key press in the popup restarts the fade (O76), keyboard focus inside holds it, reduced motion turns the fade into a blink after the same 9 s (O39), and a changed set of failures, or a return from Settings, shows a new bar with a fresh timer.
 
 #### R124 · Ruling · Step 6 · Amended by R177
 
@@ -1245,3 +1245,7 @@ The first AMO submission still lacks its listing material: a privacy policy, the
 #### O75 · Owner · Ship review · Active
 
 The add-on is licensed under MIT, with the copyright held as "bljp", the same name as the git history's author.
+
+#### O76 · Owner · Ship review · Active
+
+Any key press in the popup restarts the failure bar's fade, as pointer movement does, so a keyboard user tabbing towards the bar keeps it until they reach it; keyboard focus inside it still holds it. This amends R123 and handoff §7, and answers the review's finding that the bar faded before a keyboard user could reach it.
