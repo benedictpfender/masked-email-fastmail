@@ -49,7 +49,7 @@ FIREFOX=/path/to/firefox python3 -I e2e/e2e_popup_list.py <work-dir> .output/fir
 - [docs/features.md](docs/features.md): what the add-on does, view by view
 - [docs/design.md](docs/design.md): the visual and interaction design
 - [docs/architecture.md](docs/architecture.md): how it is built, and the measured Fastmail API and event-page facts
-- [docs/decisions.md](docs/decisions.md): the exact rules and their reasons
+- [docs/gaps.md](docs/gaps.md): known gaps, not yet fixed
 - [docs/listing.md](docs/listing.md): the add-on store listing text and reviewer notes
 - [PRIVACY.md](PRIVACY.md): the privacy policy
 

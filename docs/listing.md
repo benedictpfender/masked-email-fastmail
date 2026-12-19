@@ -1,6 +1,6 @@
 # Add-on store listing (addons.mozilla.org)
 
-The text to paste into the AMO submission. Rules: O72, O73, O74, O75, O77, O78, P37
+The text to paste into the AMO submission.
 
 ## Basics
 
@@ -10,8 +10,8 @@ The text to paste into the AMO submission. Rules: O72, O73, O74, O75, O77, O78, 
 - Requires payment: yes (Masked Email needs a paid Fastmail account)
 - Homepage and support site: `https://github.com/benedictpfender/masked-email-fastmail`; support via `https://github.com/benedictpfender/masked-email-fastmail/issues`; no support email
 - Privacy policy: the text of `PRIVACY.md`, or `https://github.com/benedictpfender/masked-email-fastmail/blob/main/PRIVACY.md`
-- Platforms: desktop Firefox 140 or later; not Firefox for Android (O74)
-- Data collection (set in the manifest, O72): authentication information (the API token) and browsing activity (the site's domain, on create), both required
+- Platforms: desktop Firefox 140 or later; not Firefox for Android
+- Data collection (set in the manifest): authentication information (the API token) and browsing activity (the site's domain, on create), both required
 
 ## Summary (at most 250 characters)
 

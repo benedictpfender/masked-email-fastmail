@@ -29,5 +29,3 @@ Choose Clear token in the extension's Settings to delete the token. Removing the
 ## Contact
 
 Questions and reports: `https://github.com/benedictpfender/masked-email-fastmail/issues`.
-
-Rules: O72
