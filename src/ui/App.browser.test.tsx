@@ -610,6 +610,22 @@ describe('saved site icons in the popup (O46, O47, O52, R140 to R142)', () => {
   });
 });
 
+describe('the sync on open', () => {
+  it('opening on a fresh list with a pending change record asks for a sync (R187)', async () => {
+    const fake = makePlatform({
+      aliases: [makeAlias({ id: FIRST })],
+      records: {
+        [FIRST]: { kind: 'disable', patch: { state: 'disabled' }, status: 'pending', at: 1 },
+      },
+    });
+    const sync = vi.spyOn(fake.platform.commands, 'sync');
+
+    await renderApp({ aliases: [], records: {}, reuse: fake });
+
+    await expect.poll(() => sync.mock.calls.length).toBe(1);
+  });
+});
+
 describe('the Settings footer (O69)', () => {
   it('has a sync button that syncs', async () => {
     const { platform } = await renderApp({ aliases: [makeAlias()], records: {} });

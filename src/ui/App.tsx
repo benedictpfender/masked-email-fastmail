@@ -5,6 +5,7 @@ import {
   INITIAL_CONNECTION,
   isSyncing,
   KEYS,
+  syncOnOpen,
   type ConnectionState,
 } from '../core/connection/state';
 import { failureBar } from '../core/changes/display';
@@ -32,7 +33,6 @@ type View = 'list' | 'settings';
 
 const NO_ALIASES: MaskedEmail[] = [];
 const NO_CHANGES: ChangeRecords = {};
-const STALE_AFTER_MS = 60_000;
 const AUTO_RETRY_MS = 30_000;
 const BAR_TITLE = 'Fastmail didn’t accept the change. Show it to try again.';
 
@@ -129,12 +129,8 @@ export function App() {
     if (!loaded || opened.current) return;
     opened.current = true;
     setView(connection.status === 'not-set-up' ? 'settings' : 'list');
-    const { status, lastSyncedAt } = connection;
-    const stale = lastSyncedAt === null || Date.now() - lastSyncedAt > STALE_AFTER_MS;
-    if (status !== 'not-set-up' && !isSyncing(connection, Date.now()) && stale) {
-      void platform.commands.sync();
-    }
-  }, [loaded, connection, platform]);
+    if (syncOnOpen(connection, changes, Date.now())) void platform.commands.sync();
+  }, [loaded, connection, changes, platform]);
 
   // Auto-retry while a sync error is showing.
   const retrying = loaded && connection.status === 'sync-error';

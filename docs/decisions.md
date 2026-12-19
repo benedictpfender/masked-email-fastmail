@@ -122,9 +122,9 @@ While the popup is open and shows a sync error, it retries the sync every 30 sec
 
 A submitted token that Fastmail rejects (unauthorised, or without Masked Email permission) is discarded with its session, and the cached list stays. A token that cannot be checked (Fastmail unreachable, slow or answering oddly) is stored, so a later sync can use it.
 
-#### R6 · Ruling · Step 2 · Active
+#### R6 · Ruling · Step 2 · Amended by R187
 
-The cached list is stale 60 seconds after the last successful sync, and opening the popup on a stale list (or one never synced) starts a sync unless nothing is set up or a sync is already running.
+The cached list is stale 60 seconds after the last successful sync, and opening the popup on a stale list (or one never synced, or while any change is pending) starts a sync unless nothing is set up or a sync is already running.
 
 #### R7 · Ruling · Step 2 · Superseded → O12
 
@@ -1265,3 +1265,7 @@ The history is rewritten once, just before the repo is published and after a bac
 #### R186 · Ruling · Ship review · Active
 
 A failed change merged into the waiting one (O71) keeps its own kind while any of its fields survive the merge, so a failed merge's strip names the change that failed first; when the waiting change replaces every field it set, the merge takes the waiting change's kind.
+
+#### R187 · Ruling · Ship review · Active
+
+Opening the popup also starts a sync when any change is still pending, however fresh the list, so a background that stopped mid-request wakes and settles it.

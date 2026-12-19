@@ -1,3 +1,4 @@
+import type { ChangeRecords } from '../changes/types';
 import { REQUEST_TIMEOUT_MS } from '../jmap/client';
 
 export const SCHEMA_VERSION = 1;
@@ -50,4 +51,21 @@ export const INITIAL_CONNECTION: ConnectionState = {
 /** A sync is "running" only if it started less than 2 × REQUEST_TIMEOUT_MS ago (a killed event page leaves syncingSince behind). */
 export function isSyncing(connection: ConnectionState, now: number): boolean {
   return connection.syncingSince !== null && now - connection.syncingSince < 2 * REQUEST_TIMEOUT_MS;
+}
+
+export const STALE_AFTER_MS = 60_000;
+
+/**
+ * Whether opening the popup starts a sync: not when nothing is set up or one is running; otherwise
+ * when the list was never synced or is stale, or while any change is pending (R6, R187).
+ */
+export function syncOnOpen(
+  connection: ConnectionState,
+  records: ChangeRecords,
+  now: number,
+): boolean {
+  if (connection.status === 'not-set-up' || isSyncing(connection, now)) return false;
+  const { lastSyncedAt } = connection;
+  if (lastSyncedAt === null || now - lastSyncedAt > STALE_AFTER_MS) return true;
+  return Object.values(records).some((record) => record.status === 'pending');
 }
