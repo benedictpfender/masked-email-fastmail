@@ -5,7 +5,7 @@ This file is the index of the project's current rules: one block per decision ID
 Each block is a heading `#### <ID> · <Kind> · <Step> · <Status>` followed by the current rule in at most three sentences (O58); a superseded block is the heading alone. Blocks are never tables, because oxfmt pads table columns (R162).
 
 - **Kind:** `Owner` (an O block, decided by the project owner), `Ruling` (an R block, decided by Claude while building) or `Gap` (a P block, a known gap).
-- **Step:** the step whose build or review raised the entry: `Spike`, `Step N` for a numbered step (for example `Step 2`), `UI harness`, `Step 4 simplification`, `Simplification` or `Owner review` (the owner's feedback on the built popup).
+- **Step:** the step whose build or review raised the entry: `Spike`, `Step N` for a numbered step (for example `Step 2`), `UI harness`, `Step 4 simplification`, `Simplification`, `Owner review` (the owner's feedback on the built popup) or `Ship review` (the owner's rulings on the review before the first AMO submission).
 - **Status:**
   - `Active`: the rule holds as written.
   - `Amended by X`: the later block X changed the rule; X may be a list (for example "Amended by R153 and R156"), and the sentence here already states the amended rule.
@@ -56,13 +56,13 @@ Undo after a delete restores the state the alias had before (enabled or disabled
 
 Requests time out quickly (R1) and the background reconciles pending change records every time it wakes; there is no heartbeat.
 
-#### O8 · Owner · Spike · Open
+#### O8 · Owner · Spike · Amended by O72
 
-The data-collection declaration in the manifest is provisional and must be settled before the first AMO submission.
+The manifest's data-collection declaration is settled by O72: the API token and the current site's domain, both required.
 
-#### O9 · Owner · Spike · Open
+#### O9 · Owner · Spike · Amended by O73
 
-The extension ID is a placeholder and must be replaced by the permanent ID before the first AMO submission.
+The extension ID is `masked-email-fastmail@bljp` (O73), permanent from the first AMO submission.
 
 #### O10 · Owner · Step 2 · Superseded → O11
 
@@ -732,9 +732,9 @@ The row-action e2e is its own script against the fake Fastmail, sharing the e2e 
 
 The state lock runs each call after every earlier one has finished, one at a time, and a failure reaches only its own caller; it is created once in the background, shared by every service that writes the cached aliases, the change records or the saved icons (R135), and held only around storage reads and writes, never around a request, and startup does not take it because it runs before any request. Saving and clearing the token take it only around the storage writes of their outcome, never around the token check's requests, so a settle in flight finishes first and a later one finds the token changed and writes nothing of its own outcome, its alias's waiting change going on with the stored token only while a token is stored and the alias is cached, and being dropped with its record otherwise (R116, R176); nothing that holds the lock saves or clears the token, so they cannot deadlock.
 
-#### R116 · Ruling · Step 5 · Amended by R176
+#### R116 · Ruling · Step 5 · Amended by R176 and O71
 
-An alias has at most one change in flight and one waiting: a new change for an alias with one waiting merges into it (the state and the note each replaced by the newer value, the kind taken from the newer change) and is answered when the merged change ends, a change in flight is never cancelled, and Delete then Undo before the delete was sent sends only the Undo. When the change in flight ends, only the waiting change is sent next, with the token stored at that moment, and it is dropped with its record when there is no token or its alias left the cache; a failure with a change waiting leaves the waiting change alone in the record, still pending, so what only the failed change asked for drops out of it (R176).
+An alias has at most one change in flight and one waiting: a new change for an alias with one waiting merges into it (the state and the note each replaced by the newer value, the kind taken from the newer change) and is answered when the merged change ends, a change in flight is never cancelled, and Delete then Undo before the delete was sent sends only the Undo. When the change in flight ends, the waiting change is sent next, with the token stored at that moment, and it is dropped with its record when there is no token or its alias left the cache; if the change in flight failed and the token is unchanged, the waiting change first takes in the failed change's fields wherever it sets none of its own, so the failed change is sent again with it (R176, O71).
 
 #### R117 · Ruling · Step 5 · Amended by R183
 
@@ -794,9 +794,9 @@ The e2e has no check that waits for a step 6 timer (the row fade and the failure
 
 #### R122 · Ruling · Step 6 · Superseded → O60
 
-#### R123 · Ruling · Step 6 · Amended by R177
+#### R123 · Ruling · Step 6 · Amended by R177 and O76
 
-The failure bar lists the popup's failure copies (R177) whose alias is still cached, with no request in flight, that were in no bar the user closed or that ran out, and whose row is not rendered (in a collapsed group, filtered or searched out, or Deleted under All; a row scrolled out of view shows its strip instead), oldest first: one reads "<failure text> <the address's local part>", for example "Couldn’t disable github.x7p2q", and several read "N changes didn’t save". It is an alert above the footer, in the list view only, at least 30 px tall in the danger colours, whose whole line is one Show button with an eye icon and the title "Fastmail didn’t accept the change. Show it to try again.", beside an × named "Dismiss message"; it fades over 9 s at full strength for 88 % of the time, pointer movement restarts the fade, keyboard focus inside holds it, reduced motion turns the fade into a blink after the same 9 s (O39), and a changed set of failures, or a return from Settings, shows a new bar with a fresh timer.
+The failure bar lists the popup's failure copies (R177) whose alias is still cached, with no request in flight, that were in no bar the user closed or that ran out, and whose row is not rendered (in a collapsed group, filtered or searched out, or Deleted under All; a row scrolled out of view shows its strip instead), oldest first: one reads "<failure text> <the address's local part>", for example "Couldn’t disable github.x7p2q", and several read "N changes didn’t save". It is an alert above the footer, in the list view only, at least 30 px tall in the danger colours, whose whole line is one Show button with an eye icon and the title "Fastmail didn’t accept the change. Show it to try again.", beside an × named "Dismiss message"; it fades over 9 s at full strength for 88 % of the time, pointer movement or any key press in the popup restarts the fade (O76), keyboard focus inside holds it, reduced motion turns the fade into a blink after the same 9 s (O39), and a changed set of failures, or a return from Settings, shows a new bar with a fresh timer.
 
 #### R124 · Ruling · Step 6 · Amended by R177
 
@@ -1132,9 +1132,9 @@ Repeated CSS for the quiet icon button, the quiet text button, truncation and ic
 
 The row-action rewrite keeps a minimal popup overlay: each alias holds the merged patch of its latest clicks until the reply to the newest of them arrives (R178), so every click toggles from what the row shows, however fast the clicks come. The latency gate passed, a click reaching the stored record in a median 7 ms, but without the overlay a second click before the record arrives would ask for the same state again, so Claude recommended keeping it and the owner agreed; the gate's figures are in the measurements archive.
 
-#### R176 · Ruling · Simplification · Active
+#### R176 · Ruling · Simplification · Amended by O71
 
-An alias's change record holds its newest desired state, a change waiting behind the one in flight included, and is written before anything is sent; it leaves out only a change already sent under an earlier token. When the running change ends, only the waiting change is sent next, with the token stored at that moment, and it is dropped with its record when no token is stored or its alias left the cache; a failure with a change waiting leaves the waiting change alone in the record, still pending, so what only the failed change asked for drops out of it.
+An alias's change record holds its newest desired state, a change waiting behind the one in flight included, and is written before anything is sent; it leaves out only a change already sent under an earlier token. When the running change ends, the waiting change is sent next, with the token stored at that moment, and it is dropped with its record when no token is stored or its alias left the cache. If the running change failed and the token is unchanged, the waiting change first takes in the failed change's fields wherever it sets none of its own, and the record holds that merge, still pending, so nothing the failed change asked for drops out (O71).
 
 #### R177 · Ruling · Simplification · Amended by R179
 
@@ -1176,9 +1176,9 @@ Where the archive text and the code disagreed and no later block explained it, t
 
 O62 keeps a local check for a tab host that is not a legal host name, but the background refuses only a malformed label shape, so a single-label tab host (for example "intranet") is sent to Fastmail. The owner decides between a dot rule in the background check (a code change) and restating O62.
 
-#### P35 · Gap · Simplification · Open
+#### P35 · Gap · Simplification · Closed
 
-A running change that fails while another change waits for the same alias leaves no failed record, so neither its strip nor the failure bar shows: the waiting change takes over the record as pending, or, when no token is stored or the alias has left the cache, is dropped with the record (R176). The owner decides whether it should, together with P21 (c), the similar strip lost to a later pending change that the owner parked (O42).
+A running change that failed while another change waited for the same alias left no failed record, so it was dropped unseen; O71 sends it again merged into the waiting change, and a failed merge leaves a failed record with its strip. P21 (c), a failed change's strip replaced by a later change for the same alias, stays parked (O42).
 
 #### P36 · Gap · Simplification · Open
 
@@ -1217,3 +1217,47 @@ The Settings sync button keeps the neutral grey "Synced …", "Last synced …" 
 #### O70 · Owner · Owner review · Active
 
 The popup is 440 px wide instead of handoff §2's 380 px, so a typical Fastmail address (about 33 characters) shows in full on its row; a longer one still ends in an ellipsis with the full address in the tooltip (R32).
+
+## Ship review (2026-12-19)
+
+The owner's rulings on the 2026-12-02 review before the first AMO submission (`docs/plans/review-2026-12-02.md`), asked one at a time. The public listing of another Fastmail alias add-on served as a reference for AMO practice.
+
+#### O71 · Owner · Ship review · Active
+
+When an alias's running change fails while another change for the same alias waits, and the token has not changed, the failed change is merged into the waiting one (the waiting change's values win where both set a field) and the merge is sent, so the failed change's intent is never dropped unseen. If the merge fails as well, the alias's record is failed with the merge, so its strip and Retry carry both changes. This amends R176 and R116 and closes P35.
+
+#### O72 · Owner · Ship review · Active
+
+The manifest declares, as required data, exactly what leaves the browser for Fastmail: the API token (authentication information) and, on each create, the current site's domain (browsing activity). Personally identifying information is not declared, because the extension never sends the user's contact details; the account address only comes back from Fastmail.
+
+#### O73 · Owner · Ship review · Active
+
+The extension ID is `masked-email-fastmail@bljp`: the name-at-string form Mozilla recommends, with the brand last so it does not read as Fastmail's own, and with no domain or name of the owner's in it.
+
+#### O74 · Owner · Ship review · Active
+
+Version 1 is listed for desktop Firefox only, so the manifest declares no Firefox for Android support, because the popup has never run there and whether it gets the current site on Android is unverified. Android may follow in a later version after a run on a device; the extra lint warning about the Android minimum version is expected.
+
+#### P37 · Gap · Ship review · Partly closed
+
+The first AMO submission still lacks its listing material: a privacy policy, the listing's summary, description, category and screenshots, the "requires payment" flag (Masked Email needs a paid Fastmail account) and reviewer notes. The licence is decided (O75).
+
+#### O75 · Owner · Ship review · Active
+
+The add-on is licensed under MIT, with the copyright held as "bljp", the same name as the git history's author.
+
+#### O76 · Owner · Ship review · Active
+
+Any key press in the popup restarts the failure bar's fade, as pointer movement does, so a keyboard user tabbing towards the bar keeps it until they reach it; keyboard focus inside it still holds it. This amends R123 and handoff §7, and answers the review's finding that the bar faded before a keyboard user could reach it.
+
+#### O77 · Owner · Ship review · Active
+
+The source is published as a public GitHub repo, which is the AMO listing's homepage and support link. Before it is published, redundant files leave the tree: the design tool's prototype export, the archive, the stale plans, the spike folder once its facts are moved, and locally installed agent skills.
+
+#### O78 · Owner · Ship review · Active
+
+The documentation is a short README (what the add-on is, install, build from source, development, licence) and three concise documents for design, features and architecture, the last holding the measured Fastmail API and event-page facts; this index stays as the exact rules and their reasons. Once written, these documents replace the handoff as the spec, and a ruling that changes behaviour updates the matching document in the same commit.
+
+#### O79 · Owner · Ship review · Active
+
+The history is rewritten once, just before the repo is published and after a backup: the prototype export leaves every commit, every author and committer email becomes the owner's GitHub noreply address with the name kept, and the co-author trailers are stripped. The repo is published from the owner's own GitHub account, under the owner's name.
