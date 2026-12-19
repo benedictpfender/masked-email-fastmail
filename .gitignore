@@ -1,15 +1,5 @@
 node_modules/
 .output/
 .wxt/
-.web-ext-artifacts/
-coverage/
-*.log
-.DS_Store
-web-ext.config.*.local.ts
-.superpowers/
-__screenshots__/
 .vitest/
-.impeccable/
-
-# Editor settings
-.vscode/
+__screenshots__/
