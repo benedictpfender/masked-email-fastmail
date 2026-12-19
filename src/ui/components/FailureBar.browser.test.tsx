@@ -16,7 +16,7 @@ function Bar({
   window: barWindow,
 }: {
   onShow?: () => void;
-  onClose?: () => void;
+  onClose?: (focusInside: boolean) => void;
   /** Overrides the 9 s `--t-failure-bar` token. */
   window?: string;
 }) {
@@ -79,7 +79,7 @@ describe('FailureBar (R123)', () => {
 
   it('Show calls onShow, × calls onClose', async () => {
     const onShow = vi.fn<() => void>();
-    const onClose = vi.fn<() => void>();
+    const onClose = vi.fn<(focusInside: boolean) => void>();
     await render(<Bar onShow={onShow} onClose={onClose} />);
 
     await userEvent.click(page.getByRole('button', { name: `${TEXT} Show` }));
@@ -100,7 +100,7 @@ describe('FailureBar (R123)', () => {
   });
 
   it('animationend calls onClose once', async () => {
-    const onClose = vi.fn<() => void>();
+    const onClose = vi.fn<(focusInside: boolean) => void>();
     await render(<Bar window="80ms" onClose={onClose} />);
 
     await expect.poll(() => onClose.mock.calls.length).toBe(1);
@@ -109,7 +109,7 @@ describe('FailureBar (R123)', () => {
   });
 
   it('ignores animationend from a child and from another animation', async () => {
-    const onClose = vi.fn<() => void>();
+    const onClose = vi.fn<(focusInside: boolean) => void>();
     const { container } = await render(<Bar onClose={onClose} />);
     const element = bar(container);
 
@@ -143,8 +143,55 @@ describe('FailureBar (R123)', () => {
     expect(animation.currentTime).toBeLessThan(1000);
   });
 
+  it('a key press anywhere in the popup restarts the fade (O76)', async () => {
+    const { container } = await render(<Bar window="60s" />);
+    const animation = fadeAnimation(bar(container));
+
+    animation.currentTime = 20_000;
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true }));
+
+    expect(animation.currentTime).toBeLessThan(1000);
+  });
+
+  it('removes its keydown listener on unmount', async () => {
+    const added = vi.spyOn(document, 'addEventListener');
+    const removed = vi.spyOn(document, 'removeEventListener');
+    try {
+      const screen = await render(<Bar />);
+      const listener = added.mock.calls.find(([type]) => type === 'keydown')?.[1];
+      expect(listener).toBeDefined();
+
+      await screen.unmount();
+
+      expect(removed.mock.calls.some(([type, fn]) => type === 'keydown' && fn === listener)).toBe(
+        true,
+      );
+    } finally {
+      added.mockRestore();
+      removed.mockRestore();
+    }
+  });
+
+  it('× by keyboard reports focus inside, the fade’s end does not', async () => {
+    const onClose = vi.fn<(focusInside: boolean) => void>();
+    const { container } = await render(<Bar onClose={onClose} />);
+
+    await userEvent.tab();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(
+      page.getByRole('button', { name: 'Dismiss message' }).element(),
+    );
+    await userEvent.keyboard('{Enter}');
+    expect(onClose).toHaveBeenLastCalledWith(true);
+
+    bar(container).dispatchEvent(
+      new AnimationEvent('animationend', { bubbles: true, animationName: 'failure-bar-fade' }),
+    );
+    expect(onClose).toHaveBeenLastCalledWith(false);
+  });
+
   it('a keyboard-focused bar does not expire', async () => {
-    const onClose = vi.fn<() => void>();
+    const onClose = vi.fn<(focusInside: boolean) => void>();
     const { container } = await render(<Bar window="1500ms" onClose={onClose} />);
     await userEvent.tab();
     expect(document.activeElement?.closest('[role="alert"]')).toBe(bar(container));

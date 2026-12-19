@@ -151,6 +151,22 @@ describe('the failure bar in the popup (R123, O60)', () => {
     expect(barText()).not.toContain('2 changes');
   });
 
+  it('× on the failure bar by keyboard moves focus to the Settings gear (R188)', async () => {
+    await renderApp({
+      aliases: twoDeleted(),
+      records: { 'github.x7p2q': failed('restore', 1) },
+    });
+    await expect.poll(barText).toContain(`Couldn’t restore ${FIRST}`);
+
+    const dismiss = page.getByRole('button', { name: 'Dismiss message' }).element();
+    dismiss.focus();
+    expect(document.activeElement).toBe(dismiss);
+    await userEvent.keyboard('{Enter}');
+
+    expect(barElement()).toBeNull();
+    expect(document.activeElement).toBe(page.getByRole('button', { name: 'Settings' }).element());
+  });
+
   it('a view change removes the strips but keeps the failures the bar shows', async () => {
     await renderApp({
       aliases: [

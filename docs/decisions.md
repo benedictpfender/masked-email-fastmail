@@ -846,9 +846,9 @@ The token e2e aborted once in step 6 without finding the Settings status element
 
 The row fade and the failure bar's 9 s have no check in the real popup (O44), only UI tests with shortened tokens, and the row fade's restart on pointer movement has no test since O61; the e2e also infers a failure recorded while the popup is closed from the fake's answer plus a short wait, because storage cannot be read then. Parked: a timed e2e check if the owner wants one (O44 ruled the cost out for step 6).
 
-#### P24 · Gap · Step 6 · Partly closed
+#### P24 · Gap · Step 6 · Closed
 
-Of the limits of the failure bar found in step 6's final review, (b), a seen strip repainting for a frame after a quick view change, and (c), a seen mark landing on a retried record, are closed by R177, since the seen-handshake is gone. Still open as a step 8 item: (a) × on the failure bar leaves keyboard focus on the page body, and × is a keyboard user's way to close the bar, which cannot run out under keyboard focus.
+Of the limits of the failure bar found in step 6's final review, all three are resolved: (b), a seen strip repainting for a frame after a quick view change, and (c), a seen mark landing on a retried record, by R177, since the seen-handshake is gone; and (a), × leaving keyboard focus on the page body, by R188.
 
 ## Step 7 decisions and rulings (saved site icons)
 
@@ -1269,3 +1269,7 @@ A failed change merged into the waiting one (O71) keeps its own kind while any o
 #### R187 · Ruling · Ship review · Active
 
 Opening the popup also starts a sync when any change is still pending, however fresh the list, so a background that stopped mid-request wakes and settles it.
+
+#### R188 · Ruling · Ship review · Active
+
+When the failure bar closes while keyboard focus is inside it, focus moves to the Settings gear, the one footer control present in every footer state. Any key press in the popup also restarts the bar's fade, like pointer movement (O76).

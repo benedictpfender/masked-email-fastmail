@@ -203,9 +203,14 @@ export function App() {
   useLayoutEffect(() => {
     keepRef.current = bar?.ids ?? [];
   }, [bar, keepRef]);
-  const onBarClose = useCallback(() => {
-    if (bar !== null) setClosed((current) => [...current, ...bar.keys]);
-  }, [bar]);
+  // Closing with focus inside the bar would drop it to the page body; the gear is always there (R188).
+  const onBarClose = useCallback(
+    (focusInside: boolean) => {
+      if (bar !== null) setClosed((current) => [...current, ...bar.keys]);
+      if (focusInside) settingsButtonRef.current?.focus();
+    },
+    [bar],
+  );
 
   const { showRow } = rows;
   const { showAll } = list;
