@@ -69,14 +69,13 @@ html, body { margin: 0; width: 1280px; height: 800px; overflow: hidden; font-fam
 #bg { position: absolute; inset: 0; width: 1280px; height: 800px; image-rendering: pixelated; }
 .col { position: absolute; left: 96px; top: 100px; width: 540px; height: 600px; display: flex; flex-direction: column; justify-content: center; color: #fff; }
 .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 40px; font-size: 18px; font-weight: 600; }
-.mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 9px; background: #091233; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.35); }
-.mark img { width: 30px; height: 30px; }
+.mark { display: block; width: 30px; height: 24px; }
 h1 { margin: 0 0 18px; font-size: 54px; line-height: 1.08; font-weight: 750; letter-spacing: -0.02em; text-wrap: balance; }
 p { margin: 0; font-size: 22px; line-height: 1.45; color: rgb(255 255 255 / 0.85); text-wrap: balance; }
 .shot { position: absolute; right: 120px; top: 100px; width: 440px; height: 600px; outline: 2px solid #091233; box-shadow: 10px 10px 0 #091233; }
 </style></head><body>
 <canvas id="bg" width="160" height="100"></canvas>
-<div class="col"><div class="brand"><span class="mark"><img src="${url('public/icon.svg')}" alt=""></span>Masked Email for Fastmail</div><h1>${headline}</h1><p>${line}</p></div>
+<div class="col"><div class="brand"><svg class="mark" viewBox="6 8 20 16" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M7 11.5A2.5 2.5 0 0 1 9.5 9h13a2.5 2.5 0 0 1 2.5 2.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 7 20.5z"/><path d="m8 11 8 6 8-6"/></svg>Masked Email for Fastmail</div><h1>${headline}</h1><p>${line}</p></div>
 <img class="shot" src="${pathToFileURL(join(shotsDir, `${shot}.png`)).href}" alt="">
 <script>${background}</script></body></html>`;
 
