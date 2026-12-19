@@ -1,14 +1,12 @@
 # Features
 
-This document describes what the add-on shows and does, view by view: the alias list, the row actions, the create flow, the failure states, sync, Settings, the keyboard and what survives closing the popup. It gives exact user-facing wording only where a rule fixes it. Looks are in `design.md` and internals in `architecture.md`. `docs/decisions.md` holds each rule's exact wording and its reason; the IDs at the end of each section name the rules that govern it.
+This document describes what the add-on shows and does, view by view: the alias list, the row actions, the create flow, the failure states, sync, Settings, the keyboard and what survives closing the popup. It gives exact user-facing wording only where a rule fixes it. Looks are in `design.md`, internals in `architecture.md` and known gaps in `gaps.md`.
 
 ## Overview
 
 Masked Email for Fastmail is a Firefox toolbar popup, 440 px wide and 600 px tall. It creates Fastmail Masked Email aliases for the site in the current tab, copies the new address, and lists, searches, switches on and off, annotates and deletes the account's aliases. Aliases in Fastmail's pending state (made by other clients) are hidden from the list and from every count. Aliases made in Fastmail's own interface have no site.
 
 The list view, top to bottom: the Create bar; the search field with the filter chip and the funnel menu; the scrolling list; the failure bar when there is one; the footer with the sync status on the left and the Settings gear on the right.
-
-Rules: O3, O4, O70
 
 ## Opening the popup
 
@@ -17,8 +15,6 @@ Rules: O3, O4, O70
 - If the list has never been synced, is more than 60 seconds old, or any change is still pending, opening starts a sync. Nothing syncs when nothing is set up or a sync is already running.
 - Failures recorded while the popup was closed and an alias created while it was closed appear as described under Failures and Creating an alias.
 - Only `http` and `https` tabs have a site; IP addresses and `localhost` are sites keyed by their full host.
-
-Rules: R2, R6, R27, R50, R68, R187
 
 ## The list
 
@@ -48,8 +44,6 @@ An expanded row (one at a time) adds: the editable note, the alias's own host wi
 
 Words are used on expanded lines, tooltips and the footer, lower-cased after "Last mail", "Created" and "Synced": "Just now" under a minute, "12 min ago", "3 hours ago" ("1 hour ago"), "Yesterday" (1 day), "2 days ago", "3 weeks ago" (7 to 29 days), then the date, "12 Mar 2025", from 30 days. Boundaries are elapsed time, not calendar days, and a future time reads as now.
 
-Rules: O3, O17, O19, O20, R22, R26, R27, R29, R30, R31, R32, R40, R42, R44, R45, R46, R57, R69, R142
-
 ## Search, filter and sort
 
 ### Search
@@ -78,8 +72,6 @@ One menu with Show (All, Active, Disabled, each with a count), Deleted with its 
 
 Changing the filter, sort, direction or search releases Just created, held rows and Undo bars and drops failure copies except those the failure bar shows. Only a filter change also collapses the expanded row. Choosing the filter already set changes nothing.
 
-Rules: R24, R25, R26, R29, R34, R36, R43, R53, R54, R62, R66, R67, R71, O19, O22
-
 ## Row actions
 
 Actions apply at once and revert in place if Fastmail rejects them. The background sends them, so they complete when the popup closes.
@@ -103,13 +95,11 @@ A row you change stays in the list when it no longer matches the filter or searc
 
 ### Quick successions
 
-Each click toggles from what the row shows, however fast. An alias has at most one change in flight and one waiting; a newer change merges into the waiting one and the latest value wins, and a delete followed by Undo before the delete was sent sends only the Undo. A note edit made while an earlier popup's switch is still running shows the cached switch value until that switch ends (a known limitation, P36).
+Each click toggles from what the row shows, however fast. An alias has at most one change in flight and one waiting; a newer change merges into the waiting one and the latest value wins, and a delete followed by Undo before the delete was sent sends only the Undo. A note edit made while an earlier popup's switch is still running shows the cached switch value until that switch ends (a known limitation).
 
 ### Focus
 
 After Delete on a quiet alias focus goes to Undo; after Undo or Restore, to the row's copy target; after Cancel, to Delete; after Delete anyway, to Undo. When an Undo bar expires with focus inside it, focus moves to the next row's copy target, else the previous one's, else the search field. Enter or Esc in a note edit returns focus to the note button.
-
-Rules: O6, O20, O37, O39, O63, O67, R32, R33, R46, R104, R107, R108, R109, R110, R111, R112, R116, R117, R118, R119, R125, R127, R129, R132, R178, R183, P36
 
 ## Creating an alias
 
@@ -143,9 +133,7 @@ Three lines of plain text that become fields on click; Enter, Esc or leaving put
 - **Linked domain.** Defaults to the tab's host without `www.`, with a × to clear it for no site ("No site · type a domain"). When the field ends, text is trimmed, lower-cased, stripped of `www.` and converted to punycode; text with `/ : ? # @` is reduced to its host and a grey line reads "Trimmed to the site’s domain" (hidden while typing). A bad domain, shown after the field ends or on a press of Create, reads "Enter a domain like example.com". Valid: empty, the tab's own host, a legal host with a dot, `localhost`, or an IP address.
 - While a create runs the lines and the × are inert. Until you edit an option or commit the domain, the options follow the tab once it is read.
 
-The alias is sent enabled, with the site as `https://<host>` only when a domain is set, and the note and prefix only when not empty. A tab host that is not a legal host name (an underscore, a trailing dot) fails locally with the failure footer. A single-label tab host is still sent to Fastmail; whether it should fail locally is undecided (P34).
-
-Rules: O2, O3, O5, O24, O25, O26, O27, O62, R72, R73, R74, R75, R76, R77, R78, R80, R82, R83, R84, R85, R86, R87, R88, R89, R91, R96, R97, P34
+The alias is sent enabled, with the site as `https://<host>` only when a domain is set, and the note and prefix only when not empty. A tab host that is not a legal host name (an underscore, a trailing dot) fails locally with the failure footer. A single-label tab host is still sent to Fastmail; whether it should fail locally is undecided.
 
 ## Failures
 
@@ -168,8 +156,6 @@ When the failed row is not rendered (filtered or searched out, in a collapsed gr
 A failure is shown once: the popup copies a failed record when the list shows it and asks the background to remove the stored record. A failure recorded while the popup was closed appears on the next open and does not return after that. Failures are never shown in Settings. A failure whose alias still has a click waiting for its reply waits for that reply. After a reopen, Retry of a failed delete gives a plain Deleted card.
 
 Sync and token failures show in the footer and in Settings.
-
-Rules: O33, O60, O71, O76, R103, R104, R106, R113, R119, R123, R124, R177, R178, R179, R186, R188
 
 ## Sync and connection
 
@@ -196,8 +182,6 @@ A sync button (circular-arrow icon and text) and the Settings gear (tooltip "Set
 - A sync with no token set up resets the status to Not set up only from Connected, Checking or Sync error; a rejected-token error stays until it is fixed.
 - A sync does not flicker a changed row back: pending changes apply over the fresh list.
 
-Rules: R3, R4, R5, R9, R10, R11, R16, R18, R106, R184, R187, R189, O68, O69
-
 ## Settings
 
 Settings opens from the footer gear, the Token error link, a click on the Not set up or Checking footer, and automatically when nothing is set up. It has a back arrow ("Back to aliases") and a sync button in its footer. One card holds four rows.
@@ -213,11 +197,9 @@ The Settings sync button shows neutral text ("Synced …", "Last synced …" or 
 
 A token Fastmail rejects is discarded and the cached list stays. A token that cannot be checked (Fastmail unreachable or slow) is kept so a later sync can use it. Clearing the token also clears the cached list and every stored failure; saved site icons stay until a token for a different account is accepted. The sort preference and Domain survive.
 
-Rules: O2, O11, O12, O69, R2, R5, R8, R13, R16, R18, R19, R185, R189
-
 ## Keyboard and accessibility
 
-- `/` focuses the search field from anywhere in the list view (not in Settings), unless a text field or open menu has focus or Ctrl, Alt or Meta is held. Esc in the search field leaves it; a second Esc closes the popup. Whether a real Esc reaches the page before the toolbar popup closes is not yet confirmed in a headed Firefox (P15).
+- `/` focuses the search field from anywhere in the list view (not in Settings), unless a text field or open menu has focus or Ctrl, Alt or Meta is held. Esc in the search field leaves it; a second Esc closes the popup. Whether a real Esc reaches the page before the toolbar popup closes is not yet confirmed in a headed Firefox.
 - Esc ends an edit in the Create panel, the row note, the Domain field and the token field. In Settings a spare Esc goes back to the list and focus returns to the footer's gear. Entering Settings focuses its Back button.
 - Enter commits a field. The funnel menu returns focus to the control that opened it on Esc or a choice, and leaves focus where you put it after a click elsewhere.
 - Each row has one copy target covering the card ("Copy <address>"). The switch is a real switch ("Disable alias"/"Enable alias"); the chevron and collapsible headers report whether they are expanded ("github.com, 3 aliases"). Panel line buttons are named "<action>: <visible text>" ("Edit note: Receipts").
@@ -227,8 +209,6 @@ Rules: O2, O11, O12, O69, R2, R5, R8, R13, R16, R18, R19, R185, R189
 - Colour is never the only signal: the switch has position and border, sync states have text, the yellow line has the words "Last mail".
 - Reduced motion replaces the row fade, failure bar fade, create failure fade and sync spin with short delays or none.
 
-Rules: R10, R11, R18, R34, R35, R41, R55, R56, R62, R64, R70, R85, R87, R90, R109, R111, R118, R127, R188, O39, P15
-
 ## What survives closing the popup
 
 Stored and shown again: the token (never echoed), the cached list and saved site icons, the last sync time and connection status, the sort and direction, the Domain setting, failed changes not yet shown, and the marker of an alias created while the popup was closed (pinned under Just created on the next open, not copied).
@@ -237,10 +217,6 @@ Reset on every open: the filter, search text, expanded row, collapsed groups, sc
 
 A failed change whose value the list already holds after a sync (for example set in Fastmail's own app) disappears. Changes in flight continue in the background after the popup closes. If the background stops mid-request, its next start settles each pending change: it is dropped if the list already holds its value, otherwise it becomes a failed change with Retry. Nothing is resent automatically and a create is never retried. After a browser restart or an update the stored data persists. When the stored data's version changes, the cached list, saved icons, session and connection status are discarded (never the token) and the list syncs again; with a token, the footer reads "Sync error · not synced yet" until that sync ends.
 
-Rules: O7, O33, R6, R17, R24, R96, R97, R106, R177, R187
-
 ## Site icons
 
 A tile shows a letter until the add-on has seen the site's icon. When the popup opens on a site the user has an alias for (or creates an alias there), the browser's own icon for that tab is saved for that site, once; the first icon seen is kept. Only icons the browser reports as `data:` images are used; nothing is fetched from any site and no icon service is contacted. A saved icon fills the tile and is greyed on disabled and deleted rows; an icon that fails to load falls back to the letter. Aliases for sites never visited keep their letter tile.
-
-Rules: O46, O47, O49, O50, O51, O52, O53, R135, R140, R141, R142, R150, R154, R156, R157, R158
