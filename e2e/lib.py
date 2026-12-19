@@ -15,7 +15,7 @@ Scripts read them as lib.m, lib.host and so on: never copy them into the script'
 import base64, copy, http.server, json, os, socket, ssl, struct, subprocess, sys, threading, time, traceback, zlib
 from pathlib import Path
 
-FIREFOX = "/Applications/Firefox.app/Contents/MacOS/firefox"
+FIREFOX = os.environ.get("FIREFOX") or "/Applications/Firefox.app/Contents/MacOS/firefox"  # FIREFOX in the environment picks another build
 
 # Keys for WebDriver actions (content keyboard) and their DOM key codes (popup keyboard).
 ENTER, ESC, DOWN, UP, BACKSPACE, TAB = "", "", "", "", "", ""

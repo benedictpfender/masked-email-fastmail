@@ -131,7 +131,41 @@ def reset_storage(connection, changes=None):
     out = jsa("""const done = arguments[arguments.length - 1];
         window.browser.storage.local.remove(['listSort', 'unseenCreateId', 'icons', 'addressDomain', 'changes']).then(() => done('ok'), (e) => done('ERR ' + e));""")
     assert out == "ok", out
-    storage_set({"aliases": FIXTURE, "connection": connection, "changes": changes or {}})
+    storage_set({"aliases": FIXTURE, "connection": connection, "changes": {}})
+
+# A frame script for the background page's own <browser>: it writes `changes` through the page's `browser.storage`.
+SEED_FRAME = r"""
+addMessageListener('e2e:seed', async (msg) => {
+  let value = null, error = null;
+  try {
+    const st = content.wrappedJSObject.browser.storage.local;
+    await st.set({ changes: Cu.cloneInto(msg.data.changes, content) });
+    value = JSON.parse(JSON.stringify((await st.get('changes')).changes));
+  } catch (e) { error = String(e); }
+  sendAsyncMessage('e2e:seeded', {id: msg.data.id, value, error});
+});
+"""
+
+def seed_changes(changes):
+    """Writes `changes` from the background page's own context, not from an extension page: every extension page is
+    an App, and an App that shows a failure marks it seen (O60), which would consume the seed before the real popup
+    opens. (The parent process has no window of the background page, so a frame script on its browser does the write.)"""
+    lib.m.cmd("Marionette:SetContext", {"value": "chrome"})
+    try:
+        r = lib.m.cmd("WebDriver:ExecuteAsyncScript", {"script": """const done = arguments[arguments.length - 1];
+            const { ExtensionParent } = ChromeUtils.importESModule('resource://gre/modules/ExtensionParent.sys.mjs');
+            const ext = ExtensionParent.GlobalManager.getExtension(arguments[0]);
+            ext.wakeupBackground().then(() => {
+              const mm = ext.backgroundContext.xulBrowser.messageManager;
+              const id = Math.random();
+              const l = (msg) => { if (msg.data.id !== id) return; mm.removeMessageListener('e2e:seeded', l); done(msg.data); };
+              mm.addMessageListener('e2e:seeded', l);
+              mm.loadFrameScript('data:,' + encodeURIComponent(arguments[2]), false);
+              mm.sendAsyncMessage('e2e:seed', {id, changes: JSON.parse(arguments[1])});
+            }, (e) => done({error: 'ERR ' + e}));""",
+            "args": [lib.addon, json.dumps(changes), SEED_FRAME]})["value"]
+    finally: lib.m.cmd("Marionette:SetContext", {"value": "content"})
+    if r["error"] or r["value"] != changes: raise RuntimeError(f"seeding the changes failed: {r}")
 
 def fresh(connection=None, changes=None):
     """Resets the fake and the storage, then opens the real popup on a github.com tab and waits for the list."""
@@ -141,6 +175,7 @@ def fresh(connection=None, changes=None):
     FAKE.reset()
     reset_storage(connection or connection_fresh(), changes)
     lib.m.cmd("WebDriver:Navigate", {"url": f"http://github.com:{lib.page_port}/"})
+    if changes: seed_changes(changes)
     if open_popup() is None: raise RuntimeError("the action popup did not open")
     if not wait_for(lambda: exists(".alias-row"), 8): raise RuntimeError("no rows in the popup")
     if not wait_for(lambda: exists(".footer .sync-button"), 5): raise RuntimeError("no footer")
