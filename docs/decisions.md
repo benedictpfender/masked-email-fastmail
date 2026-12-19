@@ -1274,9 +1274,9 @@ The footer's sync error tooltip names no cause, because Settings' status is the 
 
 The sources zip holds only an allowlist of the files a reviewer needs to rebuild the add-on, so untracked or local files can never ship.
 
-#### R191 · Ruling · Ship review · Active
+#### R191 · Ruling · Ship review · Amended by R195
 
-Each section of the three documents ends with a line naming the decision blocks that govern it, so a ruling finds its passage by ID.
+Each section of the three documents ends with a line naming the decision blocks that govern it, so a ruling finds its passage by ID. The line names an open or parked gap only where the section states that shortfall as one.
 
 #### R192 · Ruling · Ship review · Active
 
@@ -1353,3 +1353,15 @@ The filter chip's × gets a hit area of the small-target size other small button
 #### O82 · Owner · Ship review · Active
 
 The first AMO upload is version 0.1.0, not 1.0, because the add-on has not yet been run against live Fastmail beyond the spike and known gaps are parked.
+
+#### O83 · Owner · Ship review · Active
+
+The public repository is named after the extension ID and lives on the owner's own GitHub account, as O79 decided; it is the listing's homepage and support site, and the privacy policy points to it.
+
+#### R195 · Ruling · Ship review · Active
+
+A section's Rules line names an open or parked gap only where the section states that shortfall as one, so the line stays a list of rules and a stated shortfall is still findable by its ID. This amends R191.
+
+#### R196 · Ruling · Ship review · Active
+
+The architecture document may state a fact the coding agent's instructions also state when a maintainer needs it, but never copies their process or policy text, because the documents are for people and the instructions are for the agent.
